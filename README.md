@@ -1,19 +1,106 @@
-# MacDevCleaner 
-[![buy me a coffee](https://img.shields.io/badge/donate-buy%20me%20a%20coffee-orange.svg)](https://www.buymeacoffee.com/d4v36nCg1)  
+# MacDevCleaner
 
-Mac disk cleaner for developers base on Flutter.
+A fast, lightweight macOS disk cleaner for developers, rewritten in Nim.
 
-![Screenshot.png](./screenshot.png)  
+![Screenshot](./screenshot.png)
 
-## Contributting getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- **Project Cache Detection** - Automatically finds and cleans build artifacts from:
+  - Rust (Cargo), Zig, Swift, Nim
+  - Gradle, Maven
+  - Node.js, Composer
+  - Flutter, Haskell, Elixir, Python
 
-A few resources to get you started if this is your first Flutter project:
+- **System Cache Cleaning** - Safely clean:
+  - Xcode DerivedData, Archives, DeviceSupport
+  - iOS Simulator caches
+  - macOS user caches
+  - Old node_modules directories
+  - Python virtual environments
+  - Ruby gem caches
 
-- [Lab: Write your first Flutter app](https://flutter.dev/docs/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://flutter.dev/docs/cookbook)
+- **Modern UI** - Built with [Windy](https://github.com/treeform/windy) and [Pixie](https://github.com/treeform/pixie) for smooth, native performance
 
-For help getting started with Flutter, view our
-[online documentation](https://flutter.dev/docs), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- **Configurable** - All cleaning rules defined in a single [scfg](https://github.com/heuer/scfg-nim) config file
+
+## Installation
+
+### Prerequisites
+
+- macOS 10.14+
+- [Nim](https://nim-lang.org/) 2.0.0+
+
+### Build from Source
+
+```bash
+# Clone the repository
+git clone https://github.com/yourusername/MacDevCleaner.git
+cd MacDevCleaner
+
+# Install dependencies
+nimble install
+
+# Build release version
+nimble build -d:release
+
+# Run
+./mac_dev_cleaner
+```
+
+## Usage
+
+1. Launch the application
+2. Click **Scan** to analyze cache directories
+3. Review the found items and their sizes
+4. Click **Clean** to remove selected caches
+
+## Configuration
+
+Cleaning rules are defined in `config/builtin.scfg`. The format supports:
+
+```scfg
+project rust {
+    icon 🦀
+    markers Cargo.toml
+    tool "cargo clean"
+    tool_bin cargo
+    targets target
+}
+
+project nodejs {
+    icon 📦
+    search {
+        type recursive
+        base "~"
+        max_depth 3
+        target node_modules
+        min_age 90d
+    }
+}
+```
+
+## Project Structure
+
+```
+MacDevCleaner/
+├── config/
+│   └── builtin.scfg      # Cleaning rules configuration
+├── src/
+│   ├── apps/             # System cache scanners (iOS, Mac, Node, Python, Ruby)
+│   ├── config_types.nim  # Configuration type definitions
+│   ├── ui.nim            # Windy/Pixie UI implementation
+│   ├── task.nim          # Async task management
+│   └── utils.nim         # Utility functions
+├── mac_dev_cleaner.nim   # Main entry point
+└── mac_dev_cleaner.nimble # Package manifest
+```
+
+## Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## License
+
+MIT License - see LICENSE file for details
+

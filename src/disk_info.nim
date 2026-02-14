@@ -1,4 +1,4 @@
-import std/[osproc, strutils]
+import psutil
 import filesize
 
 type
@@ -7,24 +7,15 @@ type
     free*: int64
 
 proc getDiskSpaceInfo*(): DiskInfo =
-  ## Get disk space information using macOS statfs
-  when defined(macosx):
-    # Use df command on macOS
-    let (output, exitCode) = execCmdEx("df -k /")
-    if exitCode == 0:
-      let lines = output.splitLines()
-      if lines.len >= 2:
-        let parts = lines[1].splitWhitespace()
-        if parts.len >= 4:
-          try:
-            let total = parseBiggestInt(parts[1]) * 1024  # Convert from KB to bytes
-            let free = parseBiggestInt(parts[3]) * 1024
-            return DiskInfo(total: total, free: free)
-          except:
-            discard
-  
-  # Fallback
-  return DiskInfo(total: 0, free: 0)
+  ## Get disk space information using psutil
+  try:
+    let usage = disk_usage("/")
+    return DiskInfo(
+      total: usage.total,
+      free: usage.free
+    )
+  except:
+    return DiskInfo(total: 0, free: 0)
 
 proc formatDiskInfo*(info: DiskInfo): tuple[total, free: string] =
   result = (
