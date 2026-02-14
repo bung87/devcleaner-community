@@ -373,57 +373,96 @@ proc drawMainButton(ui: UI) =
   let ctx = ui.ctx
   let w = ui.image.width.float32
   
-  let btnX = w / 2 - 80
-  let btnY = 90.0
-  let btnW = 160.0
-  let btnH = 50.0
-  let cornerRadius = 10.0
+  let btnX = w / 2 - 75
+  let btnY = 92.0
+  let btnW = 150.0
+  let btnH = 32.0
+  let cornerRadius = 6.0
   
-  # Determine button colors based on state
+  # macOS-style button colors (system blue)
   var baseColor: Color
-  var shadowColor: Color
-  var textY: float32
+  var gradientTop: Color
+  var gradientBottom: Color
+  var borderColor: Color
+  var textColor: Color
   
   case ui.buttonState
   of bsNormal:
-    baseColor = color(0.25, 0.65, 0.85)
-    shadowColor = color(0.15, 0.45, 0.65)
-    textY = btnY + 30
+    # Default macOS blue button
+    gradientTop = color(0.00, 0.48, 0.99)     # #007AFF lighter
+    gradientBottom = color(0.00, 0.42, 0.90)  # #006BE6 darker
+    borderColor = color(0.00, 0.38, 0.82)
+    textColor = color(1, 1, 1)
   of bsHover:
-    baseColor = color(0.30, 0.70, 0.90)
-    shadowColor = color(0.20, 0.50, 0.70)
-    textY = btnY + 30
+    # Slightly lighter on hover
+    gradientTop = color(0.10, 0.54, 1.00)
+    gradientBottom = color(0.05, 0.48, 0.95)
+    borderColor = color(0.00, 0.44, 0.90)
+    textColor = color(1, 1, 1)
   of bsPressed:
-    baseColor = color(0.20, 0.55, 0.75)
-    shadowColor = color(0.10, 0.40, 0.60)
-    textY = btnY + 32  # Text moves down slightly when pressed
+    # Darker when pressed (inverted gradient)
+    gradientTop = color(0.00, 0.36, 0.78)
+    gradientBottom = color(0.00, 0.42, 0.88)
+    borderColor = color(0.00, 0.32, 0.70)
+    textColor = color(0.95, 0.95, 0.95)
   
-  # Draw shadow (3D effect)
-  ctx.fillStyle = shadowColor
-  drawRoundedRect(ctx, btnX, btnY + 4, btnW, btnH, cornerRadius)
+  # Draw subtle shadow (macOS buttons have very subtle shadows)
+  ctx.fillStyle = color(0, 0, 0, 0.15)
+  drawRoundedRect(ctx, btnX, btnY + 1, btnW, btnH, cornerRadius)
   
-  # Draw button body
-  ctx.fillStyle = baseColor
-  drawRoundedRect(ctx, btnX, btnY, btnW, btnH, cornerRadius)
+  # Create linear gradient paint for button background
+  var gradientPaint = newPaint(LinearGradientPaint)
+  gradientPaint.gradientHandlePositions = @[
+    vec2(btnX, btnY),           # Gradient start (top)
+    vec2(btnX, btnY + btnH)     # Gradient end (bottom)
+  ]
+  gradientPaint.gradientStops = @[
+    colorStop(gradientTop, 0.0),     # Top color at position 0
+    colorStop(gradientBottom, 1.0)   # Bottom color at position 1
+  ]
   
-  # Draw highlight at top (3D effect)
-  ctx.fillStyle = color(0.45, 0.80, 0.95)
-  let highlightH = 3.0
-  ctx.fillRect(btnX + cornerRadius, btnY, btnW - cornerRadius * 2, highlightH)
-  ctx.fillCircle(circle(vec2(btnX + cornerRadius, btnY + highlightH / 2), highlightH / 2))
-  ctx.fillCircle(circle(vec2(btnX + btnW - cornerRadius, btnY + highlightH / 2), highlightH / 2))
+  # Draw gradient background with rounded corners using path
+  ctx.fillStyle = gradientPaint
+  ctx.beginPath()
+  ctx.roundedRect(btnX, btnY, btnW, btnH, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+  ctx.fill()
   
-  # Draw text
-  ctx.fillStyle = color(1, 1, 1)
-  ctx.fontSize = 18
+  # Draw subtle border
+  ctx.strokeStyle = borderColor
+  ctx.lineWidth = 0.5
+  # Top edge highlight
+  ctx.strokeSegment(segment(vec2(btnX + cornerRadius, btnY), vec2(btnX + btnW - cornerRadius, btnY)))
+  
+  # Draw text - macOS uses SF Pro Text, medium weight, centered
+  ctx.fillStyle = textColor
+  ctx.fontSize = 13
+  # Try different system font paths
+  let fontPaths = [
+    "/System/Library/Fonts/SFNSDisplay-Regular.otf",
+    "/System/Library/Fonts/SFProDisplay-Regular.otf",
+    "/System/Library/Fonts/SFProText-Regular.otf",
+    "/Library/Fonts/SF-Pro.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+    "/System/Library/Fonts/Avenir.ttc"
+  ]
+  var fontSet = false
+  for fontPath in fontPaths:
+    if fileExists(fontPath):
+      ctx.font = fontPath
+      fontSet = true
+      break
+  
   let btnText = case ui.appState
     of asScan: "Scan"
     of asScanning: "Scanning..."
     of asClean: "Clean"
   
-  # Center text
-  let textWidth = 80.0  # Approximate text width
-  ctx.fillText(btnText, btnX + (btnW - textWidth) / 2, textY)
+  # Center text horizontally and vertically using actual text metrics
+  let textMetrics = ctx.measureText(btnText)
+  let textWidth = textMetrics.width
+  let textX = btnX + (btnW - textWidth) / 2
+  let textY = btnY + 21  # Vertically centered in 32px button
+  ctx.fillText(btnText, textX, textY)
 
 proc drawGitHubLink(ui: UI) =
   let ctx = ui.ctx
@@ -557,10 +596,10 @@ proc handleMouseClick(ui: UI, x, y: float32) =
     if app.expanded and app.task.cache.len > 0:
       currentY += expandedItemHeight * app.task.cache.len.float32
   
-  let btnX = w / 2 - 80
-  let btnY = 90.0
-  let btnW = 160.0
-  let btnH = 50.0
+  let btnX = w / 2 - 75
+  let btnY = 92.0
+  let btnW = 150.0
+  let btnH = 32.0
   
   if x >= btnX and x <= btnX + btnW and
      y >= btnY and y <= btnY + btnH:
@@ -577,10 +616,10 @@ proc handleMouseClick(ui: UI, x, y: float32) =
 proc updateButtonState(ui: UI, isPressed: bool = false) =
   ## Update button state based on mouse position
   let w = ui.image.width.float32
-  let btnX = w / 2 - 80
-  let btnY = 90.0
-  let btnW = 160.0
-  let btnH = 50.0
+  let btnX = w / 2 - 75
+  let btnY = 92.0
+  let btnW = 150.0
+  let btnH = 32.0
   
   let x = ui.mouseX
   let y = ui.mouseY
