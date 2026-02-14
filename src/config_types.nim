@@ -23,7 +23,7 @@ type
       dynamicDirs*: seq[DynamicDir]
     of stRecursive:
       recursiveTarget*: string
-      recursiveMinAge*: Option[Duration]
+      recursiveMinAge*: Option[TimeInterval]
       recursiveSkipHidden*: bool
     of stVirtualenv:
       venvMarkers*: seq[string]
@@ -33,7 +33,12 @@ type
       regexPattern*: string
       regexSkipHiddenExcept*: seq[string]
 
+  ConfigType* = enum
+    ctProject
+    ctSystem
+
   ProjectConfig* = object
+    configType*: ConfigType
     name*: string
     icon*: string
     markers*: seq[string]
@@ -42,8 +47,9 @@ type
     toolBin*: string
     search*: Option[SearchConfig]
 
-proc newProjectConfig*(name: string): ProjectConfig =
+proc newProjectConfig*(name: string, configType: ConfigType = ctProject): ProjectConfig =
   result = ProjectConfig(
+    configType: configType,
     name: name,
     icon: "",
     markers: @[],

@@ -1,6 +1,19 @@
-import os, strutils
+import os, strutils, options
+import config_types
 
 let userHome* = getHomeDir()
+
+proc shouldShowDirective*(config: ProjectConfig): bool =
+  case config.configType
+  of ctSystem:
+    # System directives always show
+    return true
+  of ctProject:
+    # Project directives: show if tool_bin exists (when specified)
+    if config.toolBin.len > 0:
+      return findExe(config.toolBin).len > 0
+    # No tool_bin - show if has search config (for cache scanning)
+    return config.search.isSome
 
 proc filesInDirectory*(dir: string): seq[string] =
   result = @[]

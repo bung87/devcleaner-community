@@ -18,7 +18,7 @@ proc newIosTask*(): IosTask =
         let tmpPath = path / "tmp"
         result.dirs.add(tmpPath)
 
-proc iosScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
+proc iosScanWorker(channel: ptr Channel[Message]) {.thread.} =
   ## Thread worker for iOS scan
   var total: int64 = 0
   var dirs: seq[string] = @[
@@ -40,7 +40,7 @@ proc iosScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
       let size = directorySize(expandedDir)
       if size > 0:
         total += size
-        channel[].send(ScanMessage(
+        channel[].send(Message(
           app: "iOS",
           dir: expandedDir,
           size: size,
@@ -48,7 +48,7 @@ proc iosScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
           total: 0
         ))
 
-  channel[].send(ScanMessage(
+  channel[].send(Message(
     app: "iOS",
     dir: "",
     size: 0,

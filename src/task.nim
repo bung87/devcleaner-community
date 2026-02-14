@@ -1,5 +1,5 @@
 import std/os
-import filesize, utils
+import filesize, utils, config_types
 
 type
   TaskType* = enum
@@ -28,13 +28,31 @@ type
   TaskCallback* = proc(data: TaskData)
   StateCallback* = proc(state: TaskState)
 
-  # Channel types for async communication
-  ScanMessage* = object
+  # Message kinds for channel communication
+  MessageKind* = enum
+    mkConfigInfo
+    mkScan
+    mkScanResult
+    mkScanDone
+
+  # Unified message type for async communication
+  # All fields are always present, use 'kind' to determine which are valid
+  Message* = object
     app*: string
-    dir*: string
-    size*: int64
-    isDone*: bool
-    total*: int64
+    case kind*: MessageKind
+    of mkScanResult:      
+      
+      dir*: string
+      size*: int64
+      
+    of mkScanDone:
+
+      total*: int64
+    of mkScan:
+      discard
+    of mkConfigInfo:
+      configName*: string
+      configType*: ConfigType
 
 proc toString*(info: DirInfo): string =
   result = info.name & " " & fileSizeHumanReadable(info.size)
@@ -81,8 +99,8 @@ type
     onTaskState*: StateCallback
     isScanning*: bool
     isCleaning*: bool
-    channel*: ptr Channel[ScanMessage]
-    thread*: Thread[ptr Channel[ScanMessage]]
+    channel*: ptr Channel[Message]
+    thread*: Thread[ptr Channel[Message]]
 
 proc newTask*(app: string): Task =
   result = Task(
@@ -140,7 +158,7 @@ method clean*(task: Task) {.base.} =
 
 proc initChannel*(task: Task) =
   if task.channel == nil:
-    task.channel = cast[ptr Channel[ScanMessage]](alloc0(sizeof(Channel[ScanMessage])))
+    task.channel = cast[ptr Channel[Message]](alloc0(sizeof(Channel[Message])))
     task.channel[].open()
 
 proc closeChannel*(task: Task) =
@@ -155,13 +173,13 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
   if task.channel == nil:
     return true
 
-  var msg: ScanMessage
+  var msg: Message
   while true:
     let recvResult = task.channel[].tryRecv()
     if not recvResult.dataAvailable:
       break
     msg = recvResult.msg
-    if msg.isDone:
+    if msg.kind == mkScanDone:
       if taskType == ttScan:
         task.isScanning = false
       else:
@@ -174,7 +192,7 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
           total: msg.total
         ))
       return true
-    else:
+    elif msg.kind == mkScanResult:
       if taskType == ttScan:
         task.cache.add((dir: msg.dir, size: msg.size))
       if task.onTaskData != nil:
@@ -182,7 +200,7 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
 
 # Thread procedure type - takes channel pointer
 type
-  ThreadProc* = proc(channel: ptr Channel[ScanMessage]) {.thread.}
+  ThreadProc* = proc(channel: ptr Channel[Message]) {.thread.}
 
 proc startAsync*(task: Task, worker: ThreadProc, taskType: TaskType) =
   initChannel(task)

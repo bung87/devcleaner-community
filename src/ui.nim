@@ -1,6 +1,5 @@
-import windy, pixie, chroma, std/os
-import task, disk_info, filesize
-import apps/[mac, ios, nodejs, python, ruby]
+import windy, pixie, chroma, std/[os, options]
+import task, disk_info, filesize, scanner, config_loader, config_types, utils
 import opengl
 
 type
@@ -11,6 +10,7 @@ type
 
   AppEntry = object
     name: string
+    icon: string
     status: string
     detected: bool
     task: Task
@@ -156,97 +156,33 @@ proc newUI*(): UI =
   )
 
 proc initTasks*(ui: UI) =
-  var macTask = newMacTask()
-  macTask.onTaskData = proc(data: TaskData) =
-    for i, app in ui.apps:
-      if app.name == "Mac":
-        ui.apps[i].status = data.info
-        break
-  macTask.onTaskState = proc(state: TaskState) =
-    if state.status == tsDone and state.taskType == ttScan:
-      for i, app in ui.apps:
-        if app.name == "Mac":
-          if state.total == 0:
-            ui.apps[i].status = "empty"
-          else:
-            ui.apps[i].status = fileSizeHumanReadable(state.total)
-          break
-      ui.diskInfo = getDiskSpaceInfo()
-  ui.apps.add(AppEntry(name: "Mac", status: "", detected: true, task: macTask))
+  let configs = loadConfigFile(builtinConfigPath)
 
-  let xcodeDir = expandTilde("~/Library/Developer/Xcode/")
-  let simulatorDir = expandTilde("~/Library/Application Support/iPhone Simulator/")
-  if dirExists(xcodeDir) or dirExists(simulatorDir):
-    var iosTask = newIosTask()
-    iosTask.onTaskData = proc(data: TaskData) =
+  for config in configs:
+ 
+    if not shouldShowDirective(config):
+      continue
+
+    let task = newConfigTask(config)
+
+    task.onTaskData = proc(data: TaskData) =
       for i, app in ui.apps:
-        if app.name == "iOS":
+        if app.name == data.app:
           ui.apps[i].status = data.info
           break
-    iosTask.onTaskState = proc(state: TaskState) =
+
+    task.onTaskState = proc(state: TaskState) =
       if state.status == tsDone and state.taskType == ttScan:
         for i, app in ui.apps:
-          if app.name == "iOS":
+          if app.name == state.app:
             if state.total == 0:
               ui.apps[i].status = "empty"
             else:
               ui.apps[i].status = fileSizeHumanReadable(state.total)
             break
-    ui.apps.add(AppEntry(name: "iOS", status: "detected", detected: true, task: iosTask))
+        ui.diskInfo = getDiskSpaceInfo()
 
-  if findExe("node") != "":
-    var nodeTask = newNodeTask()
-    nodeTask.onTaskData = proc(data: TaskData) =
-      for i, app in ui.apps:
-        if app.name == "Node.js":
-          ui.apps[i].status = data.info
-          break
-    nodeTask.onTaskState = proc(state: TaskState) =
-      if state.status == tsDone and state.taskType == ttScan:
-        for i, app in ui.apps:
-          if app.name == "Node.js":
-            if state.total == 0:
-              ui.apps[i].status = "empty"
-            else:
-              ui.apps[i].status = fileSizeHumanReadable(state.total)
-            break
-    ui.apps.add(AppEntry(name: "Node.js", status: "installed", detected: true, task: nodeTask))
-
-  if findExe("python3") != "":
-    var pyTask = newPythonTask()
-    pyTask.onTaskData = proc(data: TaskData) =
-      for i, app in ui.apps:
-        if app.name == "Python":
-          ui.apps[i].status = data.info
-          break
-    pyTask.onTaskState = proc(state: TaskState) =
-      if state.status == tsDone and state.taskType == ttScan:
-        for i, app in ui.apps:
-          if app.name == "Python":
-            if state.total == 0:
-              ui.apps[i].status = "empty"
-            else:
-              ui.apps[i].status = fileSizeHumanReadable(state.total)
-            break
-    ui.apps.add(AppEntry(name: "Python", status: "installed", detected: true, task: pyTask))
-
-  if findExe("ruby") != "":
-    var rubyTask = newRubyTask()
-    rubyTask.onTaskData = proc(data: TaskData) =
-      for i, app in ui.apps:
-        if app.name == "Ruby":
-          ui.apps[i].status = data.info
-          break
-    rubyTask.onTaskState = proc(state: TaskState) =
-      if state.status == tsDone and state.taskType == ttScan:
-        for i, app in ui.apps:
-          if app.name == "Ruby":
-            if state.total == 0:
-              ui.apps[i].status = "empty"
-            else:
-              ui.apps[i].status = fileSizeHumanReadable(state.total)
-            break
-    ui.apps.add(AppEntry(name: "Ruby", status: "installed", detected: true, task: rubyTask))
+    ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task))
 
 proc scanAll*(ui: UI) =
   ui.appState = asScanning

@@ -43,6 +43,15 @@ project node {
     icon 📦
     markers package.json
     targets node_modules
+    search {
+        type recursive
+        base "~"
+        max_depth 3
+        target node_modules
+        min_age 90d
+        skip Documents Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project composer {
@@ -78,57 +87,15 @@ project elixir {
 project nim {
     icon 👑
     markers *.nimble
+    tool_bin nimble
     targets nimcache
 }
 
-project python_project {
+project python {
     icon 🐍
+    tool_bin pip
     markers pyproject.toml setup.py
     targets .venv venv dist .tox __pycache__ .mypy_cache .pytest_cache
-}
-
-# ── System Cache as Projects (use search instead of markers) ──
-project ios {
-    icon 📱
-    search {
-        type static
-        dirs "~/Library/Developer/Xcode/iOS DeviceSupport" "~/Library/Developer/Xcode/DerivedData"
-        dynamic {
-            base "~/Library/Application Support/iPhone Simulator/"
-            subdir tmp
-        }
-    }
-}
-
-project mac {
-    icon 🖥️
-    search {
-        type static
-        dirs "~/Library/Caches/" "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
-        dirs "~/Library/Developer/CoreSimulator/Caches" "~/Library/Caches/com.apple.dt.Xcode"
-        dynamic {
-            base "~/Library/Containers/"
-            pattern "*/Data/Library/Caches"
-        }
-        skip "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences"
-    }
-}
-
-project nodejs {
-    icon 📦
-    search {
-        type recursive
-        base "~"
-        max_depth 3
-        target node_modules
-        min_age 90d
-        skip Documents Applications Desktop Movies Music Pictures Public
-        skip_hidden true
-    }
-}
-
-project python_system {
-    icon 🐍
     search {
         type virtualenv
         base "~"
@@ -150,3 +117,33 @@ project ruby {
         skip_hidden_except .rvm
     }
 }
+
+# ── System Cache as Projects (use search instead of markers) ──
+system ios {
+    icon 📱
+    search {
+        type static
+        dirs "~/Library/Developer/Xcode/iOS DeviceSupport" "~/Library/Developer/Xcode/DerivedData"
+        dynamic {
+            base "~/Library/Application Support/iPhone Simulator/"
+            subdir tmp
+        }
+    }
+}
+
+system mac {
+    icon 🖥️
+    search {
+        type static
+        dirs "~/Library/Caches/" "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
+        dirs "~/Library/Developer/CoreSimulator/Caches" "~/Library/Caches/com.apple.dt.Xcode"
+        dynamic {
+            base "~/Library/Containers/"
+            pattern "*/Data/Library/Caches"
+        }
+        skip "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences"
+    }
+}
+
+
+

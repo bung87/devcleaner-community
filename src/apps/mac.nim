@@ -49,7 +49,7 @@ proc newMacTask*(): MacTask =
     app: "Mac",
   )
 
-proc macScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
+proc macScanWorker(channel: ptr Channel[Message]) {.thread.} =
   ## Thread worker for Mac scan
   var total: int64 = 0
   var skipDirsSeq: seq[string] = @[]
@@ -72,7 +72,7 @@ proc macScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
       let size = directorySize(expandedDir)
       if size > 0 and expandedDir notin skipDirsSeq:
         total += size
-        channel[].send(ScanMessage(
+        channel[].send(Message(
           app: "Mac",
           dir: expandedDir,
           size: size,
@@ -80,7 +80,7 @@ proc macScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
           total: 0
         ))
 
-  channel[].send(ScanMessage(
+  channel[].send(Message(
     app: "Mac",
     dir: "",
     size: 0,

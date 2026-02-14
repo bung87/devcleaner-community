@@ -51,7 +51,7 @@ proc newNodeTask*(): NodeTask =
     cache: @[]
   )
 
-proc nodeScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
+proc nodeScanWorker(channel: ptr Channel[Message]) {.thread.} =
   ## Thread worker for Node.js scan
   var nodeModulesDirs: seq[string] = @[]
   findNodeModules(getHomeDir(), 0, 3, nodeModulesDirs)
@@ -62,7 +62,7 @@ proc nodeScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
     let size = directorySizeSync(dir)
     if size > 0:
       total += size
-      channel[].send(ScanMessage(
+      channel[].send(Message(
         app: "Node.js",
         dir: dir,
         size: size,
@@ -70,7 +70,7 @@ proc nodeScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
         total: 0
       ))
 
-  channel[].send(ScanMessage(
+  channel[].send(Message(
     app: "Node.js",
     dir: "",
     size: 0,

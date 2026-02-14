@@ -39,7 +39,7 @@ proc newRubyTask*(): RubyTask =
     cache: @[]
   )
 
-proc rubyScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
+proc rubyScanWorker(channel: ptr Channel[Message]) {.thread.} =
   ## Thread worker for Ruby scan
   var cacheDirs: seq[string] = @[]
   let rvmCacheReLocal = re"\.rvm/gems/ruby-(\d+\.\d+(?:\.\d+)?)/cache"
@@ -51,7 +51,7 @@ proc rubyScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
     let size = directorySizeSync(dir)
     if size > 0:
       total += size
-      channel[].send(ScanMessage(
+      channel[].send(Message(
         app: "Ruby",
         dir: dir,
         size: size,
@@ -59,7 +59,7 @@ proc rubyScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
         total: 0
       ))
 
-  channel[].send(ScanMessage(
+  channel[].send(Message(
     app: "Ruby",
     dir: "",
     size: 0,

@@ -57,7 +57,7 @@ proc newPythonTask*(): PythonTask =
     cache: @[]
   )
 
-proc pythonScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
+proc pythonScanWorker(channel: ptr Channel[Message]) {.thread.} =
   ## Thread worker for Python scan
   var virtualenvDirs: seq[string] = @[]
   findVirtualenvs(getHomeDir(), 0, 3, virtualenvDirs)
@@ -69,7 +69,7 @@ proc pythonScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
       let size = directorySizeSync(dir)
       if size > 0:
         total += size
-        channel[].send(ScanMessage(
+        channel[].send(Message(
           app: "Python",
           dir: dir,
           size: size,
@@ -79,7 +79,7 @@ proc pythonScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
     except:
       discard
 
-  channel[].send(ScanMessage(
+  channel[].send(Message(
     app: "Python",
     dir: "",
     size: 0,
@@ -87,9 +87,9 @@ proc pythonScanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
     total: total
   ))
 
-proc pythonCleanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
+proc pythonCleanWorker(channel: ptr Channel[Message]) {.thread.} =
   ## Thread worker for Python clean
-  var msg: ScanMessage
+  var msg: Message
   var total: int64 = 0
   
   while true:
@@ -105,7 +105,7 @@ proc pythonCleanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
     try:
       if dirExists(msg.dir):
         removeDir(msg.dir)
-        channel[].send(ScanMessage(
+        channel[].send(Message(
           app: "Python",
           dir: msg.dir,
           size: msg.size,
@@ -115,7 +115,7 @@ proc pythonCleanWorker(channel: ptr Channel[ScanMessage]) {.thread.} =
     except:
       discard
   
-  channel[].send(ScanMessage(
+  channel[].send(Message(
     app: "Python",
     dir: "",
     size: 0,
@@ -142,7 +142,7 @@ method clean*(task: PythonTask) =
   
   # Send directories to clean
   for item in task.cache:
-    task.channel[].send(ScanMessage(
+    task.channel[].send(Message(
       app: "Python",
       dir: item.dir,
       size: item.size,
@@ -151,7 +151,7 @@ method clean*(task: PythonTask) =
     ))
   
   # Send done signal
-  task.channel[].send(ScanMessage(
+  task.channel[].send(Message(
     app: "Python",
     dir: "",
     size: 0,
