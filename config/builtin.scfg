@@ -1,0 +1,152 @@
+# Unified Cache Cleaner Configuration - All entries use `project` block
+
+# ── Traditional Project Rules (found by markers) ──
+project rust {
+    icon 🦀
+    markers Cargo.toml
+    tool "cargo clean"
+    tool_bin cargo
+    targets target
+}
+
+project zig {
+    icon ⚡
+    markers build.zig
+    targets zig-cache zig-out
+}
+
+project swift {
+    icon 🐦
+    markers Package.swift
+    tool "swift package clean"
+    tool_bin swift
+    targets .build
+}
+
+project gradle {
+    icon 🐘
+    markers build.gradle build.gradle.kts
+    tool "gradle clean"
+    tool_bin gradle
+    targets build .gradle
+}
+
+project maven {
+    icon 🪶
+    markers pom.xml
+    tool "mvn clean"
+    tool_bin mvn
+    targets target
+}
+
+project node {
+    icon 📦
+    markers package.json
+    targets node_modules
+}
+
+project composer {
+    icon 🎵
+    markers composer.json
+    targets vendor
+}
+
+project flutter {
+    icon 🦋
+    markers pubspec.yaml
+    tool "flutter clean"
+    tool_bin flutter
+    targets build .dart_tool
+}
+
+project haskell {
+    icon λ
+    markers stack.yaml
+    tool "stack clean"
+    tool_bin stack
+    targets .stack-work
+}
+
+project elixir {
+    icon 💧
+    markers mix.exs
+    tool "mix clean"
+    tool_bin mix
+    targets _build deps
+}
+
+project nim {
+    icon 👑
+    markers *.nimble
+    targets nimcache
+}
+
+project python_project {
+    icon 🐍
+    markers pyproject.toml setup.py
+    targets .venv venv dist .tox __pycache__ .mypy_cache .pytest_cache
+}
+
+# ── System Cache as Projects (use search instead of markers) ──
+project ios {
+    icon 📱
+    search {
+        type static
+        dirs "~/Library/Developer/Xcode/iOS DeviceSupport" "~/Library/Developer/Xcode/DerivedData"
+        dynamic {
+            base "~/Library/Application Support/iPhone Simulator/"
+            subdir tmp
+        }
+    }
+}
+
+project mac {
+    icon 🖥️
+    search {
+        type static
+        dirs "~/Library/Caches/" "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
+        dirs "~/Library/Developer/CoreSimulator/Caches" "~/Library/Caches/com.apple.dt.Xcode"
+        dynamic {
+            base "~/Library/Containers/"
+            pattern "*/Data/Library/Caches"
+        }
+        skip "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences"
+    }
+}
+
+project nodejs {
+    icon 📦
+    search {
+        type recursive
+        base "~"
+        max_depth 3
+        target node_modules
+        min_age 90d
+        skip Documents Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
+}
+
+project python_system {
+    icon 🐍
+    search {
+        type virtualenv
+        base "~"
+        max_depth 3
+        markers bin/python bin/python3 Scripts/python.exe pyvenv.cfg
+        skip_at_root Applications Desktop Movies Music Pictures Library
+        allow_hidden .venv .env
+    }
+}
+
+project ruby {
+    icon 💎
+    search {
+        type regex
+        base "~"
+        max_depth 4
+        pattern "\\.rvm/gems/ruby-(\\d+\\.\\d+(?:\\.\\d+)?)/cache"
+        skip Documents Applications Desktop Movies Music Pictures Public
+        skip_hidden_except .rvm
+    }
+}
