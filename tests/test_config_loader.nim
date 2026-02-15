@@ -1,4 +1,4 @@
-import ../src/[config_loader, config_types, utils]
+import ../src/[config_loader, types, utils]
 
 proc main() =
   echo "=== Tasks that will be created ==="

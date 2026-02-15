@@ -1,9 +1,9 @@
 import std/[os, strutils, times, options]
 import nregex, chronicles
-import config_types, config_loader, task, utils
+import types, config_loader, task, utils
 
 logScope:
-  topics = "config_scanner"
+  topics = "scan_strategy"
 
 proc expandPath(path: string): string =
   result = expandTilde(path)
@@ -214,20 +214,8 @@ proc scanProject*(config: ProjectConfig): seq[tuple[dir: string, size: int64]] =
     if size > 0:
       result.add((dir: expandedDir, size: size))
 
-# Thread argument type for passing channel and config info
-type
-  ScanWorkerArg* = tuple[chan: ptr Channel[Message], configName: string, configType: ConfigType]
 
-  ConfigTask* = ref object of Task
-    projectConfig*: ProjectConfig
-    configThread*: Thread[ScanWorkerArg]
 
-proc newConfigTask*(config: ProjectConfig): ConfigTask =
-  result = ConfigTask(
-    app: config.name,
-    projectConfig: config,
-    cache: @[]
-  )
 
 proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   ## Worker thread that receives config via argument tuple

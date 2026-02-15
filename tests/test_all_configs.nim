@@ -1,5 +1,5 @@
 import std/[unittest, os, options]
-import ../src/[config_loader, config_types, scanner]
+import ../src/[config_loader, types, scanner]
 
 suite "All Configs Scan Test":
   test "Load all configs and check which have search":

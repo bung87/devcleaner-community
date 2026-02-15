@@ -1,5 +1,5 @@
 import std/[unittest, os, options]
-import ../src/[scanner, config_loader, config_types]
+import ../src/[scanner, config_loader, types]
 
 suite "Scanner Tests":
   test "Load config with search value":

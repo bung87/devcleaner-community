@@ -1,58 +1,7 @@
 import std/os
-import filesize, utils, config_types
+import filesize, utils, types
+import chronicles
 
-type
-  TaskType* = enum
-    ttScan
-    ttClean
-
-  TaskStatus* = enum
-    tsProcess
-    tsDone
-    tsProcessing
-
-  TaskData* = object
-    app*: string
-    info*: string
-
-  TaskState* = object
-    app*: string
-    status*: TaskStatus
-    taskType*: TaskType
-    total*: int64
-
-  DirInfo* = object
-    name*: string
-    size*: int64
-
-  TaskCallback* = proc(data: TaskData)
-  StateCallback* = proc(state: TaskState)
-
-  # Message kinds for channel communication
-  MessageKind* = enum
-    mkConfigInfo
-    mkScan
-    mkScanResult
-    mkScanDone
-
-  # Unified message type for async communication
-  # All fields are always present, use 'kind' to determine which are valid
-  Message* = object
-    app*: string
-    case kind*: MessageKind
-    of mkScanResult:      
-      
-      dir*: string
-      size*: int64
-      
-    of mkScanDone:
-
-      total*: int64
-    of mkScan:
-      discard
-    of mkConfigInfo:
-      configName*: string
-      configType*: ConfigType
 
 proc toString*(info: DirInfo): string =
   result = info.name & " " & fileSizeHumanReadable(info.size)
@@ -91,27 +40,6 @@ proc scan*(task: DirsCleanTask) =
   if task.onStatus != nil:
     task.onStatus(tsDone)
 
-type
-  Task* = ref object of RootObj
-    app*: string
-    cache*: seq[tuple[dir: string, size: int64]]
-    onTaskData*: TaskCallback
-    onTaskState*: StateCallback
-    isScanning*: bool
-    isCleaning*: bool
-    channel*: ptr Channel[Message]
-    thread*: Thread[ptr Channel[Message]]
-
-proc newTask*(app: string): Task =
-  result = Task(
-    app: app,
-    cache: @[],
-    onTaskData: nil,
-    onTaskState: nil,
-    isScanning: false,
-    isCleaning: false,
-    channel: nil
-  )
 
 method scan*(task: Task) {.base.} =
   discard
@@ -193,10 +121,13 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
         ))
       return true
     elif msg.kind == mkScanResult:
+      debug "Received mkScanResult", dir = msg.dir, size = msg.size, hasOnDirInfo = task.onDirInfo != nil
       if taskType == ttScan:
         task.cache.add((dir: msg.dir, size: msg.size))
       if task.onTaskData != nil:
         task.onTaskData(TaskData(app: task.app, info: msg.dir & " " & fileSizeHumanReadable(msg.size)))
+      if task.onDirInfo != nil:
+        task.onDirInfo(DirInfo(name: msg.dir, size: msg.size))
 
 # Thread procedure type - takes channel pointer
 type

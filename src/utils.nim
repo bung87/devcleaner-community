@@ -1,5 +1,5 @@
 import os, strutils, options
-import config_types
+import types
 
 let userHome* = getHomeDir()
 

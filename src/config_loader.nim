@@ -1,6 +1,6 @@
 import std/[strutils, os, times, options]
 import scfg
-import config_types
+import types
 
 const builtinConfigPath* = currentSourcePath.parentDir / ".." / "config" / "builtin.scfg"
 

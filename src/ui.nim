@@ -1,5 +1,5 @@
 import windy, pixie, chroma, std/[os, options]
-import task, disk_info, filesize, scanner, config_loader, config_types, utils
+import task, disk_info, filesize, scanner, config_loader, types, utils
 import opengl
 
 type
@@ -436,22 +436,7 @@ proc drawMainButton(ui: UI) =
   # Draw text - macOS uses SF Pro Text, medium weight, centered
   ctx.fillStyle = textColor
   ctx.fontSize = 13
-  # Try different system font paths
-  let fontPaths = [
-    "/System/Library/Fonts/SFNSDisplay-Regular.otf",
-    "/System/Library/Fonts/SFProDisplay-Regular.otf",
-    "/System/Library/Fonts/SFProText-Regular.otf",
-    "/Library/Fonts/SF-Pro.ttf",
-    "/System/Library/Fonts/Helvetica.ttc",
-    "/System/Library/Fonts/Avenir.ttc"
-  ]
-  var fontSet = false
-  for fontPath in fontPaths:
-    if fileExists(fontPath):
-      ctx.font = fontPath
-      fontSet = true
-      break
-  
+
   let btnText = case ui.appState
     of asScan: "Scan"
     of asScanning: "Scanning..."

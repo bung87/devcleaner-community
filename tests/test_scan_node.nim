@@ -1,5 +1,5 @@
 import std/[unittest, os, options, strutils]
-import ../src/[config_loader, config_types, scanner, utils]
+import ../src/[config_loader, types, scanner, utils]
 
 suite "Node Config Scan Tests":
   test "Load node config from builtin":

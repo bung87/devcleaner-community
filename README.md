@@ -88,7 +88,7 @@ MacDevCleaner/
 │   └── builtin.scfg      # Cleaning rules configuration
 ├── src/
 │   ├── apps/             # System cache scanners (iOS, Mac, Node, Python, Ruby)
-│   ├── config_types.nim  # Configuration type definitions
+│   ├── types.nim         # Configuration type definitions
 │   ├── ui.nim            # Windy/Pixie UI implementation
 │   ├── task.nim          # Async task management
 │   └── utils.nim         # Utility functions
