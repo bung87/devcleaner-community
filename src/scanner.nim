@@ -51,14 +51,23 @@ proc findRecursiveTargets(
 
     # Check if this directory matches our criteria
     var isMatch = false
+    
+    # First check markers if configured
     if useMarkers:
-      # Using markers mode (like virtualenv)
-      if hasMarkers(currentPath, config.recursiveMarkers):
-        isMatch = true
-    elif useTargets:
-      # Using target name mode
+      if not hasMarkers(currentPath, config.recursiveMarkers):
+        # Doesn't have required markers, skip
+        continue
+    
+    # Then check targets if configured
+    if useTargets:
       if baseName in config.recursiveTargets:
         isMatch = true
+    elif not useMarkers:
+      # Neither markers nor targets configured, match everything
+      isMatch = true
+    else:
+      # Only markers configured (no targets), match if markers found
+      isMatch = true
 
     if isMatch:
       onFound(currentPath)
