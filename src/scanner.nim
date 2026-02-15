@@ -51,7 +51,8 @@ proc findRecursiveTargets(
 
     if isMatch:
       onFound(currentPath)
-      continue
+      # Note: We continue to traverse subdirectories because nested projects
+      # might have independent cache directories (e.g., git submodules)
 
     try:
       for kind, path in walkDir(currentPath):
