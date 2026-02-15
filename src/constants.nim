@@ -17,6 +17,8 @@ when defined(macosx):
     "/var/log/com.apple.wifivelocity",
     # User data - iCloud (never touch)
     "~/Library/Mobile Documents",
+    "~/Applications",
+    "/Applications",
     # App containers - Reminders (avoid)
     "~/Library/Containers/com.apple.reminders",
     # System directories - avoid touching entirely

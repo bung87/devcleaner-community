@@ -169,7 +169,7 @@ project python {
         type recursive
         base "~"
         markers bin/python bin/python3 Scripts/python.exe pyvenv.cfg
-        skip_dirs Applications Desktop Movies Music Pictures Library
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         allow_hidden .venv .env
         skip_hidden true
     }
@@ -182,7 +182,7 @@ project ruby {
         type regex
         base "~"
         pattern "\\.rvm/gems/ruby-(\\d+\\.\\d+(?:\\.\\d+)?)/cache"
-        skip_dirs Documents ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden_except .rvm
     }
 }
