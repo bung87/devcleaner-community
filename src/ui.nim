@@ -326,7 +326,7 @@ proc drawDiskInfo(ui: UI) =
   # Draw title as part of disk info section
   ctx.fillStyle = color(0.5, 0.5, 0.5)
   ctx.fontSize = 12
-  ctx.fillText("Storage", 20, 30)
+  ctx.fillText("Storage", 30, 60)
   
   # Load and draw disk icon (scaled to 48x48)
   try:
@@ -362,34 +362,52 @@ proc drawAppList(ui: UI) =
   let itemHeight = 40.0
   let expandedItemHeight = 25.0
   let containerWidth = 860.0
+  let cornerRadius = 10.0
   
-  ctx.fillStyle = color(0.95, 0.95, 0.95)
-  ctx.fillRect(20.0, startY, containerWidth, 480.0)
+  # macOS-style list background - pure white with rounded corners
+  ctx.fillStyle = color(1.0, 1.0, 1.0)
+  ctx.fillRoundedRect(rect(20.0, startY, containerWidth, 480.0), cornerRadius)
   
-  ctx.fontSize = 14
-  var currentY = startY + 10.0
+  # Add subtle border
+  ctx.strokeStyle = color(0.9, 0.9, 0.9)
+  ctx.lineWidth = 1.0
+  ctx.roundedRect(20.0, startY, containerWidth, 480.0, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+  ctx.stroke()
+  
+  ctx.fontSize = 13
+  var currentY = startY + 8.0
   
   for i, app in ui.apps:
     let y = currentY
+    let rowY = y + 4
+    
+    # Draw alternating row background for macOS-style
+    if i mod 2 == 0:
+      ctx.fillStyle = color(0.97, 0.97, 0.97, 0.5)
+      ctx.fillRect(22.0, rowY, containerWidth - 4, itemHeight - 8)
     
     # Draw arrow toggle (only show if scan is done and has cache items)
     let canExpand = not app.task.isScanning and app.task.cache.len > 0
     if canExpand:
       let isArrowHovered = ui.hoverArrowIndex == i
-      drawArrow(ui, 20.0 + containerWidth - 20, y + 5, app.expanded, isArrowHovered)
+      drawArrow(ui, 20.0 + containerWidth - 24, y + 8, app.expanded, isArrowHovered)
     
-    ctx.fillStyle = color(0.2, 0.2, 0.2)
-    ctx.fillText(app.name, 35, y + 15)
+    # App name - macOS uses slightly lighter text
+    ctx.fillStyle = color(0.15, 0.15, 0.15)
+    ctx.fillText(app.name, 35, y + 16)
     
+    # Status text - smaller and lighter
     if app.status.len > 0:
       ctx.fillStyle = color(0.5, 0.5, 0.5)
-      ctx.fillText(app.status, 120, y + 15)
+      ctx.fontSize = 11
+      ctx.fillText(app.status, 120, y + 16)
+      ctx.fontSize = 13
     
     # Draw trash icon for cleaning specific app (show when scan is done and has cache)
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
       let isTrashHovered = ui.hoverTrashIndex == i
-      drawTrashIcon(ui, 20.0 + containerWidth - 50, y + 2, isTrashHovered)
+      drawTrashIcon(ui, 20.0 + containerWidth - 54, y + 6, isTrashHovered)
     
     # Move to next row position
     currentY += itemHeight
@@ -398,16 +416,17 @@ proc drawAppList(ui: UI) =
     if app.expanded and app.task.cache.len > 0:
       ctx.fontSize = 11
       for cacheItem in app.task.cache:
-        ctx.fillStyle = color(0.4, 0.4, 0.4)
+        ctx.fillStyle = color(0.45, 0.45, 0.45)
         # Show full path (no truncation with wide container)
         ctx.fillText(cacheItem.dir & " " & fileSizeHumanReadable(cacheItem.size), 45, currentY + 12)
         currentY += expandedItemHeight
-      ctx.fontSize = 14
+      ctx.fontSize = 13
     
-    # Draw separator line
+    # Draw subtle separator line - macOS style (very light)
     if i < ui.apps.len - 1:
-      ctx.strokeStyle = color(0.85, 0.85, 0.85)
-      ctx.strokeSegment(segment(vec2(30, currentY - 10), vec2(20.0 + containerWidth - 10, currentY - 10)))
+      ctx.strokeStyle = color(0.93, 0.93, 0.93)
+      ctx.lineWidth = 0.5
+      ctx.strokeSegment(segment(vec2(35, currentY - 4), vec2(20.0 + containerWidth - 15, currentY - 4)))
 
 proc drawRoundedRect(ctx: Context, x, y, w, h, r: float32) =
   ## Draw a rounded rectangle
