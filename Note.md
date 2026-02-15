@@ -162,3 +162,12 @@ Based on internet research (2025), the following cache locations have been verif
 - Gradle: Build cache located at `.gradle/build-cache`
 - Nim: `nimcache` can be configured via `nim.cfg`
 - Xcode: DerivedData contains build products, indexes, and intermediate files
+
+yarn  
+
+
+```
+rm -rf ~/Library/Caches/Yarn
+rm -rf ~/.yarn
+rm -rf ~/.config/yarn
+```

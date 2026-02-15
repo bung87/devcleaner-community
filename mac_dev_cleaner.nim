@@ -1,3 +1,4 @@
+import std/os
 import src/ui
 
 proc main() =

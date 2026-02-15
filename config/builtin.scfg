@@ -210,6 +210,6 @@ system macos {
             base "~/Library/Containers/"
             pattern "*/Data/Library/Caches"
         }
-        skip_dirs "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences"
+        skip_dirs "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences" "~/Library/Application Support/"
     }
 }

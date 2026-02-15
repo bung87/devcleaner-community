@@ -1,9 +1,21 @@
-import std/[os, strutils, options]
+import std/[os, strutils, options, times]
 import nregex, chronicles
 import types, config_loader, task, utils
 
-logScope:
-  topics = "scan_strategy"
+
+# Thread-local scan timing tracking
+type
+  ScanTiming = object
+    startTime: Time
+    endTime: Time
+    durationMs: float
+
+proc startTiming(): ScanTiming =
+  result.startTime = getTime()
+
+proc stopTiming(t: var ScanTiming) =
+  t.endTime = getTime()
+  t.durationMs = (t.endTime - t.startTime).inMilliseconds.float
 
 proc hasMarkers(dir: string, markers: seq[string]): bool =
   ## Check if directory contains any of the specified markers
@@ -145,10 +157,16 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
   if expandedDir in ctx.skipExpanded:
     return
 
+  # Start timing the directory processing
+  var timing = startTiming()
   let size = directorySize(expandedDir)
+  stopTiming(timing)
+
   if size > 0:
     ctx.total += size
-    debug "Sending scan result", dir = expandedDir, size = size
+    # Log scan result with timing information using chronicles
+    # The log output can be redirected to file using chronicles configuration
+    info "Scan result", app = ctx.config.name, dir = expandedDir, size = size, durationMs = timing.durationMs
     ctx.channel[].send(Message(
       kind: mkScanResult,
       app: ctx.config.name,
@@ -211,6 +229,39 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
 
 
 
+proc getSystemSkipDirs(configs: seq[TaskConfig]): seq[string] =
+  ## Get system-wide skip_dirs based on the current OS platform
+  result = @[]
+  when defined(macosx):
+    for c in configs:
+      if c.name == "macos" and c.configType == ctSystem:
+        if c.search.isSome:
+          result = c.search.get().skipDirs
+        break
+  elif defined(linux):
+    for c in configs:
+      if c.name == "linux" and c.configType == ctSystem:
+        if c.search.isSome:
+          result = c.search.get().skipDirs
+        break
+  elif defined(windows):
+    for c in configs:
+      if c.name == "windows" and c.configType == ctSystem:
+        if c.search.isSome:
+          result = c.search.get().skipDirs
+        break
+
+proc mergeSystemSkipDirs(config: var TaskConfig, configs: seq[TaskConfig]) =
+  ## Merge system-wide skip_dirs into the config's skipDirs
+  let systemSkipDirs = getSystemSkipDirs(configs)
+  if systemSkipDirs.len > 0 and config.search.isSome:
+    var searchConfig = config.search.get()
+    for skipDir in systemSkipDirs:
+      if skipDir notin searchConfig.skipDirs:
+        searchConfig.skipDirs.add(skipDir)
+    config.search = some(searchConfig)
+    debug "Merged system skip_dirs", count = systemSkipDirs.len
+
 proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   ## Worker thread that receives config via argument tuple
   let resultChannel = arg.chan
@@ -241,6 +292,9 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
 
     appName = config.name
     debug "Config loaded", name = config.name, hasSearchConfig = config.search.isSome
+
+    # Merge system-wide skip_dirs based on OS
+    mergeSystemSkipDirs(config, configs)
 
     debug "Starting scan", name = config.name
     total = scanProject(config, resultChannel)
