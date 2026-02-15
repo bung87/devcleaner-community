@@ -7,6 +7,9 @@ switch("define", "chronicles_log_level=INFO")
 # Use textlines format for human-readable output
 switch("define", "chronicles_sinks=textlines[file]")
 
+# Disable thread ID in log output
+switch("define", "chronicles_thread_ids=no")
+
 # To enable file logging, you can:
 # 1. Set environment variable before running:
 #    export CHRONICLES_LOG_FILE="$HOME/.mk2_scan_results.log"
