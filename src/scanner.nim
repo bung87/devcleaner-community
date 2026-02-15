@@ -41,7 +41,7 @@ proc findRecursiveTargets(
     let (currentPath, currentLevel) = stack.pop()
     let baseName = extractFilename(currentPath)
 
-    if baseName in config.skipDirs:
+    if currentPath in config.skipDirs:
       continue
 
     # Check if we should skip hidden directories
@@ -73,7 +73,7 @@ proc findRecursiveTargets(
           if name.startswith(".") and config.recursiveSkipHidden:
             if name notin config.recursiveAllowHidden:
               continue
-          if name in config.skipDirs:
+          if path in config.skipDirs:
             continue
           stack.add((path, currentLevel + 1))
     except:
@@ -97,7 +97,7 @@ proc findRegexMatches(
       if baseName notin config.regexSkipHiddenExcept:
         continue
 
-    if baseName in config.skipDirs:
+    if currentPath in config.skipDirs:
       continue
 
     var m: RegexMatch
@@ -258,7 +258,7 @@ proc mergeSystemSkipDirs(config: var TaskConfig, configs: seq[TaskConfig]) =
     var searchConfig = config.search.get()
     for skipDir in systemSkipDirs:
       if skipDir notin searchConfig.skipDirs:
-        searchConfig.skipDirs.add(skipDir)
+        searchConfig.skipDirs.add(expandTilde(skipDir))
     config.search = some(searchConfig)
     debug "Merged system skip_dirs", count = systemSkipDirs.len
 

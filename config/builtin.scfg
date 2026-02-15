@@ -9,7 +9,7 @@ project rust {
         base "~"
         markers Cargo.toml
         target target
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -22,7 +22,7 @@ project zig {
         base "~"
         markers build.zig
         targets zig-cache zig-out
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -126,7 +126,7 @@ project elixir {
         base "~"
         markers mix.exs
         targets _build deps
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -139,7 +139,7 @@ project nim {
         base "~"
         markers *.nimble
         target nimcache
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -182,7 +182,7 @@ project ruby {
         type regex
         base "~"
         pattern "\\.rvm/gems/ruby-(\\d+\\.\\d+(?:\\.\\d+)?)/cache"
-        skip_dirs Documents Applications Desktop Movies Music Pictures Public
+        skip_dirs Documents ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden_except .rvm
     }
 }
@@ -210,6 +210,6 @@ system macos {
             base "~/Library/Containers/"
             pattern "*/Data/Library/Caches"
         }
-        skip_dirs "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences" "~/Library/Application Support/"
+        skip_dirs "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences" "~/Library/Application Support/"  "~/Library"
     }
 }
