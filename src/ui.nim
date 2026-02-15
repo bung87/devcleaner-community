@@ -331,18 +331,33 @@ proc drawDiskInfo(ui: UI) =
   ctx.fillText("Total: " & info.total, 90, 100)
   ctx.fillText("Free: " & info.free, 90, 125)
 
+proc tintImage(image: Image, tint: ColorRGBX): Image =
+  ## Create a tinted version of the image by multiplying each pixel with the tint color
+  result = newImage(image.width, image.height)
+  for i in 0 ..< image.data.len:
+    let src = image.data[i]
+    var dst: ColorRGBX
+    # Multiply each channel
+    dst.r = ((src.r.uint16 * tint.r.uint16) div 255).uint8
+    dst.g = ((src.g.uint16 * tint.g.uint16) div 255).uint8
+    dst.b = ((src.b.uint16 * tint.b.uint16) div 255).uint8
+    dst.a = ((src.a.uint16 * tint.a.uint16) div 255).uint8
+    result.data[i] = dst
+
 proc drawArrow(ui: UI, x, y: float32, expanded: bool, isHovered: bool) =
   ## Draw a macOS-style disclosure triangle (chevron) using SVG icon
   let icon = if expanded: ui.icons.chevronDown else: ui.icons.chevronRight
-  # Apply color tint based on hover state using fillStyle
-  ui.ctx.fillStyle = if isHovered: color(0.25, 0.25, 0.25) else: color(0.5, 0.5, 0.5)
-  ui.ctx.drawImage(icon, x, y)
+  # Apply color tint based on hover state
+  let tint = if isHovered: color(0.25, 0.25, 0.25).rgbx else: color(0.5, 0.5, 0.5).rgbx
+  let tintedIcon = tintImage(icon, tint)
+  ui.ctx.drawImage(tintedIcon, x, y)
 
 proc drawTrashIcon(ui: UI, x, y: float32, isHovered: bool) =
   ## Draw a macOS-style trash can icon using SVG
-  # Apply color tint based on hover state using fillStyle
-  ui.ctx.fillStyle = if isHovered: color(0.25, 0.25, 0.25) else: color(0.5, 0.5, 0.5)
-  ui.ctx.drawImage(ui.icons.trash, x, y)
+  # Apply color tint based on hover state
+  let tint = if isHovered: color(0.25, 0.25, 0.25).rgbx else: color(0.5, 0.5, 0.5).rgbx
+  let tintedIcon = tintImage(ui.icons.trash, tint)
+  ui.ctx.drawImage(tintedIcon, x, y)
 
 proc drawAppList(ui: UI) =
   let ctx = ui.ctx
