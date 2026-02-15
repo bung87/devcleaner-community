@@ -321,9 +321,9 @@ proc drawBackground(ui: UI) =
 
 proc drawTitle(ui: UI) =
   let ctx = ui.ctx
-  ctx.fillStyle = color(0.2, 0.2, 0.2)
-  ctx.fontSize = 30
-  ctx.fillText("MacDevCleaner", 20, 40)
+  ctx.fillStyle = color(0.5, 0.5, 0.5)
+  ctx.fontSize = 12
+  ctx.fillText("Developer Storage Analyzer", 20, 30)
 
 proc drawDiskInfo(ui: UI) =
   let ctx = ui.ctx
