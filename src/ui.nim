@@ -319,15 +319,14 @@ proc drawBackground(ui: UI) =
   ctx.fillStyle = color(1, 1, 1)
   ctx.fillRect(0, 0, w, h)
 
-proc drawTitle(ui: UI) =
-  let ctx = ui.ctx
-  ctx.fillStyle = color(0.5, 0.5, 0.5)
-  ctx.fontSize = 12
-  ctx.fillText("Developer Storage Analyzer", 20, 30)
-
 proc drawDiskInfo(ui: UI) =
   let ctx = ui.ctx
   let info = ui.diskInfo.formatDiskInfo()
+  
+  # Draw title as part of disk info section
+  ctx.fillStyle = color(0.5, 0.5, 0.5)
+  ctx.fontSize = 12
+  ctx.fillText("Developer Storage Analyzer", 20, 30)
   
   # Load and draw disk icon (scaled to 48x48)
   try:
@@ -582,7 +581,6 @@ proc draw*(ui: UI) =
   ui.pollTaskProgress()
 
   ui.drawBackground()
-  ui.drawTitle()
   ui.drawDiskInfo()
   ui.drawAppList()
   ui.drawMainButton()
