@@ -5,6 +5,19 @@ import types, config_loader, task, utils
 logScope:
   topics = "scan_strategy"
 
+# Platform-specific default skip directories
+# These are merged with config file skip_dirs
+const DefaultSkipDirs* =
+  when defined(macosx):
+    ["/Library/Caches/", "/Library/logs/DiagnosticReports", 
+     "~/Library/Mobile Documents", "~/Library/Preferences"]
+  elif defined(linux):
+    ["/proc", "/sys", "/dev", "/run", "/boot", "/snap"]
+  elif defined(windows):
+    ["C:\\Windows\\System32", "C:\\Program Files", "C:\\Program Files (x86)"]
+  else:
+    []
+
 proc hasMarkers(dir: string, markers: seq[string]): bool =
   ## Check if directory contains any of the specified markers
   if markers.len == 0:
@@ -169,6 +182,10 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
   debug "Search config", name = config.name, searchType = searchConfig.searchType, base = searchConfig.base
 
   var skipExpanded: seq[string] = @[]
+  # Add platform-specific default skip directories
+  for skip in DefaultSkipDirs:
+    skipExpanded.add(expandTilde(skip))
+  # Add config-specific skip directories
   for skip in searchConfig.skipDirs:
     skipExpanded.add(expandTilde(skip))
 
