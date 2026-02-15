@@ -200,3 +200,30 @@ Avoid:
 * Anything owned by root unless your tool is privilege-aware
 ❌ Don’t recursively nuke everything
 Some apps store semi-persistent state inside Caches (bad practice, but common).
+
+
+## Ruby Gem Cache Directory Locations
+### 1. RVM (Ruby Version Manager)
+- Location : ~/.rvm/gems/ruby-{version}/cache/
+- Pattern : ~/.rvm/gems/ruby-*/cache/
+- Example: ~/.rvm/gems/ruby-3.0.0/cache/
+- This is what the current config is searching for
+### 2. System Ruby (package manager installed)
+- Linux (apt/yum) : /var/lib/gems/{ruby-version}/cache/
+- macOS (system Ruby) : /Library/Ruby/Gems/{version}/cache/
+- macOS (Homebrew) : /opt/homebrew/lib/ruby/gems/*/cache/ (Apple Silicon) or /usr/local/lib/ruby/gems/*/cache/ (Intel)
+### 3. rbenv
+- Location : ~/.rbenv/versions/{ruby-version}/lib/ruby/gems/*/cache/
+- Or: ~/.gem/ruby/{version}/cache/
+### 4. chruby / ruby-install
+- Location : ~/.gem/ruby/{version}/cache/
+- Or: ~/.rubies/{ruby-version}/lib/ruby/gems/*/cache/
+### 5. User gem directory (regardless of version manager)
+- Location : ~/.gem/ruby/{version}/cache/
+- This is the default user gem directory when not using RVM/rbenv
+### 6. Bundler cache
+- Location : ~/.bundle/cache/
+- Or project-specific: {project}/vendor/cache/
+### 7. RubyGems default paths
+- Cache dir : Usually under the GEM_PATH with structure: {gem_home}/cache/
+- Can be found by running: gem env cache or gem env gemdir
