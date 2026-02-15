@@ -171,3 +171,32 @@ rm -rf ~/Library/Caches/Yarn
 rm -rf ~/.yarn
 rm -rf ~/.config/yarn
 ```
+
+On macOS, ~/Library/Caches is designed to be deletable. Apple explicitly states apps must tolerate their cache directory being wiped. So scanning it is reasonable for a clean tool.
+However, how you scan and clean matters a lot.
+
+📁 What is ~/Library/Caches?
+
+
+
+It contains:
+* App caches (e.g. com.apple.Safari)
+* WebKit / Chromium caches
+* Electron app caches
+* Temporary media thumbnails
+* Shader caches
+* Framework caches
+Most of it is safe to delete — but not all of it should be deleted blindly.
+
+⚠️ What You Should NOT Do
+❌ Don’t delete while app is running
+Deleting active cache folders can:
+* Crash Electron apps
+* Corrupt browser sessions
+* Cause infinite re-download loops
+❌ Don’t delete system-critical caches blindly
+Avoid:
+* /Library/Caches (system-wide) without privilege awareness
+* Anything owned by root unless your tool is privilege-aware
+❌ Don’t recursively nuke everything
+Some apps store semi-persistent state inside Caches (bad practice, but common).
