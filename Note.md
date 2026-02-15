@@ -128,16 +128,16 @@ Uses regular expression patterns to find cache directories.
 
 ## Common Skip Directories
 
-These directories are typically skipped during recursive searches:
-- Applications
-- Desktop
-- Documents
-- Downloads
-- Library
-- Movies
-- Music
-- Pictures
-- Public
+These directories are typically skipped during recursive searches (relative to home directory `~`):
+- `~/Applications`
+- `~/Desktop`
+- `~/Documents`
+- `~/Downloads`
+- `~/Library`
+- `~/Movies`
+- `~/Music`
+- `~/Pictures`
+- `~/Public`
 
 ## Verification Notes
 
