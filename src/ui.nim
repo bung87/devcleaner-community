@@ -263,7 +263,7 @@ proc initTasks*(ui: UI) =
         for i, app in ui.apps:
           if app.name == state.app:
             if state.total == 0:
-              ui.apps[i].status = "empty"
+              ui.apps[i].status = "No cache found"
             else:
               ui.apps[i].status = fileSizeHumanReadable(state.total)
             break

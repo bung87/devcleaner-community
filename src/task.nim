@@ -64,7 +64,7 @@ method recalculate*(task: Task) {.base.} =
 
   if task.onTaskData != nil:
     if total == 0:
-      task.onTaskData(TaskData(app: task.app, info: "empty"))
+      task.onTaskData(TaskData(app: task.app, info: "No cache found"))
     else:
       task.onTaskData(TaskData(app: task.app, info: fileSizeHumanReadable(total)))
 
