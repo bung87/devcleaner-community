@@ -51,8 +51,8 @@ proc findRecursiveTargets(
 
     if isMatch:
       onFound(currentPath)
-      # Continue to traverse subdirectories to find nested projects
-      # (e.g., git submodules with their own build systems)
+      # Don't traverse into matched directories to find only top-level projects
+      continue
 
     try:
       for kind, path in walkDir(currentPath):
