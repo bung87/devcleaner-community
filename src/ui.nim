@@ -1,23 +1,10 @@
-import windy, pixie, chroma, std/[os, options, strutils]
+import windy, pixie, chroma, std/[os, options, strutils, times]
 import task, disk_info, filesize, scanner, config_loader, types, utils
 import opengl
 
-# Time type for animation timing
-type
-  Timeval {.importc: "struct timeval", header: "<sys/time.h>".} = object
-    tv_sec: int
-    tv_usec: int
-
-proc gettimeofday(tv: var Timeval) {.importc: "gettimeofday", header: "<sys/time.h>".}
-
 # Get current time in seconds for animations
 proc getTimeSeconds(): float64 =
-  when defined(macosx):
-    var tv: Timeval
-    gettimeofday(tv)
-    return tv.tv_sec.float64 + tv.tv_usec.float64 / 1_000_000.0
-  else:
-    return 0.0
+  return epochTime()
 
 # Import SVG support from pixie
 import pixie/fileformats/svg
