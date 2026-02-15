@@ -204,6 +204,7 @@ proc initTasks*(ui: UI) =
       continue
 
     let task = newTask(config)
+    task.scanProc = scanWithConfig
 
     task.onTaskData = proc(data: TaskData) =
       for i, app in ui.apps:

@@ -2,9 +2,16 @@ import std/os
 import filesize, utils, types
 import chronicles
 
+# -----------------------------------------------------------------------------
+# Helper Procedures
+# -----------------------------------------------------------------------------
 
 proc toString*(info: DirInfo): string =
   result = info.name & " " & fileSizeHumanReadable(info.size)
+
+# -----------------------------------------------------------------------------
+# DirsCleanTask - Simple directory cleaning task
+# -----------------------------------------------------------------------------
 
 type
   DirsCleanTask* = ref object
@@ -40,9 +47,15 @@ proc scan*(task: DirsCleanTask) =
   if task.onStatus != nil:
     task.onStatus(tsDone)
 
+# -----------------------------------------------------------------------------
+# Task Base Methods
+# -----------------------------------------------------------------------------
 
 method scan*(task: Task) {.base.} =
-  discard
+  if task.scanProc != nil:
+    task.scanProc(task)
+  else:
+    debug "ERROR: No scanProc set for task!", app = task.app
 
 method recalculate*(task: Task) {.base.} =
   var total: int64 = 0
@@ -83,6 +96,10 @@ method clean*(task: Task) {.base.} =
     ))
 
   task.recalculate()
+
+# -----------------------------------------------------------------------------
+# Channel Management
+# -----------------------------------------------------------------------------
 
 proc initChannel*(task: Task) =
   if task.channel == nil:
@@ -129,7 +146,10 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
       if task.onDirInfo != nil:
         task.onDirInfo(DirInfo(name: msg.dir, size: msg.size))
 
-# Thread procedure type - takes channel pointer
+# -----------------------------------------------------------------------------
+# Threading Support
+# -----------------------------------------------------------------------------
+
 type
   ThreadProc* = proc(channel: ptr Channel[Message]) {.thread.}
 

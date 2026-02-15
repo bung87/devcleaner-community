@@ -18,110 +18,124 @@ proc isVirtualenv(dir: string, markers: seq[string]): bool =
 
 proc findVirtualenvs(
   dir: string,
-  config: SearchConfig,
-  currentLevel: int,
-  outDirs: var seq[string]
-) =
-  let baseName = extractFilename(dir)
+  config: SearchConfig
+): seq[string] =
+  result = @[]
+  var stack: seq[tuple[path: string, level: int]] = @[(dir, 0)]
+  
+  while stack.len > 0:
+    let (currentPath, currentLevel) = stack.pop()
+    let baseName = extractFilename(currentPath)
 
-  if currentLevel == 0:
-    for skip in config.venvSkipAtRoot:
-      if baseName == skip:
-        return
+    if currentLevel == 0:
+      var shouldSkip = false
+      for skip in config.venvSkipAtRoot:
+        if baseName == skip:
+          shouldSkip = true
+          break
+      if shouldSkip:
+        continue
 
-  if isVirtualenv(dir, config.venvMarkers):
-    outDirs.add(dir)
-    return
+    if isVirtualenv(currentPath, config.venvMarkers):
+      result.add(currentPath)
+      continue
 
-  if currentLevel > config.maxDepth:
-    return
+    if currentLevel > config.maxDepth:
+      continue
 
-  try:
-    for kind, path in walkDir(dir):
-      if kind == pcDir:
-        let name = extractFilename(path)
-        if name.startsWith("."):
-          if name notin config.venvAllowHidden:
-            continue
-        findVirtualenvs(path, config, currentLevel + 1, outDirs)
-  except:
-    discard
+    try:
+      for kind, path in walkDir(currentPath):
+        if kind == pcDir:
+          let name = extractFilename(path)
+          if name.startswith("."):
+            if name notin config.venvAllowHidden:
+              continue
+          stack.add((path, currentLevel + 1))
+    except:
+      discard
 
 proc findRecursiveTargets(
   dir: string,
-  config: SearchConfig,
-  currentLevel: int,
-  outDirs: var seq[string]
-) =
-  let baseName = extractFilename(dir)
+  config: SearchConfig
+): seq[string] =
+  result = @[]
+  var stack: seq[tuple[path: string, level: int]] = @[(dir, 0)]
+  
+  while stack.len > 0:
+    let (currentPath, currentLevel) = stack.pop()
+    let baseName = extractFilename(currentPath)
 
-  if baseName in config.skip:
-    return
+    if baseName in config.skip:
+      continue
 
-  if config.recursiveSkipHidden and baseName.startsWith("."):
-    return
+    if config.recursiveSkipHidden and baseName.startswith("."):
+      continue
 
-  if baseName == config.recursiveTarget:
-    var shouldAdd = true
+    if baseName == config.recursiveTarget:
+      var shouldAdd = true
 
-    if config.recursiveMinAge.isSome:
-      try:
-        let modTime = getFileInfo(dir).lastWriteTime
-        let cutoffTime = getTime() - config.recursiveMinAge.get()
-        if modTime >= cutoffTime:
-          shouldAdd = false
-      except:
-        discard
+      if config.recursiveMinAge.isSome:
+        try:
+          let modTime = getFileInfo(currentPath).lastWriteTime
+          let cutoffTime = getTime() - config.recursiveMinAge.get()
+          if modTime >= cutoffTime:
+            shouldAdd = false
+        except:
+          discard
 
-    if shouldAdd:
-      outDirs.add(dir)
-      return
+      if shouldAdd:
+        result.add(currentPath)
+        continue
 
-  if currentLevel > config.maxDepth:
-    return
+    if currentLevel > config.maxDepth:
+      continue
 
-  try:
-    for kind, path in walkDir(dir):
-      if kind == pcDir:
-        let name = extractFilename(path)
-        if name.startsWith(".") and config.recursiveSkipHidden:
-          continue
-        if name in config.skip:
-          continue
-        findRecursiveTargets(path, config, currentLevel + 1, outDirs)
-  except:
-    discard
+    try:
+      for kind, path in walkDir(currentPath):
+        if kind == pcDir:
+          let name = extractFilename(path)
+          if name.startswith(".") and config.recursiveSkipHidden:
+            continue
+          if name in config.skip:
+            continue
+          stack.add((path, currentLevel + 1))
+    except:
+      discard
 
 proc findRegexMatches(
   dir: string,
   config: SearchConfig,
-  currentLevel: int,
-  outDirs: var seq[string],
   pattern: Regex
-) =
-  if currentLevel > config.maxDepth:
-    return
+): seq[string] =
+  result = @[]
+  var stack: seq[tuple[path: string, level: int]] = @[(dir, 0)]
+  
+  while stack.len > 0:
+    let (currentPath, currentLevel) = stack.pop()
 
-  let baseName = extractFilename(dir)
+    if currentLevel > config.maxDepth:
+      continue
 
-  if baseName.startsWith("."):
-    if baseName notin config.regexSkipHiddenExcept:
-      return
+    let baseName = extractFilename(currentPath)
 
-  if baseName in config.skip:
-    return
+    if baseName.startswith("."):
+      if baseName notin config.regexSkipHiddenExcept:
+        continue
 
-  var m: RegexMatch
-  if nregex.find(dir, pattern, m):
-    outDirs.add(dir)
-    return
+    if baseName in config.skip:
+      continue
 
-  try:
-    for kind, path in walkDir(dir):
-      if kind == pcDir:
-        findRegexMatches(path, config, currentLevel + 1, outDirs, pattern)
-  except:
-    discard
+    var m: RegexMatch
+    if nregex.find(currentPath, pattern, m):
+      result.add(currentPath)
+      continue
+
+    try:
+      for kind, path in walkDir(currentPath):
+        if kind == pcDir:
+          stack.add((path, currentLevel + 1))
+    except:
+      discard
 
 proc getStaticDirs(config: SearchConfig): seq[string] =
   result = @[]
@@ -174,14 +188,14 @@ proc scanProject*(config: TaskConfig): seq[tuple[dir: string, size: int64]] =
     let base = expandTilde(searchConfig.base)
     debug "Expanded base", base = base
     if dirExists(base):
-      findRecursiveTargets(base, searchConfig, 0, dirsToScan)
+      dirsToScan = findRecursiveTargets(base, searchConfig)
     else:
       debug "Base dir does not exist", base = base
   of stVirtualenv:
     debug "Using virtualenv search", name = config.name
     let base = expandTilde(searchConfig.base)
     if dirExists(base):
-      findVirtualenvs(base, searchConfig, 0, dirsToScan)
+      dirsToScan = findVirtualenvs(base, searchConfig)
     else:
       debug "Base dir does not exist", base = base
   of stRegex:
@@ -190,7 +204,7 @@ proc scanProject*(config: TaskConfig): seq[tuple[dir: string, size: int64]] =
     if dirExists(base) and searchConfig.regexPattern.len > 0:
       try:
         let rePattern = re(searchConfig.regexPattern)
-        findRegexMatches(base, searchConfig, 0, dirsToScan, rePattern)
+        dirsToScan = findRegexMatches(base, searchConfig, rePattern)
       except:
         debug "Invalid regex pattern", pattern = searchConfig.regexPattern
 
@@ -219,59 +233,64 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   let resultChannel = arg.chan
   let configName = arg.configName
   let configType = arg.configType
+  var total: int64 = 0
+  var appName = configName
   
   debug "Worker started", name = configName, configType = configType
   
-  # Load config from file
-  debug "Loading config from file", path = ConfigPath
-  let configs = loadConfigFile(ConfigPath)
-  
-  # Find the config
-  var config: TaskConfig
-  var found = false
-  for c in configs:
-    if c.name == configName and c.configType == configType:
-      config = c
-      found = true
-      break
-  
-  if not found:
-    error "Config not found", name = configName, configType = configType
-    return
-  
-  debug "Config loaded", name = config.name, hasSearchConfig = config.search.isSome
-  
-  debug "Starting scan", name = config.name
-  let results = scanProject(config)
-  debug "Scan complete", name = config.name, resultCount = results.len
-  var total: int64 = 0
+  try:
+    # Load config from file
+    debug "Loading config from file", path = ConfigPath
+    let configs = loadConfigFile(ConfigPath)
+    
+    # Find the config
+    var config: TaskConfig
+    var found = false
+    for c in configs:
+      if c.name == configName and c.configType == configType:
+        config = c
+        found = true
+        break
+    
+    if not found:
+      error "Config not found", name = configName, configType = configType
+      return
+    
+    appName = config.name
+    debug "Config loaded", name = config.name, hasSearchConfig = config.search.isSome
+    
+    debug "Starting scan", name = config.name
+    let results = scanProject(config)
+    debug "Scan complete", name = config.name, resultCount = results.len
 
-  for item in results:
-    total += item.size
-    debug "Sending scan result", dir = item.dir, size = item.size
+    for item in results:
+      total += item.size
+      debug "Sending scan result", dir = item.dir, size = item.size
+      resultChannel[].send(Message(
+        kind: mkScanResult,
+        app: config.name,
+        dir: item.dir,
+        size: item.size,
+      ))
+  finally:
+    # Always send mkScanDone, even if an error occurred
+    debug "Sending scan done", total = total
     resultChannel[].send(Message(
-      kind: mkScanResult,
-      app: config.name,
-      dir: item.dir,
-      size: item.size,
+      kind: mkScanDone,
+      app: appName,
+      total: total
     ))
+    
+    # Small delay to ensure message is sent before thread exits
+    sleep(100)
+    
+    debug "Worker finished", name = appName, total = total
 
-  debug "Sending scan done", total = total
-  resultChannel[].send(Message(
-    kind: mkScanDone,
-    app: config.name,
-    total: total
-  ))
-  
-  # Small delay to ensure message is sent before thread exits
-  sleep(100)
-  
-  debug "Worker finished", name = config.name, total = total
-
-method scan*(task: Task) =
+proc scanWithConfig*(task: Task) =
+  ## Scan procedure that uses the task's config
   let configName = task.taskConfig.name
   let configType = task.taskConfig.configType
-  debug "ConfigTask.scan called", app = task.app, configName = configName, configType = configType
+  debug "scanWithConfig called", app = task.app, configName = configName, configType = configType
   
   # Create result channel for this task
   initChannel(task)

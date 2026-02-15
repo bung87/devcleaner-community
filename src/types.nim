@@ -109,6 +109,7 @@ type
   ScanWorkerArg* = tuple[chan: ptr Channel[Message], configName: string, configType: ConfigType]
 
 type
+  ScanProc* = proc(task: Task)
   Task* = ref object of RootObj
     app*: string
     cache*: seq[tuple[dir: string, size: int64]]
@@ -121,6 +122,7 @@ type
     thread*: Thread[ptr Channel[Message]]
     taskConfig*: TaskConfig
     configThread*: Thread[ScanWorkerArg]
+    scanProc*: ScanProc
 
 proc newTask*(app: string): Task =
   result = Task(
