@@ -708,22 +708,28 @@ proc updateButtonState(ui: UI, isPressed: bool = false) =
   let isOverButton = x >= btnX and x <= btnX + btnW and
                      y >= btnY and y <= btnY + btnH
   
+  # Also update icon hover states first
+  ui.updateIconHoverStates()
+  
+  # Check if hovering over any interactive element (button, trash icon, or arrow)
+  let isOverTrash = ui.hoverTrashIndex != -1
+  let isOverArrow = ui.hoverArrowIndex != -1
+  let isOverInteractive = isOverButton or isOverTrash or isOverArrow
+  
   if isOverButton:
     if isPressed:
       ui.buttonState = bsPressed
     else:
       ui.buttonState = bsHover
-    # Change cursor to system pointing hand
-    when defined(macosx):
-      setSystemPointingHandCursor()
   else:
     ui.buttonState = bsNormal
-    # Reset to system default cursor
-    when defined(macosx):
-      setSystemArrowCursor()
   
-  # Also update icon hover states
-  ui.updateIconHoverStates()
+  # Change cursor based on hover state
+  when defined(macosx):
+    if isOverInteractive:
+      setSystemPointingHandCursor()
+    else:
+      setSystemArrowCursor()
 
 proc setupCallbacks*(ui: UI) =
   ui.window.onMouseMove = proc() =
