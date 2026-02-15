@@ -3,7 +3,7 @@ import ../src/[scanner, config_loader, types]
 
 suite "Scanner Tests":
   test "Load config with search value":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = loadConfigFile(ConfigPath)
     
     # Find mac config which has search config
     var macConfig: ProjectConfig
@@ -26,7 +26,7 @@ suite "Scanner Tests":
     let configs = loadConfigFile(builtinConfigPath)
     
     # Find swift config which has no search config
-    var swiftConfig: ProjectConfig
+    var swiftConfig: TaskConfig
     var foundSwift = false
     for c in configs:
       if c.name == "swift" and c.configType == ctProject:
@@ -74,7 +74,7 @@ suite "Scanner Tests":
     let configs = loadConfigFile(builtinConfigPath)
     
     # Find python config
-    var pythonConfig: ProjectConfig
+    var pythonConfig: TaskConfig
     var foundPython = false
     for c in configs:
       if c.name == "python" and c.configType == ctProject:

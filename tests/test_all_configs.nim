@@ -3,7 +3,7 @@ import ../src/[config_loader, types, scanner]
 
 suite "All Configs Scan Test":
   test "Load all configs and check which have search":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = loadConfigFile(ConfigPath)
     
     echo "\nAll configs:"
     for c in configs:

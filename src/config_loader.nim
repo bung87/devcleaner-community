@@ -2,7 +2,7 @@ import std/[strutils, os, times, options]
 import scfg
 import types
 
-const builtinConfigPath* = currentSourcePath.parentDir / ".." / "config" / "builtin.scfg"
+const ConfigPath* = currentSourcePath.parentDir / ".." / "config" / "builtin.scfg"
 
 proc parseDuration*(s: string): Option[TimeInterval] =
   if s.len == 0:
@@ -224,8 +224,8 @@ proc parseSearchConfig(directive: Directive): SearchConfig =
   of stRegex:
     result = parseSearchConfigRegex(directive)
 
-proc parseProjectConfig(directive: Directive, configType: ConfigType = ctProject): ProjectConfig =
-  result = newProjectConfig(
+proc parseTaskConfig(directive: Directive, configType: ConfigType = ctProject): TaskConfig =
+  result = newTaskConfig(
     if directive.params.len > 0: directive.params[0] else: "unknown",
     configType
   )
@@ -249,14 +249,14 @@ proc parseProjectConfig(directive: Directive, configType: ConfigType = ctProject
       result.search = some(parseSearchConfig(child))
     else: discard
 
-proc loadConfigFile*(path: string): seq[ProjectConfig] =
+proc loadConfigFile*(path: string): seq[TaskConfig] =
   result = @[]
   let directives = read_scfg(readFile(path))
 
   for directive in directives:
     case directive.name
     of "project":
-      result.add(parseProjectConfig(directive, ctProject))
+      result.add(parseTaskConfig(directive, ctProject))
     of "system":
-      result.add(parseProjectConfig(directive, ctSystem))
+      result.add(parseTaskConfig(directive, ctSystem))
 

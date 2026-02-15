@@ -3,9 +3,9 @@ import ../src/[config_loader, types, scanner, utils]
 
 suite "Node Config Scan Tests":
   test "Load node config from builtin":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = loadConfigFile(ConfigPath)
 
-    var nodeConfig: ProjectConfig
+    var nodeConfig: TaskConfig
     var found = false
     for c in configs:
       if c.name == "node" and c.configType == ctProject:

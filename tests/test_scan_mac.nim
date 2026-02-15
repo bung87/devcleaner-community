@@ -3,9 +3,9 @@ import ../src/[config_loader, types, scanner, utils]
 
 suite "Mac Config Scan Tests":
   test "Load mac config from builtin":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = loadConfigFile(ConfigPath)
 
-    var macConfig: ProjectConfig
+    var macConfig: TaskConfig
     var found = false
     for c in configs:
       if c.name == "mac" and c.configType == ctSystem:

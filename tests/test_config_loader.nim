@@ -4,7 +4,7 @@ proc main() =
   echo "=== Tasks that will be created ==="
   echo ""
 
-  let configs = loadConfigFile(builtinConfigPath)
+  let configs = loadConfigFile(ConfigPath)
 
   var taskCount = 0
 

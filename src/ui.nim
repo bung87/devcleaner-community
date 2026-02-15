@@ -2,6 +2,46 @@ import windy, pixie, chroma, std/[os, options]
 import task, disk_info, filesize, scanner, config_loader, types, utils
 import opengl
 
+# System cursor support on macOS - using raw Objective-C runtime
+when defined(macosx):
+  type
+    ID = distinct int
+    SEL = distinct int
+    Class = distinct int
+  
+  {.push cdecl, dynlib: "libobjc.dylib".}
+  proc objc_msgSend() {.importc.}
+  proc objc_getClass(name: cstring): Class {.importc.}
+  proc sel_registerName(s: cstring): SEL {.importc.}
+  {.pop.}
+  
+  var
+    selPointingHand: SEL
+    selArrow: SEL
+    selSet: SEL
+    cursorInitialized = false
+  
+  proc initCursorSelectors() =
+    if not cursorInitialized:
+      selPointingHand = sel_registerName("pointingHandCursor")
+      selArrow = sel_registerName("arrowCursor")
+      selSet = sel_registerName("set")
+      cursorInitialized = true
+  
+  proc setSystemPointingHandCursor() =
+    initCursorSelectors()
+    let cursorClass = objc_getClass("NSCursor")
+    let msgSend = cast[proc(self: ID, cmd: SEL): ID {.cdecl.}](objc_msgSend)
+    let cursor = msgSend(cast[ID](cursorClass), selPointingHand)
+    discard msgSend(cursor, selSet)
+  
+  proc setSystemArrowCursor() =
+    initCursorSelectors()
+    let cursorClass = objc_getClass("NSCursor")
+    let msgSend = cast[proc(self: ID, cmd: SEL): ID {.cdecl.}](objc_msgSend)
+    let cursor = msgSend(cast[ID](cursorClass), selArrow)
+    discard msgSend(cursor, selSet)
+
 type
   AppState = enum
     asScan
@@ -156,14 +196,14 @@ proc newUI*(): UI =
   )
 
 proc initTasks*(ui: UI) =
-  let configs = loadConfigFile(builtinConfigPath)
+  let configs = loadConfigFile(ConfigPath)
 
   for config in configs:
  
     if not shouldShowDirective(config):
       continue
 
-    let task = newConfigTask(config)
+    let task = newTask(config)
 
     task.onTaskData = proc(data: TaskData) =
       for i, app in ui.apps:
@@ -617,8 +657,14 @@ proc updateButtonState(ui: UI, isPressed: bool = false) =
       ui.buttonState = bsPressed
     else:
       ui.buttonState = bsHover
+    # Change cursor to system pointing hand
+    when defined(macosx):
+      setSystemPointingHandCursor()
   else:
     ui.buttonState = bsNormal
+    # Reset to system default cursor
+    when defined(macosx):
+      setSystemArrowCursor()
 
 proc setupCallbacks*(ui: UI) =
   ui.window.onMouseMove = proc() =

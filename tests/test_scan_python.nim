@@ -3,10 +3,10 @@ import ../src/[config_loader, types, scanner]
 
 suite "Python Config Scan Tests":
   test "Load python config from builtin":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = loadConfigFile(ConfigPath)
     
     # Find python config
-    var pythonConfig: ProjectConfig
+    var pythonConfig: TaskConfig
     var found = false
     for c in configs:
       if c.name == "python" and c.configType == ctProject:

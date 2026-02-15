@@ -37,7 +37,7 @@ type
     ctProject
     ctSystem
 
-  ProjectConfig* = object
+  TaskConfig* = object
     configType*: ConfigType
     name*: string
     icon*: string
@@ -47,16 +47,10 @@ type
     toolBin*: string
     search*: Option[SearchConfig]
 
-proc newProjectConfig*(name: string, configType: ConfigType = ctProject): ProjectConfig =
-  result = ProjectConfig(
+proc newTaskConfig*(name: string, configType: ConfigType = ctProject): TaskConfig =
+  result = TaskConfig(
     configType: configType,
     name: name,
-    icon: "",
-    markers: @[],
-    targets: @[],
-    tool: "",
-    toolBin: "",
-    search: none(SearchConfig)
   )
 
 
@@ -110,6 +104,10 @@ type
     of mkScan:
       discard
 
+# Thread argument type for passing channel and config info
+type
+  ScanWorkerArg* = tuple[chan: ptr Channel[Message], configName: string, configType: ConfigType]
+
 type
   Task* = ref object of RootObj
     app*: string
@@ -121,32 +119,17 @@ type
     isCleaning*: bool
     channel*: ptr Channel[Message]
     thread*: Thread[ptr Channel[Message]]
+    taskConfig*: TaskConfig
+    configThread*: Thread[ScanWorkerArg]
 
 proc newTask*(app: string): Task =
   result = Task(
     app: app,
-    cache: @[],
-    onTaskData: nil,
-    onTaskState: nil,
-    onDirInfo: nil,
-    isScanning: false,
-    isCleaning: false,
-    channel: nil
   )
 
-# Thread argument type for passing channel and config info
-type
-  ScanWorkerArg* = tuple[chan: ptr Channel[Message], configName: string, configType: ConfigType]
-
-type
-  ConfigTask* = ref object of Task
-    projectConfig*: ProjectConfig
-    configThread*: Thread[ScanWorkerArg]
-
-proc newConfigTask*(config: ProjectConfig): ConfigTask =
-  result = ConfigTask(
+proc newTask*(config: TaskConfig): Task =
+  result = Task(
     app: config.name,
-    projectConfig: config,
-    cache: @[]
+    taskConfig: config,
   )
 

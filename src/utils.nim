@@ -3,7 +3,7 @@ import types
 
 let userHome* = getHomeDir()
 
-proc shouldShowDirective*(config: ProjectConfig): bool =
+proc shouldShowDirective*(config: TaskConfig): bool =
   case config.configType
   of ctSystem:
     # System directives always show

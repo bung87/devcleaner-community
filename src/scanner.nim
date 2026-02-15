@@ -153,7 +153,7 @@ proc getStaticDirs(config: SearchConfig): seq[string] =
     except:
       discard
 
-proc scanProject*(config: ProjectConfig): seq[tuple[dir: string, size: int64]] =
+proc scanProject*(config: TaskConfig): seq[tuple[dir: string, size: int64]] =
   result = @[]
   debug "scanProject called", name = config.name
 
@@ -223,11 +223,11 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   debug "Worker started", name = configName, configType = configType
   
   # Load config from file
-  debug "Loading config from file", path = builtinConfigPath
-  let configs = loadConfigFile(builtinConfigPath)
+  debug "Loading config from file", path = ConfigPath
+  let configs = loadConfigFile(ConfigPath)
   
   # Find the config
-  var config: ProjectConfig
+  var config: TaskConfig
   var found = false
   for c in configs:
     if c.name == configName and c.configType == configType:
@@ -268,9 +268,9 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   
   debug "Worker finished", name = config.name, total = total
 
-method scan*(task: ConfigTask) =
-  let configName = task.projectConfig.name
-  let configType = task.projectConfig.configType
+method scan*(task: Task) =
+  let configName = task.taskConfig.name
+  let configType = task.taskConfig.configType
   debug "ConfigTask.scan called", app = task.app, configName = configName, configType = configType
   
   # Create result channel for this task
