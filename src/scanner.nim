@@ -128,6 +128,33 @@ proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) 
     except:
       discard
 
+type
+  ScanContext = object
+    total: int64
+    config: TaskConfig
+    searchConfig: SearchConfig
+    skipExpanded: seq[string]
+    channel: ptr Channel[Message]
+
+proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
+  ## Process a found directory - check skip list, calculate size, and send result
+  let expandedDir = expandTilde(dir)
+  if not dirExists(expandedDir):
+    return
+  if expandedDir in ctx.skipExpanded:
+    return
+
+  let size = directorySize(expandedDir)
+  if size > 0:
+    ctx.total += size
+    debug "Sending scan result", dir = expandedDir, size = size
+    ctx.channel[].send(Message(
+      kind: mkScanResult,
+      app: ctx.config.name,
+      dir: expandedDir,
+      size: size,
+    ))
+
 proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
   ## Scan project and send results through channel during scanning
   ## Returns the total size of all found cache directories
@@ -145,35 +172,27 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
   for skip in searchConfig.skipDirs:
     skipExpanded.add(expandTilde(skip))
 
-  proc processDir(dir: string) {.gcsafe.} =
-    ## Process a found directory - check skip list, calculate size, and send result
-    let expandedDir = expandTilde(dir)
-    if not dirExists(expandedDir):
-      return
-    if expandedDir in skipExpanded:
-      return
+  var ctx = ScanContext(
+    total: 0,
+    config: config,
+    searchConfig: searchConfig,
+    skipExpanded: skipExpanded,
+    channel: channel
+  )
 
-    let size = directorySize(expandedDir)
-    if size > 0:
-      result += size
-      debug "Sending scan result", dir = expandedDir, size = size
-      channel[].send(Message(
-        kind: mkScanResult,
-        app: config.name,
-        dir: expandedDir,
-        size: size,
-      ))
+  proc onFound(dir: string) {.gcsafe.} =
+    processDir(ctx, dir)
 
   case searchConfig.searchType
   of stStatic:
     debug "Using static search", name = config.name
-    getStaticDirs(searchConfig, processDir)
+    getStaticDirs(searchConfig, onFound)
   of stRecursive:
     debug "Using recursive search", name = config.name
     let base = expandTilde(searchConfig.base)
     debug "Expanded base", base = base
     if dirExists(base):
-      findRecursiveTargets(base, searchConfig, processDir)
+      findRecursiveTargets(base, searchConfig, onFound)
     else:
       debug "Base dir does not exist", base = base
   of stRegex:
@@ -182,9 +201,11 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
     if dirExists(base) and searchConfig.regexPattern.len > 0:
       try:
         let rePattern = re(searchConfig.regexPattern)
-        findRegexMatches(base, searchConfig, rePattern, processDir)
+        findRegexMatches(base, searchConfig, rePattern, onFound)
       except:
         debug "Invalid regex pattern", pattern = searchConfig.regexPattern
+
+  result = ctx.total
 
 
 
