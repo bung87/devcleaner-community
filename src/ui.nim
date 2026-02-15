@@ -67,6 +67,25 @@ when defined(macosx):
     let cursor = arrowCursor()
     cursor.setCurrent()
 
+  # Dark mode detection
+  type
+    NSAppearance* = ptr object of NSObject
+    NSAppearanceName* = NSString
+
+  proc currentAppearance*(self: NSApplication): NSAppearance {.objc: "effectiveAppearance".}
+  proc name*(self: NSAppearance): NSAppearanceName {.objc: "name".}
+  proc isEqualToString*(s1, s2: NSString): bool {.objc: "isEqualToString:".}
+
+  proc isDarkMode*(): bool =
+    let app = NSApplication.sharedApplication()
+    let appearance = app.currentAppearance()
+    if appearance.isNil:
+      return false
+    let name = appearance.name()
+    # Check if appearance name contains "Dark"
+    let nameStr = $name
+    return nameStr.contains("Dark")
+
 type
   AppState = enum
     asScan
@@ -90,6 +109,71 @@ type
     adsHidden
     adsVisible
     adsClosing
+
+  ThemeColors* = object
+    # Background colors
+    background*: Color
+    listBackground*: Color
+    rowBackground*: Color
+    rowBackgroundAlt*: Color
+    dialogBackground*: Color
+    buttonBackground*: Color
+    buttonBackgroundHover*: Color
+    buttonBackgroundPressed*: Color
+    # Text colors
+    textPrimary*: Color
+    textSecondary*: Color
+    textMuted*: Color
+    textInverse*: Color
+    # Border colors
+    border*: Color
+    separator*: Color
+    # Accent colors
+    accent*: Color
+    accentHover*: Color
+    accentPressed*: Color
+    # Overlay
+    overlay*: Color
+
+proc getLightTheme*(): ThemeColors =
+  result.background = color(1, 1, 1)
+  result.listBackground = color(1, 1, 1)
+  result.rowBackground = color(1, 1, 1, 0)
+  result.rowBackgroundAlt = color(0.97, 0.97, 0.97, 0.5)
+  result.dialogBackground = color(1, 1, 1)
+  result.buttonBackground = color(0.95, 0.95, 0.97)
+  result.buttonBackgroundHover = color(0.90, 0.90, 0.92)
+  result.buttonBackgroundPressed = color(0.85, 0.85, 0.87)
+  result.textPrimary = color(0.15, 0.15, 0.15)
+  result.textSecondary = color(0.2, 0.2, 0.2)
+  result.textMuted = color(0.5, 0.5, 0.5)
+  result.textInverse = color(1, 1, 1)
+  result.border = color(0.9, 0.9, 0.9)
+  result.separator = color(0.93, 0.93, 0.93)
+  result.accent = color(0.00, 0.48, 0.99)
+  result.accentHover = color(0.10, 0.54, 1.00)
+  result.accentPressed = color(0.00, 0.42, 0.90)
+  result.overlay = color(0, 0, 0, 0.4)
+
+proc getDarkTheme*(): ThemeColors =
+  result.background = color(0.13, 0.13, 0.13)  # #212121
+  result.listBackground = color(0.18, 0.18, 0.18)  # #2E2E2E
+  result.rowBackground = color(0.18, 0.18, 0.18, 0)
+  result.rowBackgroundAlt = color(0.22, 0.22, 0.22, 0.5)
+  result.dialogBackground = color(0.22, 0.22, 0.22)  # #383838
+  result.buttonBackground = color(0.28, 0.28, 0.28)
+  result.buttonBackgroundHover = color(0.33, 0.33, 0.33)
+  result.buttonBackgroundPressed = color(0.38, 0.38, 0.38)
+  result.textPrimary = color(0.95, 0.95, 0.95)
+  result.textSecondary = color(0.85, 0.85, 0.85)
+  result.textMuted = color(0.55, 0.55, 0.55)
+  result.textInverse = color(0.13, 0.13, 0.13)
+  result.border = color(0.30, 0.30, 0.30)
+  result.separator = color(0.25, 0.25, 0.25)
+  result.accent = color(0.20, 0.60, 1.00)  # Brighter blue for dark mode
+  result.accentHover = color(0.30, 0.65, 1.00)
+  result.accentPressed = color(0.15, 0.55, 0.95)
+  result.overlay = color(0, 0, 0, 0.6)
 
 type
   IconVariant = object
@@ -123,6 +207,8 @@ type
     appVersion: string
     scanProgress: float32  # 0.0-1.0 progress for scanning
     scanStartTime: float64  # For animation timing
+    theme: ThemeColors  # Current color theme
+    isDarkMode: bool  # Current dark mode state
 
 # Vertex shader - using OpenGL 3.2 Core Profile
 const vertexShaderSource = """
@@ -242,15 +328,26 @@ proc newUI*(): UI =
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
   
-  # Load SVG icons with default (gray) and hover (dark gray) colors
+  # Detect initial dark mode state
+  when defined(macosx):
+    let darkMode = isDarkMode()
+  else:
+    let darkMode = false
+  
+  # Load SVG icons with theme-appropriate colors
   let iconSize = 16
-  let defaultColor = "#808080"  # Gray
-  let hoverColor = "#404040"    # Dark gray
+  let (defaultColor, hoverColor) = if darkMode:
+      ("#A0A0A0", "#D0D0D0")  # Lighter gray for dark mode
+    else:
+      ("#808080", "#404040")  # Darker gray for light mode
   let icons = IconSet(
     trash: loadSvgIconVariant("assets/icons/trash.svg", iconSize, defaultColor, hoverColor),
     chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", iconSize, defaultColor, hoverColor),
     chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", iconSize, defaultColor, hoverColor)
   )
+  
+  # Select initial theme
+  let theme = if darkMode: getDarkTheme() else: getLightTheme()
   
   result = UI(
     window: window,
@@ -275,7 +372,9 @@ proc newUI*(): UI =
     aboutDialogAnim: 0.0,
     appVersion: "1.0.0",
     scanProgress: 0.0,
-    scanStartTime: 0.0
+    scanStartTime: 0.0,
+    theme: theme,
+    isDarkMode: darkMode
   )
 
 proc initTasks*(ui: UI) =
@@ -355,7 +454,7 @@ proc drawBackground(ui: UI) =
   let w = ui.image.width.float32
   let h = ui.image.height.float32
   
-  ctx.fillStyle = color(1, 1, 1)
+  ctx.fillStyle = ui.theme.background
   ctx.fillRect(0, 0, w, h)
 
 proc drawDiskInfo(ui: UI) =
@@ -363,7 +462,7 @@ proc drawDiskInfo(ui: UI) =
   let info = ui.diskInfo.formatDiskInfo()
   
   # Draw title as part of disk info section
-  ctx.fillStyle = color(0.5, 0.5, 0.5)
+  ctx.fillStyle = ui.theme.textMuted
   ctx.fontSize = 12
   ctx.fillText("Storage", 30, 60)
   
@@ -374,10 +473,10 @@ proc drawDiskInfo(ui: UI) =
     ctx.drawImage(scaledIcon, 26, 86)
   except:
     # Fallback to circle if icon fails to load
-    ctx.fillStyle = color(0.8, 0.8, 0.8)
+    ctx.fillStyle = ui.theme.border
     ctx.fillCircle(circle(vec2(50, 110), 24))
   
-  ctx.fillStyle = color(0.2, 0.2, 0.2)
+  ctx.fillStyle = ui.theme.textSecondary
   ctx.fontSize = 14
   ctx.fillText("Total: " & info.total, 90, 100)
   ctx.fillText("Free: " & info.free, 90, 125)
@@ -400,6 +499,7 @@ proc drawSpinner(ui: UI, x, y: float32, size: float32, progress: float32) =
   let ctx = ui.ctx
   let segments = 8
   let angleStep = 2.0 * PI / segments.float32
+  let accent = ui.theme.accent
   
   for i in 0..<segments:
     let angle = i.float32 * angleStep + progress * 2.0 * PI
@@ -407,7 +507,7 @@ proc drawSpinner(ui: UI, x, y: float32, size: float32, progress: float32) =
     let cx = x + size/2 + cos(angle) * size/3
     let cy = y + size/2 + sin(angle) * size/3
     
-    ctx.fillStyle = color(0.0, 0.48, 0.99, alpha)
+    ctx.fillStyle = color(accent.r, accent.g, accent.b, alpha)
     ctx.fillCircle(circle(vec2(cx, cy), size/8))
 
 proc drawAppList(ui: UI) =
@@ -418,12 +518,12 @@ proc drawAppList(ui: UI) =
   let containerWidth = 860.0
   let cornerRadius = 10.0
   
-  # macOS-style list background - pure white with rounded corners
-  ctx.fillStyle = color(1.0, 1.0, 1.0)
+  # macOS-style list background with theme-aware colors
+  ctx.fillStyle = ui.theme.listBackground
   ctx.fillRoundedRect(rect(20.0, startY, containerWidth, 480.0), cornerRadius)
   
   # Add subtle border
-  ctx.strokeStyle = color(0.9, 0.9, 0.9)
+  ctx.strokeStyle = ui.theme.border
   ctx.lineWidth = 1.0
   ctx.roundedRect(20.0, startY, containerWidth, 480.0, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
   ctx.stroke()
@@ -443,39 +543,43 @@ proc drawAppList(ui: UI) =
   for i, app in ui.apps:
     let y = currentY
     let rowY = y + 4
+    let rowCenterY = y + itemHeight / 2  # Center of the row
     
     # Draw alternating row background for macOS-style
     if i mod 2 == 0:
-      ctx.fillStyle = color(0.97, 0.97, 0.97, 0.5)
+      ctx.fillStyle = ui.theme.rowBackgroundAlt
       ctx.fillRect(22.0, rowY, containerWidth - 4, itemHeight - 8)
     
     # Draw arrow toggle (only show if scan is done and has cache items)
+    # Icon is 16x16, so center it vertically: rowCenterY - 8
     let canExpand = not app.task.isScanning and app.task.cache.len > 0
     if canExpand:
       let isArrowHovered = ui.hoverArrowIndex == i
-      drawArrow(ui, 20.0 + containerWidth - 24, y + 8, app.expanded, isArrowHovered)
+      drawArrow(ui, 20.0 + containerWidth - 24, rowCenterY - 8, app.expanded, isArrowHovered)
     
-    # App name - macOS uses slightly lighter text
-    ctx.fillStyle = color(0.15, 0.15, 0.15)
-    ctx.fillText(app.name, 35, y + 16)
+    # App name - vertically centered (fontSize 13, baseline offset ~10)
+    ctx.fillStyle = ui.theme.textPrimary
+    ctx.fillText(app.name, 35, rowCenterY + 4)
     
-    # Status text - smaller and lighter
+    # Status text - vertically centered (fontSize 11, baseline offset ~8)
     if app.status.len > 0:
-      ctx.fillStyle = color(0.5, 0.5, 0.5)
+      ctx.fillStyle = ui.theme.textMuted
       ctx.fontSize = 11
-      ctx.fillText(app.status, 120, y + 16)
+      ctx.fillText(app.status, 120, rowCenterY + 3)
       ctx.fontSize = 13
     
     # Draw spinner if scanning
+    # Spinner is 16x16, center it vertically: rowCenterY - 8
     if app.task.isScanning:
       let spinnerProgress = (getTimeSeconds() - ui.scanStartTime).float32 mod 1.0
-      drawSpinner(ui, 280.0, y + 4, 16.0, spinnerProgress)
+      drawSpinner(ui, 280.0, rowCenterY - 8, 16.0, spinnerProgress)
     
     # Draw trash icon for cleaning specific app (show when scan is done and has cache)
+    # Icon is 16x16, center it vertically: rowCenterY - 8
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
       let isTrashHovered = ui.hoverTrashIndex == i
-      drawTrashIcon(ui, 20.0 + containerWidth - 54, y + 6, isTrashHovered)
+      drawTrashIcon(ui, 20.0 + containerWidth - 54, rowCenterY - 8, isTrashHovered)
     
     # Move to next row position
     currentY += itemHeight
@@ -484,17 +588,18 @@ proc drawAppList(ui: UI) =
     if app.expanded and app.task.cache.len > 0:
       ctx.fontSize = 11
       for cacheItem in app.task.cache:
-        ctx.fillStyle = color(0.45, 0.45, 0.45)
+        ctx.fillStyle = ui.theme.textMuted
         # Show full path (no truncation with wide container)
         ctx.fillText(cacheItem.dir & " " & fileSizeHumanReadable(cacheItem.size), 45, currentY + 12)
         currentY += expandedItemHeight
       ctx.fontSize = 13
     
     # Draw subtle separator line - macOS style (very light)
+    # Draw at the bottom of the current row content (currentY is already at the next row start)
     if i < ui.apps.len - 1:
-      ctx.strokeStyle = color(0.93, 0.93, 0.93)
+      ctx.strokeStyle = ui.theme.separator
       ctx.lineWidth = 0.5
-      ctx.strokeSegment(segment(vec2(35, currentY - 4), vec2(20.0 + containerWidth - 15, currentY - 4)))
+      ctx.strokeSegment(segment(vec2(35, currentY), vec2(20.0 + containerWidth - 15, currentY)))
 
 proc drawRoundedRect(ctx: Context, x, y, w, h, r: float32) =
   ## Draw a rounded rectangle
@@ -520,7 +625,7 @@ proc drawMainButton(ui: UI) =
   let btnH = 32.0
   let cornerRadius = 6.0
   
-  # macOS-style button colors (system blue)
+  # Use theme-aware accent colors
   var gradientTop: Color
   var gradientBottom: Color
   var borderColor: Color
@@ -528,23 +633,20 @@ proc drawMainButton(ui: UI) =
   
   case ui.buttonState
   of bsNormal:
-    # Default macOS blue button
-    gradientTop = color(0.00, 0.48, 0.99)     # #007AFF lighter
-    gradientBottom = color(0.00, 0.42, 0.90)  # #006BE6 darker
-    borderColor = color(0.00, 0.38, 0.82)
-    textColor = color(1, 1, 1)
+    gradientTop = ui.theme.accentHover
+    gradientBottom = ui.theme.accent
+    borderColor = ui.theme.accentPressed
+    textColor = color(1, 1, 1)  # Always white
   of bsHover:
-    # Slightly lighter on hover
-    gradientTop = color(0.10, 0.54, 1.00)
-    gradientBottom = color(0.05, 0.48, 0.95)
-    borderColor = color(0.00, 0.44, 0.90)
-    textColor = color(1, 1, 1)
+    gradientTop = ui.theme.accentHover
+    gradientBottom = ui.theme.accentHover
+    borderColor = ui.theme.accent
+    textColor = color(1, 1, 1)  # Always white
   of bsPressed:
-    # Darker when pressed (inverted gradient)
-    gradientTop = color(0.00, 0.36, 0.78)
-    gradientBottom = color(0.00, 0.42, 0.88)
-    borderColor = color(0.00, 0.32, 0.70)
-    textColor = color(0.95, 0.95, 0.95)
+    gradientTop = ui.theme.accentPressed
+    gradientBottom = ui.theme.accent
+    borderColor = ui.theme.accentPressed
+    textColor = color(1, 1, 1)  # Always white
   
   # Draw subtle shadow (macOS buttons have very subtle shadows)
   ctx.fillStyle = color(0, 0, 0, 0.15)
@@ -594,7 +696,7 @@ proc drawGitHubLink(ui: UI) =
   let w = ui.image.width.float32
   let h = ui.image.height.float32
   
-  ctx.fillStyle = color(0.4, 0.4, 0.4)
+  ctx.fillStyle = ui.theme.textMuted
   ctx.fontSize = 12
   ctx.fillText("github.com/bung87/MacDevCleaner", w - 250, h - 20)
 
@@ -614,8 +716,8 @@ proc drawAboutDialog(ui: UI) =
   let cornerRadius = 12.0
   
   # Draw semi-transparent overlay
-  let alpha = ui.aboutDialogAnim * 0.4
-  ctx.fillStyle = color(0, 0, 0, alpha)
+  let alpha = ui.aboutDialogAnim * ui.theme.overlay.a
+  ctx.fillStyle = color(ui.theme.overlay.r, ui.theme.overlay.g, ui.theme.overlay.b, alpha)
   ctx.fillRect(0, 0, w, h)
   
   # Draw dialog background with shadow
@@ -624,38 +726,38 @@ proc drawAboutDialog(ui: UI) =
   ctx.fillRoundedRect(rect(dialogX + shadowOffset, dialogY + shadowOffset, dialogW, dialogH), cornerRadius)
   
   # Draw dialog background
-  ctx.fillStyle = color(1, 1, 1)
+  ctx.fillStyle = ui.theme.dialogBackground
   ctx.fillRoundedRect(rect(dialogX, dialogY, dialogW, dialogH), cornerRadius)
   
   # Draw border
-  ctx.strokeStyle = color(0.9, 0.9, 0.9)
+  ctx.strokeStyle = ui.theme.border
   ctx.lineWidth = 1.0
   ctx.roundedRect(dialogX, dialogY, dialogW, dialogH, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
   ctx.stroke()
   
   # Draw app icon placeholder
-  ctx.fillStyle = color(0.95, 0.95, 0.95)
+  ctx.fillStyle = ui.theme.rowBackgroundAlt
   ctx.fillCircle(circle(vec2(dialogX + dialogW/2, dialogY + 55), 32))
-  ctx.fillStyle = color(0.2, 0.2, 0.2)
+  ctx.fillStyle = ui.theme.textPrimary
   ctx.fontSize = 24
   ctx.fillText("🧹", dialogX + dialogW/2 - 12, dialogY + 65)
   
   # Draw app name
-  ctx.fillStyle = color(0.15, 0.15, 0.15)
+  ctx.fillStyle = ui.theme.textPrimary
   ctx.fontSize = 16
   let appName = "MacDevCleaner"
   let nameMetrics = ctx.measureText(appName)
   ctx.fillText(appName, dialogX + (dialogW - nameMetrics.width) / 2, dialogY + 105)
   
   # Draw version
-  ctx.fillStyle = color(0.5, 0.5, 0.5)
+  ctx.fillStyle = ui.theme.textMuted
   ctx.fontSize = 12
   let versionText = "Version " & ui.appVersion
   let versionMetrics = ctx.measureText(versionText)
   ctx.fillText(versionText, dialogX + (dialogW - versionMetrics.width) / 2, dialogY + 125)
   
   # Draw copyright
-  ctx.fillStyle = color(0.4, 0.4, 0.4)
+  ctx.fillStyle = ui.theme.textMuted
   ctx.fontSize = 11
   let copyrightText = "© 2024 MacDevCleaner"
   let copyrightMetrics = ctx.measureText(copyrightText)
@@ -668,15 +770,15 @@ proc drawAboutDialog(ui: UI) =
   let btnY = dialogY + dialogH - 40
   
   # Button background
-  ctx.fillStyle = color(0.95, 0.95, 0.97)
+  ctx.fillStyle = ui.theme.buttonBackground
   ctx.fillRoundedRect(rect(btnX, btnY, btnW, btnH), 6.0)
-  ctx.strokeStyle = color(0.85, 0.85, 0.87)
+  ctx.strokeStyle = ui.theme.border
   ctx.lineWidth = 0.5
   ctx.roundedRect(btnX, btnY, btnW, btnH, 6.0, 6.0, 6.0, 6.0)
   ctx.stroke()
   
   # Button text
-  ctx.fillStyle = color(0.2, 0.2, 0.2)
+  ctx.fillStyle = ui.theme.textPrimary
   ctx.fontSize = 12
   let okText = "OK"
   let okMetrics = ctx.measureText(okText)
@@ -700,6 +802,25 @@ proc updateAboutDialogAnimation(ui: UI) =
 proc showAboutDialog*(ui: UI) =
   ui.aboutDialog = adsVisible
   ui.aboutDialogAnim = 0.0
+
+proc updateTheme*(ui: UI) =
+  ## Check system dark mode and update theme if changed
+  when defined(macosx):
+    let currentDarkMode = isDarkMode()
+    if currentDarkMode != ui.isDarkMode:
+      ui.isDarkMode = currentDarkMode
+      ui.theme = if currentDarkMode: getDarkTheme() else: getLightTheme()
+      # Reload icons with theme-appropriate colors
+      let iconSize = 16
+      let (defaultColor, hoverColor) = if currentDarkMode:
+          ("#A0A0A0", "#D0D0D0")
+        else:
+          ("#808080", "#404040")
+      ui.icons = IconSet(
+        trash: loadSvgIconVariant("assets/icons/trash.svg", iconSize, defaultColor, hoverColor),
+        chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", iconSize, defaultColor, hoverColor),
+        chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", iconSize, defaultColor, hoverColor)
+      )
 
 proc closeAboutDialog(ui: UI) =
   ui.aboutDialog = adsClosing
@@ -796,6 +917,9 @@ proc renderGL(ui: UI) =
   ui.window.swapBuffers()
 
 proc draw*(ui: UI) =
+  # Check for theme changes
+  ui.updateTheme()
+  
   # Poll for task progress updates
   ui.pollTaskProgress()
   
