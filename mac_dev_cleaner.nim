@@ -1,10 +1,19 @@
 import std/os
 import src/ui
 
+when defined(macosx):
+  proc setupMacOSMenu*(appName: string, version: string, aboutCb: proc()) {.importc: "setupMacOSMenu", header: "ui.nim".}
+
 proc main() =
   let ui = newUI()
   ui.initTasks()
   ui.setupCallbacks()
+
+  # Set up macOS menu bar (About and Quit)
+  when defined(macosx):
+    setupMacOSMenu("MacDevCleaner", "1.0.0", proc() =
+      ui.showAboutDialog()
+    )
 
   # Set up callbacks
   ui.onScan = proc() =
