@@ -5,9 +5,6 @@ import types, config_loader, task, utils
 logScope:
   topics = "scan_strategy"
 
-proc expandPath(path: string): string =
-  result = expandTilde(path)
-
 proc isVirtualenv(dir: string, markers: seq[string]): bool =
   if not dirExists(dir):
     return false
@@ -130,12 +127,12 @@ proc getStaticDirs(config: SearchConfig): seq[string] =
   result = @[]
 
   for dir in config.staticDirs:
-    let expanded = expandPath(dir)
+    let expanded = expandTilde(dir)
     if dirExists(expanded):
       result.add(expanded)
 
   for dyn in config.dynamicDirs:
-    let base = expandPath(dyn.base)
+    let base = expandTilde(dyn.base)
     if not dirExists(base):
       continue
 
@@ -174,7 +171,7 @@ proc scanProject*(config: ProjectConfig): seq[tuple[dir: string, size: int64]] =
     dirsToScan = getStaticDirs(searchConfig)
   of stRecursive:
     debug "Using recursive search", name = config.name
-    let base = expandPath(searchConfig.base)
+    let base = expandTilde(searchConfig.base)
     debug "Expanded base", base = base
     if dirExists(base):
       findRecursiveTargets(base, searchConfig, 0, dirsToScan)
@@ -182,14 +179,14 @@ proc scanProject*(config: ProjectConfig): seq[tuple[dir: string, size: int64]] =
       debug "Base dir does not exist", base = base
   of stVirtualenv:
     debug "Using virtualenv search", name = config.name
-    let base = expandPath(searchConfig.base)
+    let base = expandTilde(searchConfig.base)
     if dirExists(base):
       findVirtualenvs(base, searchConfig, 0, dirsToScan)
     else:
       debug "Base dir does not exist", base = base
   of stRegex:
     debug "Using regex search", name = config.name
-    let base = expandPath(searchConfig.base)
+    let base = expandTilde(searchConfig.base)
     if dirExists(base) and searchConfig.regexPattern.len > 0:
       try:
         let rePattern = re(searchConfig.regexPattern)
@@ -201,10 +198,10 @@ proc scanProject*(config: ProjectConfig): seq[tuple[dir: string, size: int64]] =
 
   var skipExpanded: seq[string] = @[]
   for skip in searchConfig.skip:
-    skipExpanded.add(expandPath(skip))
+    skipExpanded.add(expandTilde(skip))
 
   for dir in dirsToScan:
-    let expandedDir = expandPath(dir)
+    let expandedDir = expandTilde(dir)
     if not dirExists(expandedDir):
       continue
     if expandedDir in skipExpanded:
