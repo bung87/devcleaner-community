@@ -326,7 +326,7 @@ proc drawDiskInfo(ui: UI) =
   # Draw title as part of disk info section
   ctx.fillStyle = color(0.5, 0.5, 0.5)
   ctx.fontSize = 12
-  ctx.fillText("Developer Storage Analyzer", 20, 30)
+  ctx.fillText("Storage", 20, 30)
   
   # Load and draw disk icon (scaled to 48x48)
   try:
