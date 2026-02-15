@@ -17,9 +17,10 @@ proc hasMarkers(dir: string, markers: seq[string]): bool =
 
 proc findRecursiveTargets(
   dir: string,
-  config: SearchConfig
-): seq[string] =
-  result = @[]
+  config: SearchConfig,
+  onFound: proc(dir: string) {.gcsafe.}
+) =
+  ## Find recursive targets and call onFound for each match immediately
   var stack: seq[tuple[path: string, level: int]] = @[(dir, 0)]
   let useMarkers = config.recursiveMarkers.len > 0
   let useTargets = config.recursiveTargets.len > 0
@@ -49,7 +50,7 @@ proc findRecursiveTargets(
         isMatch = true
 
     if isMatch:
-      result.add(currentPath)
+      onFound(currentPath)
       continue
 
     try:
@@ -68,9 +69,10 @@ proc findRecursiveTargets(
 proc findRegexMatches(
   dir: string,
   config: SearchConfig,
-  pattern: Regex
-): seq[string] =
-  result = @[]
+  pattern: Regex,
+  onFound: proc(dir: string) {.gcsafe.}
+) =
+  ## Find regex matches and call onFound for each match immediately
   var stack: seq[tuple[path: string, level: int]] = @[(dir, 0)]
 
   while stack.len > 0:
@@ -87,7 +89,7 @@ proc findRegexMatches(
 
     var m: RegexMatch
     if nregex.find(currentPath, pattern, m):
-      result.add(currentPath)
+      onFound(currentPath)
       continue
 
     try:
@@ -97,13 +99,12 @@ proc findRegexMatches(
     except:
       discard
 
-proc getStaticDirs(config: SearchConfig): seq[string] =
-  result = @[]
-
+proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) =
+  ## Get static directories and call onFound for each match immediately
   for dir in config.staticDirs:
     let expanded = expandTilde(dir)
     if dirExists(expanded):
-      result.add(expanded)
+      onFound(expanded)
 
   for dyn in config.dynamicDirs:
     let base = expandTilde(dyn.base)
@@ -116,14 +117,14 @@ proc getStaticDirs(config: SearchConfig): seq[string] =
           if dyn.subdir.isSome:
             let subdirPath = path / dyn.subdir.get()
             if dirExists(subdirPath):
-              result.add(subdirPath)
+              onFound(subdirPath)
           elif dyn.pattern.isSome:
             let pattern = re(dyn.pattern.get())
             var m: RegexMatch
             if nregex.find(path, pattern, m):
-              result.add(path)
+              onFound(path)
           else:
-            result.add(path)
+            onFound(path)
     except:
       discard
 
@@ -139,42 +140,18 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
 
   let searchConfig = config.search.get()
   debug "Search config", name = config.name, searchType = searchConfig.searchType, base = searchConfig.base
-  var dirsToScan: seq[string] = @[]
-
-  case searchConfig.searchType
-  of stStatic:
-    debug "Using static search", name = config.name
-    dirsToScan = getStaticDirs(searchConfig)
-  of stRecursive:
-    debug "Using recursive search", name = config.name
-    let base = expandTilde(searchConfig.base)
-    debug "Expanded base", base = base
-    if dirExists(base):
-      dirsToScan = findRecursiveTargets(base, searchConfig)
-    else:
-      debug "Base dir does not exist", base = base
-  of stRegex:
-    debug "Using regex search", name = config.name
-    let base = expandTilde(searchConfig.base)
-    if dirExists(base) and searchConfig.regexPattern.len > 0:
-      try:
-        let rePattern = re(searchConfig.regexPattern)
-        dirsToScan = findRegexMatches(base, searchConfig, rePattern)
-      except:
-        debug "Invalid regex pattern", pattern = searchConfig.regexPattern
-
-  debug "Found dirs to scan", name = config.name, count = dirsToScan.len
 
   var skipExpanded: seq[string] = @[]
   for skip in searchConfig.skipDirs:
     skipExpanded.add(expandTilde(skip))
 
-  for dir in dirsToScan:
+  proc processDir(dir: string) {.gcsafe.} =
+    ## Process a found directory - check skip list, calculate size, and send result
     let expandedDir = expandTilde(dir)
     if not dirExists(expandedDir):
-      continue
+      return
     if expandedDir in skipExpanded:
-      continue
+      return
 
     let size = directorySize(expandedDir)
     if size > 0:
@@ -186,6 +163,28 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
         dir: expandedDir,
         size: size,
       ))
+
+  case searchConfig.searchType
+  of stStatic:
+    debug "Using static search", name = config.name
+    getStaticDirs(searchConfig, processDir)
+  of stRecursive:
+    debug "Using recursive search", name = config.name
+    let base = expandTilde(searchConfig.base)
+    debug "Expanded base", base = base
+    if dirExists(base):
+      findRecursiveTargets(base, searchConfig, processDir)
+    else:
+      debug "Base dir does not exist", base = base
+  of stRegex:
+    debug "Using regex search", name = config.name
+    let base = expandTilde(searchConfig.base)
+    if dirExists(base) and searchConfig.regexPattern.len > 0:
+      try:
+        let rePattern = re(searchConfig.regexPattern)
+        findRegexMatches(base, searchConfig, rePattern, processDir)
+      except:
+        debug "Invalid regex pattern", pattern = searchConfig.regexPattern
 
 
 
