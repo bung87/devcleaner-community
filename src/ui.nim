@@ -9,154 +9,63 @@ proc getTimeSeconds(): float64 =
 # Import SVG support from pixie
 import pixie/fileformats/svg
 
-# System cursor and menu support on macOS - using raw Objective-C runtime
+# System cursor and menu support on macOS - using darwin library
 when defined(macosx):
-  type
-    ID = distinct int
-    SEL = distinct int
-    Class = distinct int
+  import darwin/app_kit
+  import darwin/foundation
+  import darwin/objc/runtime
   
-  {.push cdecl, dynlib: "libobjc.dylib".}
-  proc objc_msgSend() {.importc.}
-  proc objc_getClass(name: cstring): Class {.importc.}
-  proc sel_registerName(s: cstring): SEL {.importc.}
-  {.pop.}
+  var aboutCallback: proc() = nil
   
-  var
-    selPointingHand: SEL
-    selArrow: SEL
-    selSet: SEL
-    selSharedApplication: SEL
-    selMainMenu: SEL
-    selSetMainMenu: SEL
-    selInitWithTitle: SEL
-    selAddItem: SEL
-    selSetSubmenu: SEL
-    selAlloc: SEL
-    selInit: SEL
-    selAutorelease: SEL
-    selSetKeyEquivalentModifierMask: SEL
-    selSetKeyEquivalent: SEL
-    selSetTarget: SEL
-    selSetAction: SEL
-    selTerminate: SEL
-    selOrderFrontStandardAboutPanel: SEL
-    selOrderFront: SEL
-    selSetTitle: SEL
-    selNew: SEL
-    selStringWithCString: SEL
-    selUTF8String: SEL
-    selOrderOut: SEL
-    cursorInitialized = false
-    menuInitialized = false
-    aboutCallback: proc() = nil
-    aboutWindow: ID = cast[ID](0)
-  
-  proc initSelectors() =
-    if not cursorInitialized:
-      selPointingHand = sel_registerName("pointingHandCursor")
-      selArrow = sel_registerName("arrowCursor")
-      selSet = sel_registerName("set")
-      selSharedApplication = sel_registerName("sharedApplication")
-      selMainMenu = sel_registerName("mainMenu")
-      selSetMainMenu = sel_registerName("setMainMenu:")
-      selInitWithTitle = sel_registerName("initWithTitle:")
-      selAddItem = sel_registerName("addItem:")
-      selSetSubmenu = sel_registerName("setSubmenu:")
-      selAlloc = sel_registerName("alloc")
-      selInit = sel_registerName("init")
-      selAutorelease = sel_registerName("autorelease")
-      selSetKeyEquivalentModifierMask = sel_registerName("setKeyEquivalentModifierMask:")
-      selSetKeyEquivalent = sel_registerName("setKeyEquivalent:")
-      selSetTarget = sel_registerName("setTarget:")
-      selSetAction = sel_registerName("setAction:")
-      selTerminate = sel_registerName("terminate:")
-      selOrderFrontStandardAboutPanel = sel_registerName("orderFrontStandardAboutPanel:")
-      selOrderFront = sel_registerName("orderFront:")
-      selSetTitle = sel_registerName("setTitle:")
-      selNew = sel_registerName("new")
-      selStringWithCString = sel_registerName("stringWithCString:encoding:")
-      selUTF8String = sel_registerName("UTF8String")
-      selOrderOut = sel_registerName("orderOut:")
-      cursorInitialized = true
-  
-  proc setSystemPointingHandCursor() =
-    initSelectors()
-    let cursorClass = objc_getClass("NSCursor")
-    let msgSend = cast[proc(self: ID, cmd: SEL): ID {.cdecl.}](objc_msgSend)
-    let cursor = msgSend(cast[ID](cursorClass), selPointingHand)
-    discard msgSend(cursor, selSet)
-  
-  proc setSystemArrowCursor() =
-    initSelectors()
-    let cursorClass = objc_getClass("NSCursor")
-    let msgSend = cast[proc(self: ID, cmd: SEL): ID {.cdecl.}](objc_msgSend)
-    let cursor = msgSend(cast[ID](cursorClass), selArrow)
-    discard msgSend(cursor, selSet)
-  
-  proc showAboutDialog() {.cdecl.} =
+  proc showAboutDialogCallback(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
     if aboutCallback != nil:
       aboutCallback()
   
   proc setupMacOSMenu*(appName: string, version: string, aboutCb: proc()) =
-    initSelectors()
     aboutCallback = aboutCb
     
-    let msgSend = cast[proc(self: ID, cmd: SEL): ID {.cdecl.}](objc_msgSend)
-    let msgSend_cstring = cast[proc(self: ID, cmd: SEL, arg: cstring): ID {.cdecl.}](objc_msgSend)
-    let msgSend_void_id = cast[proc(self: ID, cmd: SEL, arg: ID) {.cdecl.}](objc_msgSend)
-    let msgSend_setAction = cast[proc(self: ID, cmd: SEL, sel: SEL) {.cdecl.}](objc_msgSend)
-    let msgSend_setTarget = cast[proc(self: ID, cmd: SEL, target: ID) {.cdecl.}](objc_msgSend)
-    let msgSend_setKeyEquiv = cast[proc(self: ID, cmd: SEL, key: cstring) {.cdecl.}](objc_msgSend)
-    
-    # Get NSApplication
-    let nsAppClass = objc_getClass("NSApplication")
-    let app = msgSend(cast[ID](nsAppClass), selSharedApplication)
+    # Get shared application
+    let app = NSApplication.sharedApplication()
     
     # Create main menu
-    let nsMenuClass = objc_getClass("NSMenu")
-    let mainMenu = msgSend(cast[ID](nsMenuClass), selNew)
+    let mainMenu = NSMenu.alloc().initWithTitle(NSString.withUTF8String("")).autorelease()
     
     # Create App menu
-    let appMenuItem = msgSend(cast[ID](nsMenuClass), selAlloc)
-    discard msgSend_cstring(appMenuItem, selInitWithTitle, appName.cstring)
-    discard msgSend(appMenuItem, selAutorelease)
-    msgSend_void_id(mainMenu, selAddItem, appMenuItem)
+    let nilSel = cast[SEL](pointer(nil))
+    let appMenuItem = NSMenuItem.alloc().initWithTitle(NSString.withUTF8String(appName), nilSel, NSString.withUTF8String("")).autorelease()
     
     # Create app submenu
-    let appSubmenu = msgSend(cast[ID](nsMenuClass), selAlloc)
-    discard msgSend_cstring(appSubmenu, selInitWithTitle, appName.cstring)
-    discard msgSend(appSubmenu, selAutorelease)
-    msgSend_void_id(appMenuItem, selSetSubmenu, appSubmenu)
+    let appSubmenu = NSMenu.alloc().initWithTitle(NSString.withUTF8String(appName)).autorelease()
     
     # Add About menu item
-    let aboutItem = msgSend(cast[ID](nsMenuClass), selAlloc)
-    discard msgSend_cstring(aboutItem, selInitWithTitle, ("About " & appName).cstring)
-    discard msgSend(aboutItem, selAutorelease)
-    msgSend_void_id(appSubmenu, selAddItem, aboutItem)
-    # Set action for About
-    let aboutSel = sel_registerName("showAboutDialog:")
-    msgSend_setAction(aboutItem, selSetAction, aboutSel)
+    let aboutTitle = NSString.withUTF8String("About " & appName)
+    let aboutAction = sel_registerName("showAboutDialogCallback:")
+    let aboutItem = NSMenuItem.alloc().initWithTitle(aboutTitle, aboutAction, NSString.withUTF8String("")).autorelease()
+    appSubmenu.addItem(aboutItem)
     
     # Add separator
-    let separator = msgSend(cast[ID](nsMenuClass), selAlloc)
-    discard msgSend_cstring(separator, selInitWithTitle, "")
-    discard msgSend(separator, selAutorelease)
-    msgSend_void_id(appSubmenu, selAddItem, separator)
+    appSubmenu.addItem(NSMenuItem.separatorItem())
     
     # Add Quit menu item
-    let quitItem = msgSend(cast[ID](nsMenuClass), selAlloc)
-    discard msgSend_cstring(quitItem, selInitWithTitle, ("Quit " & appName).cstring)
-    discard msgSend(quitItem, selAutorelease)
-    msgSend_void_id(appSubmenu, selAddItem, quitItem)
-    # Set key equivalent (Cmd+Q)
-    msgSend_setKeyEquiv(quitItem, selSetKeyEquivalent, "q")
-    let quitSel = sel_registerName("terminate:")
-    msgSend_setAction(quitItem, selSetAction, quitSel)
-    msgSend_setTarget(quitItem, selSetTarget, app)
+    let quitTitle = NSString.withUTF8String("Quit " & appName)
+    let quitItem = NSMenuItem.alloc().initWithTitle(quitTitle, sel_registerName("terminate:"), NSString.withUTF8String("q")).autorelease()
+    quitItem.setTarget(app)
+    appSubmenu.addItem(quitItem)
+    
+    # Set submenu and add to main menu
+    appMenuItem.setSubmenu(appSubmenu)
+    mainMenu.addItem(appMenuItem)
     
     # Set main menu
-    msgSend_void_id(app, selSetMainMenu, mainMenu)
+    app.setMainMenu(mainMenu)
+  
+  proc setSystemPointingHandCursor() =
+    let cursor = pointingHandCursor()
+    cursor.setCurrent()
+  
+  proc setSystemArrowCursor() =
+    let cursor = arrowCursor()
+    cursor.setCurrent()
 
 type
   AppState = enum
@@ -612,7 +521,6 @@ proc drawMainButton(ui: UI) =
   let cornerRadius = 6.0
   
   # macOS-style button colors (system blue)
-  var baseColor: Color
   var gradientTop: Color
   var gradientBottom: Color
   var borderColor: Color
@@ -689,70 +597,6 @@ proc drawGitHubLink(ui: UI) =
   ctx.fillStyle = color(0.4, 0.4, 0.4)
   ctx.fontSize = 12
   ctx.fillText("github.com/bung87/MacDevCleaner", w - 250, h - 20)
-
-proc renderGL(ui: UI) =
-  let w = ui.image.width
-  let h = ui.image.height
-  
-  # Make context current
-  ui.window.makeContextCurrent()
-  
-  # Upload image data to texture directly from pixie's data buffer
-  # Pixie stores data as seq[ColorRGBX] which is 4 bytes per pixel (RGBA)
-  glBindTexture(GL_TEXTURE_2D, ui.textureId)
-  if ui.image.data.len > 0:
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA.GLint, GLsizei(w), GLsizei(h), 0, GL_RGBA, GL_UNSIGNED_BYTE, ui.image.data[0].addr)
-  
-  # Clear
-  glClearColor(0.0, 0.0, 0.0, 1.0)
-  glClear(GL_COLOR_BUFFER_BIT)
-  
-  # Use shader program
-  glUseProgram(ui.shaderProgram)
-  
-  # Bind VAO
-  glBindVertexArray(ui.vao)
-  
-  # Setup vertices for full-screen quad (flipped Y for correct texture orientation)
-  var vertices: array[16, GLfloat] = [
-    # Position      # TexCoord
-    -1.0'f32, -1.0'f32, 0.0'f32, 1.0'f32,  # bottom-left
-     1.0'f32, -1.0'f32, 1.0'f32, 1.0'f32,  # bottom-right
-     1.0'f32,  1.0'f32, 1.0'f32, 0.0'f32,  # top-right
-    -1.0'f32,  1.0'f32, 0.0'f32, 0.0'f32   # top-left
-  ]
-  
-  var indices: array[6, GLuint] = [
-    0'u32, 1'u32, 2'u32,  # first triangle
-    0'u32, 2'u32, 3'u32   # second triangle
-  ]
-  
-  # Upload vertex data
-  glBindBuffer(GL_ARRAY_BUFFER, ui.vbo)
-  glBufferData(GL_ARRAY_BUFFER, vertices.sizeof, vertices.addr, GL_STATIC_DRAW)
-  
-  # Upload index data
-  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ui.ebo)
-  glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.sizeof, indices.addr, GL_STATIC_DRAW)
-  
-  # Setup vertex attributes
-  let posLoc = glGetAttribLocation(ui.shaderProgram, "aPos")
-  glEnableVertexAttribArray(posLoc.GLuint)
-  glVertexAttribPointer(posLoc.GLuint, 2, 0x1406.GLenum, GL_FALSE.GLboolean, 4 * sizeof(GLfloat).GLsizei, nil)
-  
-  let texCoordLoc = glGetAttribLocation(ui.shaderProgram, "aTexCoord")
-  glEnableVertexAttribArray(texCoordLoc.GLuint)
-  glVertexAttribPointer(texCoordLoc.GLuint, 2, 0x1406.GLenum, GL_FALSE.GLboolean, 4 * sizeof(GLfloat).GLsizei, cast[pointer](2 * sizeof(GLfloat)))
-  
-  # Draw
-  glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nil)
-  
-  # Cleanup
-  glBindVertexArray(0)
-  glUseProgram(0)
-  
-  # Swap buffers
-  ui.window.swapBuffers()
 
 proc drawAboutDialog(ui: UI) =
   if ui.aboutDialog == adsHidden:
@@ -886,6 +730,70 @@ proc handleAboutDialogClick(ui: UI, x, y: float32): bool =
     return true
   
   return true
+
+proc renderGL(ui: UI) =
+  let w = ui.image.width
+  let h = ui.image.height
+  
+  # Make context current
+  ui.window.makeContextCurrent()
+  
+  # Upload image data to texture directly from pixie's data buffer
+  # Pixie stores data as seq[ColorRGBX] which is 4 bytes per pixel (RGBA)
+  glBindTexture(GL_TEXTURE_2D, ui.textureId)
+  if ui.image.data.len > 0:
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA.GLint, GLsizei(w), GLsizei(h), 0, GL_RGBA, GL_UNSIGNED_BYTE, ui.image.data[0].addr)
+  
+  # Clear
+  glClearColor(0.0, 0.0, 0.0, 1.0)
+  glClear(GL_COLOR_BUFFER_BIT)
+  
+  # Use shader program
+  glUseProgram(ui.shaderProgram)
+  
+  # Bind VAO
+  glBindVertexArray(ui.vao)
+  
+  # Setup vertices for full-screen quad (flipped Y for correct texture orientation)
+  var vertices: array[16, GLfloat] = [
+    # Position      # TexCoord
+    -1.0'f32, -1.0'f32, 0.0'f32, 1.0'f32,  # bottom-left
+     1.0'f32, -1.0'f32, 1.0'f32, 1.0'f32,  # bottom-right
+     1.0'f32,  1.0'f32, 1.0'f32, 0.0'f32,  # top-right
+    -1.0'f32,  1.0'f32, 0.0'f32, 0.0'f32   # top-left
+  ]
+  
+  var indices: array[6, GLuint] = [
+    0'u32, 1'u32, 2'u32,  # first triangle
+    0'u32, 2'u32, 3'u32   # second triangle
+  ]
+  
+  # Upload vertex data
+  glBindBuffer(GL_ARRAY_BUFFER, ui.vbo)
+  glBufferData(GL_ARRAY_BUFFER, vertices.sizeof, vertices.addr, GL_STATIC_DRAW)
+  
+  # Upload index data
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ui.ebo)
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.sizeof, indices.addr, GL_STATIC_DRAW)
+  
+  # Setup vertex attributes
+  let posLoc = glGetAttribLocation(ui.shaderProgram, "aPos")
+  glEnableVertexAttribArray(posLoc.GLuint)
+  glVertexAttribPointer(posLoc.GLuint, 2, 0x1406.GLenum, GL_FALSE.GLboolean, 4 * sizeof(GLfloat).GLsizei, nil)
+  
+  let texCoordLoc = glGetAttribLocation(ui.shaderProgram, "aTexCoord")
+  glEnableVertexAttribArray(texCoordLoc.GLuint)
+  glVertexAttribPointer(texCoordLoc.GLuint, 2, 0x1406.GLenum, GL_FALSE.GLboolean, 4 * sizeof(GLfloat).GLsizei, cast[pointer](2 * sizeof(GLfloat)))
+  
+  # Draw
+  glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nil)
+  
+  # Cleanup
+  glBindVertexArray(0)
+  glUseProgram(0)
+  
+  # Swap buffers
+  ui.window.swapBuffers()
 
 proc draw*(ui: UI) =
   # Poll for task progress updates
