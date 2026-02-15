@@ -1,10 +1,9 @@
-import std/[options, times]
+import std/options
 
 type
   SearchType* = enum
     stStatic
     stRecursive
-    stVirtualenv
     stRegex
 
   DynamicDir* = object
@@ -15,20 +14,16 @@ type
   SearchConfig* = object
     searchType*: SearchType
     base*: string
-    maxDepth*: int
-    skip*: seq[string]
+    skipDirs*: seq[string]
     case kind*: SearchType
     of stStatic:
       staticDirs*: seq[string]
       dynamicDirs*: seq[DynamicDir]
     of stRecursive:
-      recursiveTarget*: string
-      recursiveMinAge*: Option[TimeInterval]
+      recursiveTargets*: seq[string]
+      recursiveMarkers*: seq[string]
       recursiveSkipHidden*: bool
-    of stVirtualenv:
-      venvMarkers*: seq[string]
-      venvSkipAtRoot*: seq[string]
-      venvAllowHidden*: seq[string]
+      recursiveAllowHidden*: seq[string]
     of stRegex:
       regexPattern*: string
       regexSkipHiddenExcept*: seq[string]
@@ -41,10 +36,8 @@ type
     configType*: ConfigType
     name*: string
     icon*: string
-    markers*: seq[string]
-    targets*: seq[string]
     tool*: string
-    toolBin*: string
+    bin*: string
     search*: Option[SearchConfig]
 
 proc newTaskConfig*(name: string, configType: ConfigType = ctProject): TaskConfig =

@@ -60,22 +60,37 @@ nimble build -d:release
 Cleaning rules are defined in `config/builtin.scfg`. The format supports:
 
 ```scfg
-project rust {
-    icon 🦀
-    markers Cargo.toml
-    tool "cargo clean"
-    tool_bin cargo
-    targets target
-}
-
-project nodejs {
+project node {
     icon 📦
     search {
         type recursive
         base "~"
         max_depth 3
         target node_modules
-        min_age 90d
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
+}
+
+project python {
+    icon 🐍
+    search {
+        type recursive
+        base "~"
+        max_depth 3
+        markers bin/python bin/python3 Scripts/python.exe pyvenv.cfg
+        skip_dirs Applications Desktop Movies Music Pictures Library
+        allow_hidden .venv .env
+        skip_hidden true
+    }
+}
+
+system mac {
+    icon 🖥️
+    search {
+        type static
+        dirs "~/Library/Caches/" "~/Library/Developer/Xcode/DerivedData"
+        skip_dirs "/Library/Caches/"
     }
 }
 ```

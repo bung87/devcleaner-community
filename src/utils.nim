@@ -9,11 +9,11 @@ proc shouldShowDirective*(config: TaskConfig): bool =
     # System directives always show
     return true
   of ctProject:
-    # Project directives: show if tool_bin exists (when specified)
-    if config.toolBin.len > 0:
-      return findExe(config.toolBin).len > 0
-    # No tool_bin - show if has search config (for cache scanning)
-    return config.search.isSome
+    # Project directives: show if bin exists (when specified)
+    if config.bin.len > 0:
+      return findExe(config.bin).len > 0
+    # No bin - show if has search config (for cache scanning)
+    # return config.search.isSome
 
 proc filesInDirectory*(dir: string): seq[string] =
   result = @[]
@@ -39,30 +39,4 @@ proc directorySize*(dir: string): int64 =
 proc directorySizeSync*(dir: string): int64 =
   result = directorySize(dir)
 
-proc filesInDirectoryWithDepth*(
-  dir: string, 
-  currentLevel: int, 
-  maxLevel: int, 
-  outDirs: var seq[string],
-  skipDirs: seq[string] = @[]
-) =
-  let baseName = extractFilename(dir)
-  
-  if baseName in skipDirs or baseName.startsWith("."):
-    return
-  
-  if baseName in ["Documents", "Applications", "Desktop", "Movies", "Music", "Pictures", "Public"]:
-    return
-  
-  if currentLevel > maxLevel:
-    return
-  
-  try:
-    for kind, path in walkDir(dir):
-      if kind == pcDir:
-        let name = extractFilename(path)
-        if not name.startsWith("."):
-          outDirs.add(path)
-          filesInDirectoryWithDepth(path, currentLevel + 1, maxLevel, outDirs, skipDirs)
-  except:
-    discard
+

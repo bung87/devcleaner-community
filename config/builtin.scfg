@@ -1,124 +1,193 @@
 # Unified Cache Cleaner Configuration - All entries use `project` block
 
-# ── Traditional Project Rules (found by markers) ──
+# ── Project Rules (use search block) ──
 project rust {
     icon 🦀
-    markers Cargo.toml
-    tool "cargo clean"
-    tool_bin cargo
-    targets target
+    bin cargo
+    search {
+        type recursive
+        base "~"
+        markers Cargo.toml
+        target target
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project zig {
     icon ⚡
-    markers build.zig
-    targets zig-cache zig-out
+    bin zig
+    search {
+        type recursive
+        base "~"
+        markers build.zig
+        targets zig-cache zig-out
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project swift {
     icon 🐦
-    markers Package.swift
-    tool "swift package clean"
-    tool_bin swift
-    targets .build
+    bin swift
+    search {
+        type recursive
+        base "~"
+        markers Package.swift
+        target .build
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project gradle {
     icon 🐘
-    markers build.gradle build.gradle.kts
-    tool "gradle clean"
-    tool_bin gradle
-    targets build .gradle
+    bin gradle
+    search {
+        type recursive
+        base "~"
+        markers build.gradle build.gradle.kts
+        targets build .gradle
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project maven {
     icon 🪶
-    markers pom.xml
-    tool "mvn clean"
-    tool_bin mvn
-    targets target
+    bin mvn
+    search {
+        type recursive
+        base "~"
+        markers pom.xml
+        target target
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project node {
     icon 📦
-    markers package.json
-    targets node_modules
+    bin npm
     search {
         type recursive
         base "~"
-        max_depth 3
+        markers package.json
         target node_modules
-        min_age 90d
-        skip Documents Applications Desktop Movies Music Pictures Public
+        skip_dirs Applications Desktop Movies Music Pictures Public
         skip_hidden true
     }
 }
 
 project composer {
     icon 🎵
-    markers composer.json
-    targets vendor
+    bin composer
+    search {
+        type recursive
+        base "~"
+        markers composer.json
+        target vendor
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project flutter {
     icon 🦋
-    markers pubspec.yaml
-    tool "flutter clean"
-    tool_bin flutter
-    targets build .dart_tool
+    bin flutter
+    search {
+        type recursive
+        base "~"
+        markers pubspec.yaml
+        targets build .dart_tool
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project haskell {
     icon λ
-    markers stack.yaml
-    tool "stack clean"
-    tool_bin stack
-    targets .stack-work
+    bin stack
+    search {
+        type recursive
+        base "~"
+        markers stack.yaml
+        target .stack-work
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project elixir {
     icon 💧
-    markers mix.exs
-    tool "mix clean"
-    tool_bin mix
-    targets _build deps
+    bin mix
+    search {
+        type recursive
+        base "~"
+        markers mix.exs
+        targets _build deps
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
 }
 
 project nim {
     icon 👑
-    markers *.nimble
-    tool_bin nimble
-    targets nimcache
+    bin nimble
+    search {
+        type recursive
+        base "~"
+        markers *.nimble
+        target nimcache
+        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_hidden true
+    }
+}
+
+project nimble {
+    icon 📦
+    bin nimble
+    search {
+        type static
+        dirs "~/.nimble/pkgs" "~/.nimble/pkgcache"
+    }
+}
+
+project choosenim {
+    icon 🔧
+    bin choosenim
+    search {
+        type static
+        dirs "~/.choosenim"
+    }
 }
 
 project python {
     icon 🐍
-    tool_bin pip
-    markers pyproject.toml setup.py
-    targets .venv venv dist .tox __pycache__ .mypy_cache .pytest_cache
+    bin pip
     search {
-        type virtualenv
+        type recursive
         base "~"
-        max_depth 3
         markers bin/python bin/python3 Scripts/python.exe pyvenv.cfg
-        skip_at_root Applications Desktop Movies Music Pictures Library
+        skip_dirs Applications Desktop Movies Music Pictures Library
         allow_hidden .venv .env
+        skip_hidden true
     }
 }
 
 project ruby {
     icon 💎
+    bin gem
     search {
         type regex
         base "~"
-        max_depth 4
         pattern "\\.rvm/gems/ruby-(\\d+\\.\\d+(?:\\.\\d+)?)/cache"
-        skip Documents Applications Desktop Movies Music Pictures Public
+        skip_dirs Documents Applications Desktop Movies Music Pictures Public
         skip_hidden_except .rvm
     }
 }
 
-# ── System Cache as Projects (use search instead of markers) ──
+# ── System Cache (use search block) ──
 system ios {
     icon 📱
     search {
@@ -141,9 +210,6 @@ system mac {
             base "~/Library/Containers/"
             pattern "*/Data/Library/Caches"
         }
-        skip "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences"
+        skip_dirs "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences"
     }
 }
-
-
-
