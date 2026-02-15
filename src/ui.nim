@@ -65,10 +65,14 @@ type
     bsPressed
 
 type
+  IconVariant = object
+    default: Image
+    hover: Image
+
   IconSet = object
-    trash: Image
-    chevronDown: Image
-    chevronRight: Image
+    trash: IconVariant
+    chevronDown: IconVariant
+    chevronRight: IconVariant
 
   UI* = ref object
     window*: Window
@@ -156,16 +160,23 @@ proc createShaderProgram(): GLuint =
   glDeleteShader(vertexShader)
   glDeleteShader(fragmentShader)
 
-proc loadSvgIcon(path: string, size: int): Image =
-  ## Load an SVG icon and render it to an image of the specified size
+proc loadSvgIcon(path: string, size: int, color: string): Image =
+  ## Load an SVG icon with a specific color and render it to an image
   try:
-    let svgData = readFile(path)
+    var svgData = readFile(path)
+    # Replace currentColor with the specified color
+    svgData = svgData.replace("currentColor", color)
     let svg = parseSvg(svgData, size, size)
     result = newImage(svg)
   except:
     echo "Failed to load SVG icon: ", path
     # Return a placeholder transparent image
     result = newImage(size, size)
+
+proc loadSvgIconVariant(path: string, size: int, defaultColor, hoverColor: string): IconVariant =
+  ## Load an SVG icon with default and hover colors
+  result.default = loadSvgIcon(path, size, defaultColor)
+  result.hover = loadSvgIcon(path, size, hoverColor)
 
 proc newUI*(): UI =
   let window = newWindow("MacDevCleaner", ivec2(900, 700))
@@ -199,12 +210,14 @@ proc newUI*(): UI =
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
   
-  # Load SVG icons
+  # Load SVG icons with default (gray) and hover (dark gray) colors
   let iconSize = 16
+  let defaultColor = "#808080"  # Gray
+  let hoverColor = "#404040"    # Dark gray
   let icons = IconSet(
-    trash: loadSvgIcon("assets/icons/trash.svg", iconSize),
-    chevronDown: loadSvgIcon("assets/icons/chevron-down.svg", iconSize),
-    chevronRight: loadSvgIcon("assets/icons/chevron-right.svg", iconSize)
+    trash: loadSvgIconVariant("assets/icons/trash.svg", iconSize, defaultColor, hoverColor),
+    chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", iconSize, defaultColor, hoverColor),
+    chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", iconSize, defaultColor, hoverColor)
   )
   
   result = UI(
@@ -331,33 +344,18 @@ proc drawDiskInfo(ui: UI) =
   ctx.fillText("Total: " & info.total, 90, 100)
   ctx.fillText("Free: " & info.free, 90, 125)
 
-proc tintImage(image: Image, tint: ColorRGBX): Image =
-  ## Create a tinted version of the image by multiplying each pixel with the tint color
-  result = newImage(image.width, image.height)
-  for i in 0 ..< image.data.len:
-    let src = image.data[i]
-    var dst: ColorRGBX
-    # Multiply each channel
-    dst.r = ((src.r.uint16 * tint.r.uint16) div 255).uint8
-    dst.g = ((src.g.uint16 * tint.g.uint16) div 255).uint8
-    dst.b = ((src.b.uint16 * tint.b.uint16) div 255).uint8
-    dst.a = ((src.a.uint16 * tint.a.uint16) div 255).uint8
-    result.data[i] = dst
-
 proc drawArrow(ui: UI, x, y: float32, expanded: bool, isHovered: bool) =
   ## Draw a macOS-style disclosure triangle (chevron) using SVG icon
-  let icon = if expanded: ui.icons.chevronDown else: ui.icons.chevronRight
-  # Apply color tint based on hover state
-  let tint = if isHovered: color(0.25, 0.25, 0.25).rgbx else: color(0.5, 0.5, 0.5).rgbx
-  let tintedIcon = tintImage(icon, tint)
-  ui.ctx.drawImage(tintedIcon, x, y)
+  let iconVariant = if expanded: ui.icons.chevronDown else: ui.icons.chevronRight
+  # Select default or hover version based on hover state
+  let icon = if isHovered: iconVariant.hover else: iconVariant.default
+  ui.ctx.drawImage(icon, x, y)
 
 proc drawTrashIcon(ui: UI, x, y: float32, isHovered: bool) =
   ## Draw a macOS-style trash can icon using SVG
-  # Apply color tint based on hover state
-  let tint = if isHovered: color(0.25, 0.25, 0.25).rgbx else: color(0.5, 0.5, 0.5).rgbx
-  let tintedIcon = tintImage(ui.icons.trash, tint)
-  ui.ctx.drawImage(tintedIcon, x, y)
+  # Select default or hover version based on hover state
+  let icon = if isHovered: ui.icons.trash.hover else: ui.icons.trash.default
+  ui.ctx.drawImage(icon, x, y)
 
 proc drawAppList(ui: UI) =
   let ctx = ui.ctx
