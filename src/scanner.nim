@@ -127,8 +127,10 @@ proc getStaticDirs(config: SearchConfig): seq[string] =
     except:
       discard
 
-proc scanProject*(config: TaskConfig): seq[tuple[dir: string, size: int64]] =
-  result = @[]
+proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
+  ## Scan project and send results through channel during scanning
+  ## Returns the total size of all found cache directories
+  result = 0
   debug "scanProject called", name = config.name
 
   if config.search.isNone:
@@ -176,7 +178,14 @@ proc scanProject*(config: TaskConfig): seq[tuple[dir: string, size: int64]] =
 
     let size = directorySize(expandedDir)
     if size > 0:
-      result.add((dir: expandedDir, size: size))
+      result += size
+      debug "Sending scan result", dir = expandedDir, size = size
+      channel[].send(Message(
+        kind: mkScanResult,
+        app: config.name,
+        dir: expandedDir,
+        size: size,
+      ))
 
 
 
@@ -213,18 +222,8 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
     debug "Config loaded", name = config.name, hasSearchConfig = config.search.isSome
 
     debug "Starting scan", name = config.name
-    let results = scanProject(config)
-    debug "Scan complete", name = config.name, resultCount = results.len
-
-    for item in results:
-      total += item.size
-      debug "Sending scan result", dir = item.dir, size = item.size
-      resultChannel[].send(Message(
-        kind: mkScanResult,
-        app: config.name,
-        dir: item.dir,
-        size: item.size,
-      ))
+    total = scanProject(config, resultChannel)
+    debug "Scan complete", name = config.name, total = total
   finally:
     # Always send mkScanDone, even if an error occurred
     debug "Sending scan done", total = total
