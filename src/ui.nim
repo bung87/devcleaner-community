@@ -85,6 +85,8 @@ type
     buttonState: ButtonState
     mouseX, mouseY: float32
     icons: IconSet
+    hoverTrashIndex: int  # -1 means no hover, otherwise index of app
+    hoverArrowIndex: int  # -1 means no hover
 
 # Vertex shader - using OpenGL 3.2 Core Profile
 const vertexShaderSource = """
@@ -221,7 +223,9 @@ proc newUI*(): UI =
     buttonState: bsNormal,
     mouseX: 0,
     mouseY: 0,
-    icons: icons
+    icons: icons,
+    hoverTrashIndex: -1,
+    hoverArrowIndex: -1
   )
 
 proc initTasks*(ui: UI) =
@@ -327,13 +331,17 @@ proc drawDiskInfo(ui: UI) =
   ctx.fillText("Total: " & info.total, 90, 100)
   ctx.fillText("Free: " & info.free, 90, 125)
 
-proc drawArrow(ui: UI, x, y: float32, expanded: bool) =
+proc drawArrow(ui: UI, x, y: float32, expanded: bool, isHovered: bool) =
   ## Draw a macOS-style disclosure triangle (chevron) using SVG icon
   let icon = if expanded: ui.icons.chevronDown else: ui.icons.chevronRight
+  # Apply color tint based on hover state using fillStyle
+  ui.ctx.fillStyle = if isHovered: color(0.25, 0.25, 0.25) else: color(0.5, 0.5, 0.5)
   ui.ctx.drawImage(icon, x, y)
 
-proc drawTrashIcon(ui: UI, x, y: float32) =
+proc drawTrashIcon(ui: UI, x, y: float32, isHovered: bool) =
   ## Draw a macOS-style trash can icon using SVG
+  # Apply color tint based on hover state using fillStyle
+  ui.ctx.fillStyle = if isHovered: color(0.25, 0.25, 0.25) else: color(0.5, 0.5, 0.5)
   ui.ctx.drawImage(ui.icons.trash, x, y)
 
 proc drawAppList(ui: UI) =
@@ -355,7 +363,8 @@ proc drawAppList(ui: UI) =
     # Draw arrow toggle (only show if scan is done and has cache items)
     let canExpand = not app.task.isScanning and app.task.cache.len > 0
     if canExpand:
-      drawArrow(ui, 20.0 + containerWidth - 20, y + 5, app.expanded)
+      let isArrowHovered = ui.hoverArrowIndex == i
+      drawArrow(ui, 20.0 + containerWidth - 20, y + 5, app.expanded, isArrowHovered)
     
     ctx.fillStyle = color(0.2, 0.2, 0.2)
     ctx.fillText(app.name, 35, y + 15)
@@ -367,7 +376,8 @@ proc drawAppList(ui: UI) =
     # Draw trash icon for cleaning specific app (show when scan is done and has cache)
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
-      drawTrashIcon(ui, 20.0 + containerWidth - 50, y + 2)
+      let isTrashHovered = ui.hoverTrashIndex == i
+      drawTrashIcon(ui, 20.0 + containerWidth - 50, y + 2, isTrashHovered)
     
     # Move to next row position
     currentY += itemHeight
@@ -630,6 +640,47 @@ proc handleMouseClick(ui: UI, x, y: float32) =
       of asScanning:
         discard
 
+proc updateIconHoverStates(ui: UI) =
+  ## Update hover states for icons based on mouse position
+  let x = ui.mouseX
+  let y = ui.mouseY
+  let startY = 160.0
+  let itemHeight = 40.0
+  let expandedItemHeight = 25.0
+  let containerWidth = 860.0
+  
+  ui.hoverTrashIndex = -1
+  ui.hoverArrowIndex = -1
+  
+  var currentY = startY + 10.0
+  for i, app in ui.apps:
+    let rowY = currentY
+    
+    # Check arrow hover
+    let canExpand = not app.task.isScanning and app.task.cache.len > 0
+    if canExpand:
+      let arrowX = 20.0 + containerWidth - 20
+      let arrowY = rowY + 5
+      let arrowSize = 16.0
+      if x >= arrowX and x <= arrowX + arrowSize and
+         y >= arrowY and y <= arrowY + arrowSize:
+        ui.hoverArrowIndex = i
+    
+    # Check trash icon hover
+    let canClean = not app.task.isScanning and app.task.cache.len > 0
+    if canClean:
+      let trashX = 20.0 + containerWidth - 50
+      let trashY = rowY + 2
+      let trashSize = 16.0
+      if x >= trashX and x <= trashX + trashSize and
+         y >= trashY and y <= trashY + trashSize:
+        ui.hoverTrashIndex = i
+    
+    # Move to next row
+    currentY += itemHeight
+    if app.expanded and app.task.cache.len > 0:
+      currentY += expandedItemHeight * app.task.cache.len.float32
+
 proc updateButtonState(ui: UI, isPressed: bool = false) =
   ## Update button state based on mouse position
   let w = ui.image.width.float32
@@ -657,6 +708,9 @@ proc updateButtonState(ui: UI, isPressed: bool = false) =
     # Reset to system default cursor
     when defined(macosx):
       setSystemArrowCursor()
+  
+  # Also update icon hover states
+  ui.updateIconHoverStates()
 
 proc setupCallbacks*(ui: UI) =
   ui.window.onMouseMove = proc() =
