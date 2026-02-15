@@ -1,9 +1,6 @@
 import std/os
 import src/ui
 
-when defined(macosx):
-  proc setupMacOSMenu*(appName: string, version: string, aboutCb: proc()) {.importc: "setupMacOSMenu", header: "ui.nim".}
-
 proc main() =
   let ui = newUI()
   ui.initTasks()
