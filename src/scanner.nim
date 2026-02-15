@@ -168,9 +168,10 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
       size: size,
     ))
 
-proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
+proc scanProject*(config: TaskConfig, channel: ptr Channel[Message], systemSkipDirs: seq[string] = @[]): int64 =
   ## Scan project and send results through channel during scanning
   ## Returns the total size of all found cache directories
+  ## systemSkipDirs: additional skip directories from system config (e.g., system macos)
   result = 0
   debug "scanProject called", name = config.name
 
@@ -184,6 +185,9 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
   var skipExpanded: seq[string] = @[]
   # Add platform-specific default skip directories
   for skip in DefaultSkipDirs:
+    skipExpanded.add(expandTilde(skip))
+  # Add system config skip directories (e.g., from system macos)
+  for skip in systemSkipDirs:
     skipExpanded.add(expandTilde(skip))
   # Add config-specific skip directories
   for skip in searchConfig.skipDirs:
@@ -227,6 +231,22 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
 
 
 
+proc getSystemConfig(configs: seq[TaskConfig]): Option[TaskConfig] =
+  ## Get system config for current platform (e.g., system macos)
+  when defined(macosx):
+    let systemName = "macos"
+  elif defined(linux):
+    let systemName = "linux"
+  elif defined(windows):
+    let systemName = "windows"
+  else:
+    let systemName = ""
+  
+  for c in configs:
+    if c.configType == ctSystem and c.name == systemName:
+      return some(c)
+  return none(TaskConfig)
+
 proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   ## Worker thread that receives config via argument tuple
   let resultChannel = arg.chan
@@ -258,8 +278,17 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
     appName = config.name
     debug "Config loaded", name = config.name, hasSearchConfig = config.search.isSome
 
+    # Get system config skip directories
+    var systemSkipDirs: seq[string] = @[]
+    let systemConfigOpt = getSystemConfig(configs)
+    if systemConfigOpt.isSome:
+      let systemConfig = systemConfigOpt.get()
+      if systemConfig.search.isSome:
+        systemSkipDirs = systemConfig.search.get().skipDirs
+        debug "Loaded system skip dirs", count = systemSkipDirs.len
+
     debug "Starting scan", name = config.name
-    total = scanProject(config, resultChannel)
+    total = scanProject(config, resultChannel, systemSkipDirs)
     debug "Scan complete", name = config.name, total = total
   finally:
     # Always send mkScanDone, even if an error occurred

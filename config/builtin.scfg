@@ -200,7 +200,7 @@ system ios {
     }
 }
 
-system mac {
+system macos {
     icon 🖥️
     search {
         type static
