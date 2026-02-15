@@ -204,12 +204,10 @@ system macos {
     icon 🖥️
     search {
         type static
-        dirs "~/Library/Caches/" "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
         dirs "~/Library/Developer/CoreSimulator/Caches" "~/Library/Caches/com.apple.dt.Xcode"
         dynamic {
             base "~/Library/Containers/"
             pattern "*/Data/Library/Caches"
         }
-        skip_dirs "/Library/Caches/" "/Library/logs/DiagnosticReports" "~/Library/Mobile Documents" "~/Library/Preferences" "~/Library/Application Support/"  "~/Library"
     }
 }
