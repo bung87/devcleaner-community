@@ -1,6 +1,9 @@
-import windy, pixie, chroma, std/[os, options]
+import windy, pixie, chroma, std/[os, options, strutils]
 import task, disk_info, filesize, scanner, config_loader, types, utils
 import opengl
+
+# Import SVG support from pixie
+import pixie/fileformats/svg
 
 # System cursor support on macOS - using raw Objective-C runtime
 when defined(macosx):
@@ -62,6 +65,11 @@ type
     bsPressed
 
 type
+  IconSet = object
+    trash: Image
+    chevronDown: Image
+    chevronRight: Image
+
   UI* = ref object
     window*: Window
     image*: Image
@@ -76,6 +84,7 @@ type
     shaderProgram: GLuint
     buttonState: ButtonState
     mouseX, mouseY: float32
+    icons: IconSet
 
 # Vertex shader - using OpenGL 3.2 Core Profile
 const vertexShaderSource = """
@@ -145,6 +154,17 @@ proc createShaderProgram(): GLuint =
   glDeleteShader(vertexShader)
   glDeleteShader(fragmentShader)
 
+proc loadSvgIcon(path: string, size: int): Image =
+  ## Load an SVG icon and render it to an image of the specified size
+  try:
+    let svgData = readFile(path)
+    let svg = parseSvg(svgData, size, size)
+    result = newImage(svg)
+  except:
+    echo "Failed to load SVG icon: ", path
+    # Return a placeholder transparent image
+    result = newImage(size, size)
+
 proc newUI*(): UI =
   let window = newWindow("MacDevCleaner", ivec2(900, 700))
   
@@ -177,6 +197,14 @@ proc newUI*(): UI =
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
   
+  # Load SVG icons
+  let iconSize = 16
+  let icons = IconSet(
+    trash: loadSvgIcon("assets/icons/trash.svg", iconSize),
+    chevronDown: loadSvgIcon("assets/icons/chevron-down.svg", iconSize),
+    chevronRight: loadSvgIcon("assets/icons/chevron-right.svg", iconSize)
+  )
+  
   result = UI(
     window: window,
     image: image,
@@ -192,7 +220,8 @@ proc newUI*(): UI =
     shaderProgram: shaderProgram,
     buttonState: bsNormal,
     mouseX: 0,
-    mouseY: 0
+    mouseY: 0,
+    icons: icons
   )
 
 proc initTasks*(ui: UI) =
@@ -298,52 +327,14 @@ proc drawDiskInfo(ui: UI) =
   ctx.fillText("Total: " & info.total, 90, 100)
   ctx.fillText("Free: " & info.free, 90, 125)
 
-proc drawArrow(ctx: Context, x, y: float32, expanded: bool) =
-  ## Draw a macOS-style disclosure triangle (chevron)
-  ctx.strokeStyle = color(0.5, 0.5, 0.5)
-  ctx.lineWidth = 1.5
-  let size = 6.0f32
-  
-  if expanded:
-    # Draw chevron pointing up (expanded state)
-    ctx.strokeSegment(segment(vec2(x, y + size), vec2(x + size, y)))
-    ctx.strokeSegment(segment(vec2(x + size, y), vec2(x + size * 2, y + size)))
-  else:
-    # Draw chevron pointing down (collapsed state)
-    ctx.strokeSegment(segment(vec2(x, y), vec2(x + size, y + size)))
-    ctx.strokeSegment(segment(vec2(x + size, y + size), vec2(x + size * 2, y)))
+proc drawArrow(ui: UI, x, y: float32, expanded: bool) =
+  ## Draw a macOS-style disclosure triangle (chevron) using SVG icon
+  let icon = if expanded: ui.icons.chevronDown else: ui.icons.chevronRight
+  ui.ctx.drawImage(icon, x, y)
 
-proc drawTrashIcon(ctx: Context, x, y: float32) =
-  ## Draw a macOS-style trash can icon (SF Symbols style)
-  ctx.strokeStyle = color(0.5, 0.5, 0.5)
-  ctx.lineWidth = 1.2
-  
-  let w = 16.0f32
-  let h = 18.0f32
-  
-  # Draw lid (slightly curved top)
-  ctx.strokeSegment(segment(vec2(x + 2, y + 2), vec2(x + w - 2, y + 2)))
-  # Lid handle (small rectangle on top)
-  ctx.strokeSegment(segment(vec2(x + w/2 - 3, y), vec2(x + w/2 + 3, y)))
-  ctx.strokeSegment(segment(vec2(x + w/2 - 3, y), vec2(x + w/2 - 3, y + 2)))
-  ctx.strokeSegment(segment(vec2(x + w/2 + 3, y), vec2(x + w/2 + 3, y + 2)))
-  
-  # Draw body (rounded rectangle shape using lines)
-  # Left side
-  ctx.strokeSegment(segment(vec2(x + 2, y + 4), vec2(x + 2, y + h - 2)))
-  # Right side  
-  ctx.strokeSegment(segment(vec2(x + w - 2, y + 4), vec2(x + w - 2, y + h - 2)))
-  # Bottom (slightly curved)
-  ctx.strokeSegment(segment(vec2(x + 2, y + h - 2), vec2(x + w - 2, y + h - 2)))
-  
-  # Draw vertical lines inside (three lines like SF Symbols trash)
-  ctx.strokeStyle = color(0.6, 0.6, 0.6)
-  ctx.lineWidth = 1.0
-  let lineStart = y + 7
-  let lineEnd = y + h - 4
-  ctx.strokeSegment(segment(vec2(x + w/4 + 1, lineStart), vec2(x + w/4 + 1, lineEnd)))
-  ctx.strokeSegment(segment(vec2(x + w/2, lineStart), vec2(x + w/2, lineEnd)))
-  ctx.strokeSegment(segment(vec2(x + w*3/4 - 1, lineStart), vec2(x + w*3/4 - 1, lineEnd)))
+proc drawTrashIcon(ui: UI, x, y: float32) =
+  ## Draw a macOS-style trash can icon using SVG
+  ui.ctx.drawImage(ui.icons.trash, x, y)
 
 proc drawAppList(ui: UI) =
   let ctx = ui.ctx
@@ -364,7 +355,7 @@ proc drawAppList(ui: UI) =
     # Draw arrow toggle (only show if scan is done and has cache items)
     let canExpand = not app.task.isScanning and app.task.cache.len > 0
     if canExpand:
-      drawArrow(ctx, 20.0 + containerWidth - 20, y + 5, app.expanded)
+      drawArrow(ui, 20.0 + containerWidth - 20, y + 5, app.expanded)
     
     ctx.fillStyle = color(0.2, 0.2, 0.2)
     ctx.fillText(app.name, 35, y + 15)
@@ -376,7 +367,7 @@ proc drawAppList(ui: UI) =
     # Draw trash icon for cleaning specific app (show when scan is done and has cache)
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
-      drawTrashIcon(ctx, 20.0 + containerWidth - 50, y + 2)
+      drawTrashIcon(ui, 20.0 + containerWidth - 50, y + 2)
     
     # Move to next row position
     currentY += itemHeight
