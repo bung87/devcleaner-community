@@ -1,5 +1,5 @@
 import std/[unittest, os, options, strutils]
-import ../src/[config_loader, types, scanner]
+import ../src/[config_loader, types, scanner, constants]
 
 suite "Python Config Scan Tests":
   test "Load python config from builtin":

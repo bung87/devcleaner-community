@@ -169,6 +169,7 @@ project python {
         type recursive
         base "~"
         markers bin/python bin/python3 Scripts/python.exe pyvenv.cfg
+        targets bin lib include share
         skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         allow_hidden .venv .env
         skip_hidden true

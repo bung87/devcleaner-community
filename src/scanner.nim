@@ -1,4 +1,4 @@
-import std/[os, strutils, options, times]
+import std/[os, strutils, options, times, pathnorm]
 import nregex, chronicles
 import types, config_loader, task, utils, constants
 
@@ -16,15 +16,24 @@ proc stopTiming(t: var ScanTiming) =
   t.endTime = getTime()
   t.durationMs = (t.endTime - t.startTime).inMilliseconds.float
 
-proc hasMarkers(dir: string, markers: seq[string]): bool =
+proc hasMarkers*(dir: string, markers: seq[string]): bool =
   ## Check if directory contains any of the specified markers
-  if markers.len == 0:
-    return true
+  ## Supports glob patterns like *.nimble using walkPattern
+
   for marker in markers:
-    let fullMarker = dir / marker
-    if fileExists(fullMarker) or dirExists(fullMarker):
-      return true
-  return false
+    # Check for glob pattern
+    if "*" in marker or "?" in marker:
+      # Use walkPattern to find matching files
+      let pattern = dir / marker
+      for path in walkPattern(pattern):
+        if fileExists(path) or dirExists(path):
+          return true
+    else:
+      # Exact match
+      let fullMarker = dir / marker
+      if fileExists(fullMarker) or dirExists(fullMarker):
+        return true
+
 
 proc findRecursiveTargets(
   dir: string,
@@ -32,15 +41,17 @@ proc findRecursiveTargets(
   onFound: proc(dir: string) {.gcsafe.}
 ) =
   ## Find recursive targets and call onFound for each match immediately
+  ## Requires both markers and targets to be configured
+  assert config.recursiveMarkers.len > 0, "recursive search requires markers to be configured"
+  assert config.recursiveTargets.len > 0, "recursive search requires targets to be configured"
+
   var stack: seq[tuple[path: string, level: int]] = @[(dir, 0)]
-  let useMarkers = config.recursiveMarkers.len > 0
-  let useTargets = config.recursiveTargets.len > 0
 
   while stack.len > 0:
     let (currentPath, currentLevel) = stack.pop()
     let baseName = extractFilename(currentPath)
 
-    if currentPath in config.skipDirs:
+    if normalizePath(currentPath ) in config.skipDirs:
       continue
 
     # Check if we should skip hidden directories
@@ -49,43 +60,34 @@ proc findRecursiveTargets(
       if baseName notin config.recursiveAllowHidden:
         continue
 
-    # Check if this directory matches our criteria
-    var isMatch = false
-    
-    # First check markers if configured
-    if useMarkers:
-      if not hasMarkers(currentPath, config.recursiveMarkers):
-        # Doesn't have required markers, skip
-        continue
-    
-    # Then check targets if configured
-    if useTargets:
-      if baseName in config.recursiveTargets:
-        isMatch = true
-    elif not useMarkers:
-      # Neither markers nor targets configured, match everything
-      isMatch = true
-    else:
-      # Only markers configured (no targets), match if markers found
-      isMatch = true
-
-    if isMatch:
-      onFound(currentPath)
-      # Don't traverse into matched directories to find only top-level projects
+    # Check if this directory has markers (indicates a project)
+    if hasMarkers(currentPath, config.recursiveMarkers):
+      # This is a project directory, check for targets to clean
+      for target in config.recursiveTargets:
+        if baseName == target:
+          onFound(currentPath)
+          break
+        else:
+          let targetPath = currentPath / target
+          if dirExists(targetPath):
+            onFound(targetPath)
+      # Don't traverse into project directories to find nested projects
       continue
 
-    try:
-      for kind, path in walkDir(currentPath):
-        if kind == pcDir:
-          let name = extractFilename(path)
-          if name.startswith(".") and config.recursiveSkipHidden:
-            if name notin config.recursiveAllowHidden:
-              continue
-          if path in config.skipDirs:
+
+    for kind, path in walkDir(currentPath):
+      if kind == pcDir:
+        let name = extractFilename(path)
+        if name.startswith(".") and config.recursiveSkipHidden:
+          if name notin config.recursiveAllowHidden:
+            debug "Skipping hidden dir", path = path
             continue
-          stack.add((path, currentLevel + 1))
-    except:
-      discard
+        if normalizePath(path) in config.skipDirs:
+          debug "Skipping dir in skipDirs", path = path, skipDirs = config.skipDirs
+          continue
+        debug "Adding to stack", path = path
+        stack.add((path, currentLevel + 1))
+
 
 proc findRegexMatches(
   dir: string,
@@ -105,7 +107,7 @@ proc findRegexMatches(
       if baseName notin config.regexSkipHiddenExcept:
         continue
 
-    if currentPath in config.skipDirs:
+    if normalizePath(currentPath) in config.skipDirs:
       continue
 
     var m: RegexMatch
@@ -154,7 +156,6 @@ type
     total: int64
     config: TaskConfig
     searchConfig: SearchConfig
-    skipExpanded: seq[string]
     channel: ptr Channel[Message]
 
 proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
@@ -162,7 +163,7 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
   let expandedDir = expandTilde(dir)
   if not dirExists(expandedDir):
     return
-  if expandedDir in ctx.skipExpanded:
+  if expandedDir in ctx.searchConfig.skipDirs:
     return
 
   # Start timing the directory processing
@@ -194,16 +195,12 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
 
   let searchConfig = config.search.get()
   debug "Search config", name = config.name, searchType = searchConfig.searchType, base = searchConfig.base
-
-  var skipExpanded: seq[string] = @[]
-  for skip in searchConfig.skipDirs:
-    skipExpanded.add(expandTilde(skip))
+  echo "SkipDirs: ", searchConfig.skipDirs
 
   var ctx = ScanContext(
     total: 0,
     config: config,
     searchConfig: searchConfig,
-    skipExpanded: skipExpanded,
     channel: channel
   )
 
@@ -265,12 +262,11 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
 
     appName = config.name
     debug "Config loaded", name = config.name, hasSearchConfig = config.search.isSome
-
     if config.search.isSome:
       var searchConfig = config.search.get()
-      for skipDir in SkipDirs:
-        if skipDir notin searchConfig.skipDirs:
-          searchConfig.skipDirs.add(expandTilde(skipDir))
+      for d in SkipDirs:
+        searchConfig.skipDirs.add(normalizePath expandTilde(d))
+      config.search = some(searchConfig)
 
     debug "Starting scan", name = config.name
     total = scanProject(config, resultChannel)

@@ -45,7 +45,8 @@ proc parseSearchConfigStatic(directive: Directive): SearchConfig =
     of "dirs":
       staticDirs = child.params
     of "skip_dirs":
-      skipDirs = child.params
+      for param in child.params:
+        skipDirs.add(expandTilde(param))
     of "dynamic":
       dynamicDirs.add(parseDynamicDir(child))
     else: discard
@@ -88,7 +89,8 @@ proc parseSearchConfigRecursive(directive: Directive): SearchConfig =
     of "allow_hidden":
       recursiveAllowHidden = child.params
     of "skip_dirs":
-      skipDirs = child.params
+      for param in child.params:
+        skipDirs.add(expandTilde(param))
     else: discard
 
   result = SearchConfig(
@@ -119,7 +121,8 @@ proc parseSearchConfigRegex(directive: Directive): SearchConfig =
     of "skip_hidden_except":
       regexSkipHiddenExcept = child.params
     of "skip_dirs":
-      skipDirs = child.params
+      for param in child.params:
+        skipDirs.add(expandTilde(param))
     else: discard
 
   result = SearchConfig(

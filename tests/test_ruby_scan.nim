@@ -1,6 +1,6 @@
 import std/[os, times, strformat, strutils]
 import nregex
-import ../src/[types, config_loader]
+import ../src/[types, config_loader, constants]
 
 ## Test Ruby scanning performance
 ## The Ruby config uses regex pattern: \.rvm/gems/ruby-(\d+\.\d+(?:\.\d+)?)/cache

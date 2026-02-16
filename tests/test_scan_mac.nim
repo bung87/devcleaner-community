@@ -1,5 +1,5 @@
 import std/[unittest, os, options, strutils]
-import ../src/[config_loader, types, scanner, utils]
+import ../src/[config_loader, types, scanner, utils, constants]
 
 suite "Mac Config Scan Tests":
   test "Load mac config from builtin":

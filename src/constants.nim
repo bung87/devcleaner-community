@@ -2,6 +2,7 @@
 
 when defined(macosx):
     const SkipDirs* = [
+    "~/Downloads",
     # System cache - System-wide cache shared by all users (avoid)
     "/Library/Caches/",
     # System logs - Diagnostic reports (keep for debugging)
@@ -26,7 +27,8 @@ when defined(macosx):
     "/private/var/folders",  # macOS temp/sandbox cache (auto-managed)
     "/Library/logs",  # System application logs
     # User preferences - small settings files (not cache)
-    "~/Library/Preferences"
+    "~/Library/Preferences",
+    "~/Library/Caches",
     ]
 elif defined(posix):
     const SkipDirs* = [
