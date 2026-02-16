@@ -2,35 +2,29 @@
 ## Handles dark mode detection and color theming
 
 import pixie, std/strutils
+import darwin/app_kit
+import darwin/foundation
+import darwin/objc/runtime
 
-when defined(macosx):
-  import darwin/app_kit
-  import darwin/foundation
-  import darwin/objc/runtime
+# Dark mode detection types and procedures
+type
+  NSAppearance* = ptr object of NSObject
+  NSAppearanceName* = NSString
 
-  # Dark mode detection types and procedures
-  type
-    NSAppearance* = ptr object of NSObject
-    NSAppearanceName* = NSString
+proc currentAppearance*(self: NSApplication): NSAppearance {.objc: "effectiveAppearance".}
+proc name*(self: NSAppearance): NSAppearanceName {.objc: "name".}
+proc isEqualToString*(s1, s2: NSString): bool {.objc: "isEqualToString:".}
 
-  proc currentAppearance*(self: NSApplication): NSAppearance {.objc: "effectiveAppearance".}
-  proc name*(self: NSAppearance): NSAppearanceName {.objc: "name".}
-  proc isEqualToString*(s1, s2: NSString): bool {.objc: "isEqualToString:".}
-
-  proc isDarkMode*(): bool =
-    ## Detect if macOS dark mode is enabled
-    let app = NSApplication.sharedApplication()
-    let appearance = app.currentAppearance()
-    if appearance.isNil:
-      return false
-    let name = appearance.name()
-    # Check if appearance name contains "Dark"
-    let nameStr = $name
-    return nameStr.contains("Dark")
-else:
-  proc isDarkMode*(): bool =
-    ## Always return false for non-macOS platforms
+proc isDarkMode*(): bool =
+  ## Detect if macOS dark mode is enabled
+  let app = NSApplication.sharedApplication()
+  let appearance = app.currentAppearance()
+  if appearance.isNil:
     return false
+  let name = appearance.name()
+  # Check if appearance name contains "Dark"
+  let nameStr = $name
+  return nameStr.contains("Dark")
 
 # Theme color definitions
 type

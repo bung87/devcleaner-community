@@ -9,62 +9,61 @@ import pixie/fileformats/svg
 const BaseIconSize = 20
 
 # System cursor and menu support on macOS - using darwin library
-when defined(macosx):
-  import darwin/app_kit
-  import darwin/foundation
-  import darwin/objc/runtime
-  
-  var aboutCallback: proc() = nil
-  
-  proc showAboutDialogCallback(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
-    if aboutCallback != nil:
-      aboutCallback()
-  
-  proc setupMacOSMenu*(appName: string, version: string, aboutCb: proc()) =
-    aboutCallback = aboutCb
-    
-    # Get shared application
-    let app = NSApplication.sharedApplication()
-    
-    # Create main menu
-    let mainMenu = NSMenu.alloc().initWithTitle(NSString.withUTF8String("")).autorelease()
-    
-    # Create App menu
-    let nilSel = cast[SEL](pointer(nil))
-    let appMenuItem = NSMenuItem.alloc().initWithTitle(NSString.withUTF8String(appName), nilSel, NSString.withUTF8String("")).autorelease()
-    
-    # Create app submenu
-    let appSubmenu = NSMenu.alloc().initWithTitle(NSString.withUTF8String(appName)).autorelease()
-    
-    # Add About menu item
-    let aboutTitle = NSString.withUTF8String("About " & appName)
-    let aboutAction = sel_registerName("showAboutDialogCallback:")
-    let aboutItem = NSMenuItem.alloc().initWithTitle(aboutTitle, aboutAction, NSString.withUTF8String("")).autorelease()
-    appSubmenu.addItem(aboutItem)
-    
-    # Add separator
-    appSubmenu.addItem(NSMenuItem.separatorItem())
-    
-    # Add Quit menu item
-    let quitTitle = NSString.withUTF8String("Quit " & appName)
-    let quitItem = NSMenuItem.alloc().initWithTitle(quitTitle, sel_registerName("terminate:"), NSString.withUTF8String("q")).autorelease()
-    quitItem.setTarget(app)
-    appSubmenu.addItem(quitItem)
-    
-    # Set submenu and add to main menu
-    appMenuItem.setSubmenu(appSubmenu)
-    mainMenu.addItem(appMenuItem)
-    
-    # Set main menu
-    app.setMainMenu(mainMenu)
-  
-  proc setSystemPointingHandCursor() =
-    let cursor = pointingHandCursor()
-    cursor.setCurrent()
-  
-  proc setSystemArrowCursor() =
-    let cursor = arrowCursor()
-    cursor.setCurrent()
+import darwin/app_kit
+import darwin/foundation
+import darwin/objc/runtime
+
+var aboutCallback: proc() = nil
+
+proc showAboutDialogCallback(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
+  if aboutCallback != nil:
+    aboutCallback()
+
+proc setupMacOSMenu*(appName: string, version: string, aboutCb: proc()) =
+  aboutCallback = aboutCb
+
+  # Get shared application
+  let app = NSApplication.sharedApplication()
+
+  # Create main menu
+  let mainMenu = NSMenu.alloc().initWithTitle(NSString.withUTF8String("")).autorelease()
+
+  # Create App menu
+  let nilSel = cast[SEL](pointer(nil))
+  let appMenuItem = NSMenuItem.alloc().initWithTitle(NSString.withUTF8String(appName), nilSel, NSString.withUTF8String("")).autorelease()
+
+  # Create app submenu
+  let appSubmenu = NSMenu.alloc().initWithTitle(NSString.withUTF8String(appName)).autorelease()
+
+  # Add About menu item
+  let aboutTitle = NSString.withUTF8String("About " & appName)
+  let aboutAction = sel_registerName("showAboutDialogCallback:")
+  let aboutItem = NSMenuItem.alloc().initWithTitle(aboutTitle, aboutAction, NSString.withUTF8String("")).autorelease()
+  appSubmenu.addItem(aboutItem)
+
+  # Add separator
+  appSubmenu.addItem(NSMenuItem.separatorItem())
+
+  # Add Quit menu item
+  let quitTitle = NSString.withUTF8String("Quit " & appName)
+  let quitItem = NSMenuItem.alloc().initWithTitle(quitTitle, sel_registerName("terminate:"), NSString.withUTF8String("q")).autorelease()
+  quitItem.setTarget(app)
+  appSubmenu.addItem(quitItem)
+
+  # Set submenu and add to main menu
+  appMenuItem.setSubmenu(appSubmenu)
+  mainMenu.addItem(appMenuItem)
+
+  # Set main menu
+  app.setMainMenu(mainMenu)
+
+proc setSystemPointingHandCursor() =
+  let cursor = pointingHandCursor()
+  cursor.setCurrent()
+
+proc setSystemArrowCursor() =
+  let cursor = arrowCursor()
+  cursor.setCurrent()
 
 type
   AppState = enum
@@ -259,10 +258,7 @@ proc newUI*(): UI =
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
   
   # Detect initial dark mode state
-  when defined(macosx):
-    let darkMode = isDarkMode()
-  else:
-    let darkMode = false
+  let darkMode = isDarkMode()
   
   # Load SVG icons with theme-appropriate colors (scaled for Retina)
   let (defaultColor, hoverColor) = if darkMode:
@@ -766,21 +762,20 @@ proc showAboutDialog*(ui: UI) =
 
 proc updateTheme*(ui: UI) =
   ## Check system dark mode and update theme if changed
-  when defined(macosx):
-    let currentDarkMode = isDarkMode()
-    if currentDarkMode != ui.isDarkMode:
-      ui.isDarkMode = currentDarkMode
-      ui.theme = if currentDarkMode: getDarkTheme() else: getLightTheme()
-      # Reload icons with theme-appropriate colors
-      let (defaultColor, hoverColor) = if currentDarkMode:
-          ("#A0A0A0", "#D0D0D0")
-        else:
-          ("#808080", "#404040")
-      ui.icons = IconSet(
-        trash: loadSvgIconVariant("assets/icons/trash.svg", ui.iconSize, defaultColor, hoverColor),
-        chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", ui.iconSize, defaultColor, hoverColor),
-        chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", ui.iconSize, defaultColor, hoverColor)
-      )
+  let currentDarkMode = isDarkMode()
+  if currentDarkMode != ui.isDarkMode:
+    ui.isDarkMode = currentDarkMode
+    ui.theme = if currentDarkMode: getDarkTheme() else: getLightTheme()
+    # Reload icons with theme-appropriate colors
+    let (defaultColor, hoverColor) = if currentDarkMode:
+        ("#A0A0A0", "#D0D0D0")
+      else:
+        ("#808080", "#404040")
+    ui.icons = IconSet(
+      trash: loadSvgIconVariant("assets/icons/trash.svg", ui.iconSize, defaultColor, hoverColor),
+      chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", ui.iconSize, defaultColor, hoverColor),
+      chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", ui.iconSize, defaultColor, hoverColor)
+    )
 
 proc closeAboutDialog(ui: UI) =
   ui.aboutDialog = adsClosing
@@ -1062,11 +1057,10 @@ proc updateButtonState(ui: UI, isPressed: bool = false) =
     ui.buttonState = bsNormal
   
   # Change cursor based on hover state
-  when defined(macosx):
-    if isOverInteractive:
-      setSystemPointingHandCursor()
-    else:
-      setSystemArrowCursor()
+  if isOverInteractive:
+    setSystemPointingHandCursor()
+  else:
+    setSystemArrowCursor()
 
 proc setupCallbacks*(ui: UI) =
   ui.window.onMouseMove = proc() =

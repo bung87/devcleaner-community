@@ -1,8 +1,6 @@
 import os
 import types
-
-when defined(macosx):
-  import getattrlistbulk
+import getattrlistbulk
 
 let userHome* = getHomeDir()
 
@@ -22,7 +20,7 @@ proc filesInDirectory*(dir: string): seq[string] =
   result = @[]
   if dir.len == 0 or not dirExists(dir):
     return
-  
+
   for kind, path in walkDir(dir):
     if kind == pcDir:
       result.add(path)
@@ -31,18 +29,10 @@ proc directorySize*(dir: string): int64 =
   result = 0
   if not dirExists(dir):
     return 0
-  
-  when defined(macosx):
-    # Use getattrlistbulk for high-performance bulk metadata retrieval on macOS
-    # This reduces syscalls from ~20,000 to ~12 for a directory with 10,000 files
-    result = directorySizeBulk(dir)
-  else:
-    for path in walkDirRec(dir):
-      if fileExists(path):
-        try:
-          result += getFileSize(path)
-        except:
-          discard
+
+  # Use getattrlistbulk for high-performance bulk metadata retrieval on macOS
+  # This reduces syscalls from ~20,000 to ~12 for a directory with 10,000 files
+  result = directorySizeBulk(dir)
 
 proc directorySizeSync*(dir: string): int64 =
   result = directorySize(dir)
