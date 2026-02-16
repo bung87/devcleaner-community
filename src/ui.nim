@@ -460,21 +460,28 @@ proc drawAppList(ui: UI) =
   
   ctx.fontSize = 17
   var currentY = startY + 8.0
-  
-  # Calculate overall scan progress
+
+  # Calculate overall scan progress and find max name width for alignment
   var scanningCount = 0
   var completedCount = 0
+  var maxNameWidth = 0.0
   for app in ui.apps:
     if app.task.isScanning:
       scanningCount += 1
     elif app.status.len > 0 and app.status != "scanning...":
       completedCount += 1
-  
+    let nameMetrics = ctx.measureText(app.name)
+    if nameMetrics.width > maxNameWidth:
+      maxNameWidth = nameMetrics.width
+
+  let nameX = margin + 15
+  let statusX = nameX + maxNameWidth + 20  # 20px gap after longest name
+
   for i, app in ui.apps:
     let y = currentY
     let rowY = y + 4
     let rowCenterY = y + itemHeight / 2  # Center of the row
-    
+
     # Draw alternating row background for macOS-style
     if i mod 2 == 0:
       ctx.fillStyle = ui.theme.rowBackgroundAlt
@@ -487,22 +494,27 @@ proc drawAppList(ui: UI) =
       let isArrowHovered = ui.hoverArrowIndex == i
       drawArrow(ui, margin + containerWidth - 28, rowCenterY - IconSize.float32 / 2, app.expanded, isArrowHovered)
 
-    # App name - vertically centered (fontSize 13, baseline offset ~10)
+    # App name - vertically centered
     ctx.fillStyle = ui.theme.textPrimary
-    ctx.fillText(app.name, margin + 15, rowCenterY + 4)
+    ctx.fillText(app.name, nameX, rowCenterY + 4)
 
-    # Status text - vertically centered (fontSize 15, baseline offset ~8)
+    # Status text - vertically centered, positioned after longest name with gap
+    var statusTextWidth = 0.0
     if app.status.len > 0:
       ctx.fillStyle = ui.theme.textMuted
       ctx.fontSize = 15
-      ctx.fillText(app.status, margin + 100, rowCenterY + 3)
+      let statusText = app.status
+      let metrics = ctx.measureText(statusText)
+      statusTextWidth = metrics.width
+      ctx.fillText(statusText, statusX, rowCenterY + 3)
       ctx.fontSize = 17
 
-    # Draw spinner if scanning
-    # Spinner is 16x16, center it vertically: rowCenterY - 8
+    # Draw spinner if scanning (positioned after status text with gap)
     if app.task.isScanning:
       let spinnerProgress = (epochTime() - ui.scanStartTime).float32 mod 1.0
-      drawSpinner(ui, margin + 260, rowCenterY - 8, 16.0, spinnerProgress)
+      let spinnerSize = 16.0
+      let spinnerX = statusX + statusTextWidth + 12  # 12px gap after status text
+      drawSpinner(ui, spinnerX, rowCenterY - spinnerSize / 2, spinnerSize, spinnerProgress)
 
     # Draw trash icon for cleaning specific app (show when scan is done and has cache)
     # Icon is IconSize x IconSize, center it vertically: rowCenterY - IconSize/2
@@ -905,7 +917,7 @@ proc handleMouseClick(ui: UI, x, y: float32) =
   let expandedItemHeight = 30.0
   let margin = 20.0
   let containerWidth = w - margin * 2
-  var currentY = startY + 10.0
+  var currentY = startY + 8.0
 
   for i, app in ui.apps:
     let rowY = currentY
@@ -939,11 +951,12 @@ proc handleMouseClick(ui: UI, x, y: float32) =
     
     # Move to next row position
     currentY += itemHeight
-    
-    # Account for expanded content in Y tracking
+
+    # Account for expanded content in Y tracking (match draw logic)
     if app.expanded and app.task.cache.len > 0:
-      currentY += expandedItemHeight * app.task.cache.len.float32
-  
+      for _ in app.task.cache:
+        currentY += expandedItemHeight
+
   let btnX = w / 2 - 90
   let btnY = 92.0
   let btnW = 180.0
@@ -975,7 +988,7 @@ proc updateIconHoverStates(ui: UI) =
   ui.hoverTrashIndex = -1
   ui.hoverArrowIndex = -1
 
-  var currentY = startY + 10.0
+  var currentY = startY + 8.0
   for i, app in ui.apps:
     let rowY = currentY
     let rowCenterY = rowY + itemHeight / 2
@@ -1002,8 +1015,10 @@ proc updateIconHoverStates(ui: UI) =
 
     # Move to next row
     currentY += itemHeight
+    # Account for expanded content in Y tracking (match draw logic)
     if app.expanded and app.task.cache.len > 0:
-      currentY += expandedItemHeight * app.task.cache.len.float32
+      for _ in app.task.cache:
+        currentY += expandedItemHeight
 
 proc updateButtonState(ui: UI, isPressed: bool = false) =
   ## Update button state based on mouse position

@@ -29,6 +29,7 @@ when defined(macosx):
     # User preferences - small settings files (not cache)
     "~/Library/Preferences",
     "~/Library/Caches",
+    "~/Library/Application Support",
     ]
 elif defined(posix):
     const SkipDirs* = [

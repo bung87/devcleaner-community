@@ -195,7 +195,6 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
 
   let searchConfig = config.search.get()
   debug "Search config", name = config.name, searchType = searchConfig.searchType, base = searchConfig.base
-  echo "SkipDirs: ", searchConfig.skipDirs
 
   var ctx = ScanContext(
     total: 0,
