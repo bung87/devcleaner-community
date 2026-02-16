@@ -921,19 +921,18 @@ proc draw*(ui: UI) =
 
   ui.renderGL()
 
-proc handleMouseClick(ui: UI, x, y: float32) =
-  # Check if About dialog is open and handle its clicks first
-  if ui.aboutDialog == adsVisible:
-    if ui.handleAboutDialogClick(x, y):
-      return
-  
+type
+  HitTestResult = enum
+    htNone, htArrow, htTrash
+
+proc hitTestAppList(ui: UI, x, y: float32, appIndex: var int): HitTestResult =
+  ## Test if point (x,y) hits any interactive element in app list
+  ## Returns the hit type and sets appIndex to the affected app
   let w = ui.image.width.float32
-  
-  # Check for app list arrow clicks
-  let startY = 160.0
-  let itemHeight = 48.0
-  let expandedItemHeight = 30.0
   let s = ui.scale
+  let startY = 160.0 * s
+  let itemHeight = 40.0 * s
+  let expandedItemHeight = 25.0 * s
   let margin = 20.0 * s
   let containerWidth = w - margin * 2
   var currentY = startY + 8.0 * s
@@ -941,41 +940,61 @@ proc handleMouseClick(ui: UI, x, y: float32) =
   for i, app in ui.apps:
     let rowY = currentY
     let rowCenterY = rowY + itemHeight / 2
-    let canExpand = not app.task.isScanning and app.task.cache.len > 0
 
-    # Check if click is on the arrow area (right side of the row)
+    # Check arrow
+    let canExpand = not app.task.isScanning and app.task.cache.len > 0
     if canExpand:
       let arrowX = margin + containerWidth - 28.0 * s
       let arrowY = rowCenterY - ui.iconSize.float32 / 2
       let arrowSize = ui.iconSize.float32
       if x >= arrowX and x <= arrowX + arrowSize and
          y >= arrowY and y <= arrowY + arrowSize:
-        ui.apps[i].expanded = not ui.apps[i].expanded
-        return
+        appIndex = i
+        return htArrow
 
-    # Check if click is on the trash icon
+    # Check trash
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
       let trashX = margin + containerWidth - 62.0 * s
       let trashY = rowCenterY - ui.iconSize.float32 / 2
-      let trashW = ui.iconSize.float32
-      let trashH = ui.iconSize.float32
-      if x >= trashX and x <= trashX + trashW and
-         y >= trashY and y <= trashY + trashH:
-        # Clean this specific app
-        ui.apps[i].task.clean()
-        ui.apps[i].status = "cleaned"
-        ui.diskInfo = getDiskSpaceInfo()
-        return
+      let trashSize = ui.iconSize.float32
+      if x >= trashX and x <= trashX + trashSize and
+         y >= trashY and y <= trashY + trashSize:
+        appIndex = i
+        return htTrash
 
-    # Move to next row position
+    # Move to next row
     currentY += itemHeight
-
-    # Account for expanded content in Y tracking (match draw logic)
     if app.expanded and app.task.cache.len > 0:
       for _ in app.task.cache:
         currentY += expandedItemHeight
 
+  result = htNone
+
+proc handleMouseClick(ui: UI, x, y: float32) =
+  # Check if About dialog is open and handle its clicks first
+  if ui.aboutDialog == adsVisible:
+    if ui.handleAboutDialogClick(x, y):
+      return
+
+  # Check app list interactions
+  var appIndex: int
+  let hit = ui.hitTestAppList(x, y, appIndex)
+  case hit
+  of htArrow:
+    ui.apps[appIndex].expanded = not ui.apps[appIndex].expanded
+    return
+  of htTrash:
+    ui.apps[appIndex].task.clean()
+    ui.apps[appIndex].status = "cleaned"
+    ui.diskInfo = getDiskSpaceInfo()
+    return
+  of htNone:
+    discard
+
+  # Check main button
+  let w = ui.image.width.float32
+  let s = ui.scale
   let btnX = w / 2 - 90.0 * s
   let btnY = 92.0 * s
   let btnW = 180.0 * s
@@ -984,61 +1003,32 @@ proc handleMouseClick(ui: UI, x, y: float32) =
   if x >= btnX and x <= btnX + btnW and
      y >= btnY and y <= btnY + btnH:
     case ui.appState
-      of asScan:
-        if ui.onScan != nil:
-          ui.onScan()
-      of asClean:
-        if ui.onClean != nil:
-          ui.onClean()
-      of asScanning:
-        discard
+    of asScan:
+      if ui.onScan != nil:
+        ui.onScan()
+    of asClean:
+      if ui.onClean != nil:
+        ui.onClean()
+    of asScanning:
+      discard
 
 proc updateIconHoverStates(ui: UI) =
   ## Update hover states for icons based on mouse position
   let x = ui.mouseX
   let y = ui.mouseY
-  let w = ui.image.width.float32
-  let s = ui.scale
-  let startY = 160.0 * s
-  let itemHeight = 48.0 * s
-  let expandedItemHeight = 30.0 * s
-  let margin = 20.0 * s
-  let containerWidth = w - margin * 2
 
   ui.hoverTrashIndex = -1
   ui.hoverArrowIndex = -1
 
-  var currentY = startY + 8.0 * s
-  for i, app in ui.apps:
-    let rowY = currentY
-    let rowCenterY = rowY + itemHeight / 2
-
-    # Check arrow hover
-    let canExpand = not app.task.isScanning and app.task.cache.len > 0
-    if canExpand:
-      let arrowX = margin + containerWidth - 28.0 * s
-      let arrowY = rowCenterY - ui.iconSize.float32 / 2
-      let arrowSize = ui.iconSize.float32
-      if x >= arrowX and x <= arrowX + arrowSize and
-         y >= arrowY and y <= arrowY + arrowSize:
-        ui.hoverArrowIndex = i
-
-    # Check trash icon hover
-    let canClean = not app.task.isScanning and app.task.cache.len > 0
-    if canClean:
-      let trashX = margin + containerWidth - 62.0 * s
-      let trashY = rowCenterY - ui.iconSize.float32 / 2
-      let trashSize = ui.iconSize.float32
-      if x >= trashX and x <= trashX + trashSize and
-         y >= trashY and y <= trashY + trashSize:
-        ui.hoverTrashIndex = i
-
-    # Move to next row
-    currentY += itemHeight
-    # Account for expanded content in Y tracking (match draw logic)
-    if app.expanded and app.task.cache.len > 0:
-      for _ in app.task.cache:
-        currentY += expandedItemHeight
+  var appIndex: int
+  let hit = ui.hitTestAppList(x, y, appIndex)
+  case hit
+  of htArrow:
+    ui.hoverArrowIndex = appIndex
+  of htTrash:
+    ui.hoverTrashIndex = appIndex
+  of htNone:
+    discard
 
 proc updateButtonState(ui: UI, isPressed: bool = false) =
   ## Update button state based on mouse position
