@@ -1,9 +1,12 @@
 import windy, pixie, chroma, std/[strutils, times]
-import task, disk_info, filesize, scanner, config_loader, types, utils, theme
+import task, disk_info, filesize, scanner, config_loader, types, utils, theme, screen
 import opengl
 
 # Import SVG support from pixie
 import pixie/fileformats/svg
+
+# Icon size constant - used for all UI icons
+const IconSize = 20
 
 # System cursor and menu support on macOS - using darwin library
 when defined(macosx):
@@ -122,6 +125,9 @@ type
     theme: ThemeColors  # Current color theme
     isDarkMode: bool  # Current dark mode state
     lastThemeCheck: float64  # Last time we checked for theme changes
+    windowWidth: int  # Current window width
+    windowHeight: int  # Current window height
+    contentScale: float32  # Retina display scale factor
 
 # Vertex shader - using OpenGL 3.2 Core Profile
 const vertexShaderSource = """
@@ -210,14 +216,18 @@ proc loadSvgIconVariant(path: string, size: int, defaultColor, hoverColor: strin
   result.hover = loadSvgIcon(path, size, hoverColor)
 
 proc newUI*(): UI =
-  let window = newWindow("MacDevCleaner", ivec2(900, 700))
+  # Create window with logical size (larger for better usability)
+  let window = newWindow("MacDevCleaner", ivec2(1200, 800))
 
-  let image = newImage(900, 700)
+  # Use logical size for pixie image (drawing coordinates)
+  let logicalWidth = 1200
+  let logicalHeight = 800
+  let image = newImage(logicalWidth, logicalHeight)
   let ctx = newContext(image)
   
   # Set default font - use SF Pro font
   ctx.font = "/Library/Fonts/SF-Pro.ttf"
-  ctx.fontSize = 14
+  ctx.fontSize = 18
   
   # Initialize OpenGL
   window.makeContextCurrent()
@@ -248,15 +258,14 @@ proc newUI*(): UI =
     let darkMode = false
   
   # Load SVG icons with theme-appropriate colors
-  let iconSize = 16
   let (defaultColor, hoverColor) = if darkMode:
       ("#A0A0A0", "#D0D0D0")  # Lighter gray for dark mode
     else:
       ("#808080", "#404040")  # Darker gray for light mode
   let icons = IconSet(
-    trash: loadSvgIconVariant("assets/icons/trash.svg", iconSize, defaultColor, hoverColor),
-    chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", iconSize, defaultColor, hoverColor),
-    chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", iconSize, defaultColor, hoverColor)
+    trash: loadSvgIconVariant("assets/icons/trash.svg", IconSize, defaultColor, hoverColor),
+    chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", IconSize, defaultColor, hoverColor),
+    chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", IconSize, defaultColor, hoverColor)
   )
   
   # Select initial theme
@@ -288,7 +297,10 @@ proc newUI*(): UI =
     scanStartTime: 0.0,
     theme: theme,
     isDarkMode: darkMode,
-    lastThemeCheck: epochTime()
+    lastThemeCheck: epochTime(),
+    windowWidth: logicalWidth,
+    windowHeight: logicalHeight,
+    contentScale: screenScaleFactor()
   )
 
 proc initTasks*(ui: UI) =
@@ -377,7 +389,7 @@ proc drawDiskInfo(ui: UI) =
   
   # Draw title as part of disk info section
   ctx.fillStyle = ui.theme.textMuted
-  ctx.fontSize = 12
+  ctx.fontSize = 16
   ctx.fillText("Storage", 30, 60)
   
   # Load and draw disk icon (scaled to 48x48)
@@ -391,7 +403,7 @@ proc drawDiskInfo(ui: UI) =
     ctx.fillCircle(circle(vec2(50, 110), 24))
   
   ctx.fillStyle = ui.theme.textSecondary
-  ctx.fontSize = 14
+  ctx.fontSize = 18
   ctx.fillText("Total: " & info.total, 90, 100)
   ctx.fillText("Free: " & info.free, 90, 125)
 
@@ -426,23 +438,27 @@ proc drawSpinner(ui: UI, x, y: float32, size: float32, progress: float32) =
 
 proc drawAppList(ui: UI) =
   let ctx = ui.ctx
+  let w = ui.image.width.float32
+  let h = ui.image.height.float32
   let startY = 160.0
   let itemHeight = 40.0
   let expandedItemHeight = 25.0
-  let containerWidth = 860.0
+  let margin = 20.0
+  let containerWidth = w - margin * 2
+  let containerHeight = h - startY - margin
   let cornerRadius = 10.0
   
   # macOS-style list background with theme-aware colors
   ctx.fillStyle = ui.theme.listBackground
-  ctx.fillRoundedRect(rect(20.0, startY, containerWidth, 480.0), cornerRadius)
+  ctx.fillRoundedRect(rect(margin, startY, containerWidth, containerHeight), cornerRadius)
   
   # Add subtle border
   ctx.strokeStyle = ui.theme.border
   ctx.lineWidth = 1.0
-  ctx.roundedRect(20.0, startY, containerWidth, 480.0, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+  ctx.roundedRect(margin, startY, containerWidth, containerHeight, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
   ctx.stroke()
   
-  ctx.fontSize = 13
+  ctx.fontSize = 17
   var currentY = startY + 8.0
   
   # Calculate overall scan progress
@@ -462,58 +478,58 @@ proc drawAppList(ui: UI) =
     # Draw alternating row background for macOS-style
     if i mod 2 == 0:
       ctx.fillStyle = ui.theme.rowBackgroundAlt
-      ctx.fillRect(22.0, rowY, containerWidth - 4, itemHeight - 8)
-    
+      ctx.fillRect(margin + 2, rowY, containerWidth - 4, itemHeight - 8)
+
     # Draw arrow toggle (only show if scan is done and has cache items)
-    # Icon is 16x16, so center it vertically: rowCenterY - 8
+    # Icon is IconSize x IconSize, so center it vertically: rowCenterY - IconSize/2
     let canExpand = not app.task.isScanning and app.task.cache.len > 0
     if canExpand:
       let isArrowHovered = ui.hoverArrowIndex == i
-      drawArrow(ui, 20.0 + containerWidth - 24, rowCenterY - 8, app.expanded, isArrowHovered)
-    
+      drawArrow(ui, margin + containerWidth - 28, rowCenterY - IconSize.float32 / 2, app.expanded, isArrowHovered)
+
     # App name - vertically centered (fontSize 13, baseline offset ~10)
     ctx.fillStyle = ui.theme.textPrimary
-    ctx.fillText(app.name, 35, rowCenterY + 4)
-    
-    # Status text - vertically centered (fontSize 11, baseline offset ~8)
+    ctx.fillText(app.name, margin + 15, rowCenterY + 4)
+
+    # Status text - vertically centered (fontSize 15, baseline offset ~8)
     if app.status.len > 0:
       ctx.fillStyle = ui.theme.textMuted
-      ctx.fontSize = 11
-      ctx.fillText(app.status, 120, rowCenterY + 3)
-      ctx.fontSize = 13
-    
+      ctx.fontSize = 15
+      ctx.fillText(app.status, margin + 100, rowCenterY + 3)
+      ctx.fontSize = 17
+
     # Draw spinner if scanning
     # Spinner is 16x16, center it vertically: rowCenterY - 8
     if app.task.isScanning:
       let spinnerProgress = (epochTime() - ui.scanStartTime).float32 mod 1.0
-      drawSpinner(ui, 280.0, rowCenterY - 8, 16.0, spinnerProgress)
-    
+      drawSpinner(ui, margin + 260, rowCenterY - 8, 16.0, spinnerProgress)
+
     # Draw trash icon for cleaning specific app (show when scan is done and has cache)
-    # Icon is 16x16, center it vertically: rowCenterY - 8
+    # Icon is IconSize x IconSize, center it vertically: rowCenterY - IconSize/2
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
       let isTrashHovered = ui.hoverTrashIndex == i
-      drawTrashIcon(ui, 20.0 + containerWidth - 54, rowCenterY - 8, isTrashHovered)
-    
+      drawTrashIcon(ui, margin + containerWidth - 62, rowCenterY - IconSize.float32 / 2, isTrashHovered)
+
     # Move to next row position
     currentY += itemHeight
-    
+
     # Draw expanded details if expanded
     if app.expanded and app.task.cache.len > 0:
-      ctx.fontSize = 11
+      ctx.fontSize = 15
       for cacheItem in app.task.cache:
         ctx.fillStyle = ui.theme.textMuted
         # Show full path (no truncation with wide container)
-        ctx.fillText(cacheItem.dir & " " & fileSizeHumanReadable(cacheItem.size), 45, currentY + 12)
+        ctx.fillText(cacheItem.dir & " " & fileSizeHumanReadable(cacheItem.size), margin + 25, currentY + 12)
         currentY += expandedItemHeight
-      ctx.fontSize = 13
-    
+      ctx.fontSize = 17
+
     # Draw subtle separator line - macOS style (very light)
     # Draw at the bottom of the current row content (currentY is already at the next row start)
     if i < ui.apps.len - 1:
       ctx.strokeStyle = ui.theme.separator
       ctx.lineWidth = 0.5
-      ctx.strokeSegment(segment(vec2(35, currentY), vec2(20.0 + containerWidth - 15, currentY)))
+      ctx.strokeSegment(segment(vec2(margin + 15, currentY), vec2(margin + containerWidth - 15, currentY)))
 
 proc drawRoundedRect(ctx: Context, x, y, w, h, r: float32) =
   ## Draw a rounded rectangle
@@ -533,10 +549,10 @@ proc drawMainButton(ui: UI) =
   let ctx = ui.ctx
   let w = ui.image.width.float32
   
-  let btnX = w / 2 - 75
+  let btnX = w / 2 - 90
   let btnY = 92.0
-  let btnW = 150.0
-  let btnH = 32.0
+  let btnW = 180.0
+  let btnH = 40.0
   let cornerRadius = 6.0
   
   # Use theme-aware accent colors
@@ -591,7 +607,7 @@ proc drawMainButton(ui: UI) =
   
   # Draw text - macOS uses SF Pro Text, medium weight, centered
   ctx.fillStyle = textColor
-  ctx.fontSize = 13
+  ctx.fontSize = 17
 
   let btnText = case ui.appState
     of asScan: "Scan"
@@ -602,17 +618,8 @@ proc drawMainButton(ui: UI) =
   let textMetrics = ctx.measureText(btnText)
   let textWidth = textMetrics.width
   let textX = btnX + (btnW - textWidth) / 2
-  let textY = btnY + 21  # Vertically centered in 32px button
+  let textY = btnY + 27  # Vertically centered in 40px button (baseline offset)
   ctx.fillText(btnText, textX, textY)
-
-proc drawGitHubLink(ui: UI) =
-  let ctx = ui.ctx
-  let w = ui.image.width.float32
-  let h = ui.image.height.float32
-  
-  ctx.fillStyle = ui.theme.textMuted
-  ctx.fontSize = 12
-  ctx.fillText("github.com/bung87/MacDevCleaner", w - 250, h - 20)
 
 proc drawAboutDialog(ui: UI) =
   if ui.aboutDialog == adsHidden:
@@ -653,35 +660,35 @@ proc drawAboutDialog(ui: UI) =
   ctx.fillStyle = ui.theme.rowBackgroundAlt
   ctx.fillCircle(circle(vec2(dialogX + dialogW/2, dialogY + 55), 32))
   ctx.fillStyle = ui.theme.textPrimary
-  ctx.fontSize = 24
+  ctx.fontSize = 28
   ctx.fillText("🧹", dialogX + dialogW/2 - 12, dialogY + 65)
-  
+
   # Draw app name
   ctx.fillStyle = ui.theme.textPrimary
-  ctx.fontSize = 16
+  ctx.fontSize = 20
   let appName = "MacDevCleaner"
   let nameMetrics = ctx.measureText(appName)
   ctx.fillText(appName, dialogX + (dialogW - nameMetrics.width) / 2, dialogY + 105)
-  
+
   # Draw version
   ctx.fillStyle = ui.theme.textMuted
-  ctx.fontSize = 12
+  ctx.fontSize = 16
   let versionText = "Version " & ui.appVersion
   let versionMetrics = ctx.measureText(versionText)
   ctx.fillText(versionText, dialogX + (dialogW - versionMetrics.width) / 2, dialogY + 125)
-  
+
   # Draw copyright
   ctx.fillStyle = ui.theme.textMuted
-  ctx.fontSize = 11
+  ctx.fontSize = 15
   let copyrightText = "© 2024 MacDevCleaner"
   let copyrightMetrics = ctx.measureText(copyrightText)
   ctx.fillText(copyrightText, dialogX + (dialogW - copyrightMetrics.width) / 2, dialogY + 150)
   
   # Draw OK button
-  let btnW = 80.0
-  let btnH = 24.0
+  let btnW = 100.0
+  let btnH = 32.0
   let btnX = dialogX + (dialogW - btnW) / 2
-  let btnY = dialogY + dialogH - 40
+  let btnY = dialogY + dialogH - 48
   
   # Button background
   ctx.fillStyle = ui.theme.buttonBackground
@@ -693,7 +700,7 @@ proc drawAboutDialog(ui: UI) =
   
   # Button text
   ctx.fillStyle = ui.theme.textPrimary
-  ctx.fontSize = 12
+  ctx.fontSize = 16
   let okText = "OK"
   let okMetrics = ctx.measureText(okText)
   ctx.fillText(okText, btnX + (btnW - okMetrics.width) / 2, btnY + 16)
@@ -739,15 +746,14 @@ proc updateTheme*(ui: UI) =
       ui.isDarkMode = currentDarkMode
       ui.theme = if currentDarkMode: getDarkTheme() else: getLightTheme()
       # Reload icons with theme-appropriate colors
-      let iconSize = 16
       let (defaultColor, hoverColor) = if currentDarkMode:
           ("#A0A0A0", "#D0D0D0")
         else:
           ("#808080", "#404040")
       ui.icons = IconSet(
-        trash: loadSvgIconVariant("assets/icons/trash.svg", iconSize, defaultColor, hoverColor),
-        chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", iconSize, defaultColor, hoverColor),
-        chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", iconSize, defaultColor, hoverColor)
+        trash: loadSvgIconVariant("assets/icons/trash.svg", IconSize, defaultColor, hoverColor),
+        chevronDown: loadSvgIconVariant("assets/icons/chevron-down.svg", IconSize, defaultColor, hoverColor),
+        chevronRight: loadSvgIconVariant("assets/icons/chevron-right.svg", IconSize, defaultColor, hoverColor)
       )
 
 proc closeAboutDialog(ui: UI) =
@@ -840,9 +846,28 @@ proc renderGL(ui: UI) =
   # Cleanup
   glBindVertexArray(0)
   glUseProgram(0)
-  
+
   # Swap buffers
   ui.window.swapBuffers()
+
+proc handleResize*(ui: UI, newWidth, newHeight: int) =
+  ## Handle window resize by updating internal dimensions and recreating resources
+  if newWidth == ui.windowWidth and newHeight == ui.windowHeight:
+    return
+
+  ui.windowWidth = newWidth
+  ui.windowHeight = newHeight
+
+  # Recreate the image with new dimensions
+  ui.image = newImage(newWidth, newHeight)
+  ui.ctx = newContext(ui.image)
+
+  # Set default font
+  ui.ctx.font = "/Library/Fonts/SF-Pro.ttf"
+  ui.ctx.fontSize = 18
+
+  # Update OpenGL viewport
+  glViewport(0, 0, GLsizei(newWidth), GLsizei(newHeight))
 
 proc draw*(ui: UI) =
   # Check for theme changes only every second (not every frame)
@@ -850,10 +875,11 @@ proc draw*(ui: UI) =
   if now - ui.lastThemeCheck > 1.0:
     ui.lastThemeCheck = now
     ui.updateTheme()
-  
+
+
   # Poll for task progress updates
   ui.pollTaskProgress()
-  
+
   # Update about dialog animation
   ui.updateAboutDialogAnimation()
 
@@ -861,7 +887,6 @@ proc draw*(ui: UI) =
   ui.drawDiskInfo()
   ui.drawAppList()
   ui.drawMainButton()
-  ui.drawGitHubLink()
   ui.drawAboutDialog()
 
   ui.renderGL()
@@ -876,34 +901,36 @@ proc handleMouseClick(ui: UI, x, y: float32) =
   
   # Check for app list arrow clicks
   let startY = 160.0
-  let itemHeight = 40.0
-  let expandedItemHeight = 25.0
-  let containerWidth = 860.0
+  let itemHeight = 48.0
+  let expandedItemHeight = 30.0
+  let margin = 20.0
+  let containerWidth = w - margin * 2
   var currentY = startY + 10.0
-  
+
   for i, app in ui.apps:
     let rowY = currentY
+    let rowCenterY = rowY + itemHeight / 2
     let canExpand = not app.task.isScanning and app.task.cache.len > 0
-    
+
     # Check if click is on the arrow area (right side of the row)
     if canExpand:
-      let arrowX = 20.0 + containerWidth - 20
-      let arrowY = rowY + 5
-      let arrowSize = 8.0
-      if x >= arrowX and x <= arrowX + arrowSize + 10 and
-         y >= arrowY and y <= arrowY + arrowSize + 10:
+      let arrowX = margin + containerWidth - 28.0
+      let arrowY = rowCenterY - IconSize.float32 / 2
+      let arrowSize = IconSize.float32
+      if x >= arrowX and x <= arrowX + arrowSize and
+         y >= arrowY and y <= arrowY + arrowSize:
         ui.apps[i].expanded = not ui.apps[i].expanded
         return
-    
+
     # Check if click is on the trash icon
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
-      let trashX = 20.0 + containerWidth - 50
-      let trashY = rowY + 2
-      let trashW = 14.0f32
-      let trashH = 16.0f32
-      if x >= trashX and x <= trashX + trashW + 4 and
-         y >= trashY - 3 and y <= trashY + trashH + 4:
+      let trashX = margin + containerWidth - 62.0
+      let trashY = rowCenterY - IconSize.float32 / 2
+      let trashW = IconSize.float32
+      let trashH = IconSize.float32
+      if x >= trashX and x <= trashX + trashW and
+         y >= trashY and y <= trashY + trashH:
         # Clean this specific app
         ui.apps[i].task.clean()
         ui.apps[i].status = "cleaned"
@@ -917,11 +944,11 @@ proc handleMouseClick(ui: UI, x, y: float32) =
     if app.expanded and app.task.cache.len > 0:
       currentY += expandedItemHeight * app.task.cache.len.float32
   
-  let btnX = w / 2 - 75
+  let btnX = w / 2 - 90
   let btnY = 92.0
-  let btnW = 150.0
-  let btnH = 32.0
-  
+  let btnW = 180.0
+  let btnH = 40.0
+
   if x >= btnX and x <= btnX + btnW and
      y >= btnY and y <= btnY + btnH:
     case ui.appState
@@ -938,38 +965,41 @@ proc updateIconHoverStates(ui: UI) =
   ## Update hover states for icons based on mouse position
   let x = ui.mouseX
   let y = ui.mouseY
+  let w = ui.image.width.float32
   let startY = 160.0
-  let itemHeight = 40.0
-  let expandedItemHeight = 25.0
-  let containerWidth = 860.0
-  
+  let itemHeight = 48.0
+  let expandedItemHeight = 30.0
+  let margin = 20.0
+  let containerWidth = w - margin * 2
+
   ui.hoverTrashIndex = -1
   ui.hoverArrowIndex = -1
-  
+
   var currentY = startY + 10.0
   for i, app in ui.apps:
     let rowY = currentY
-    
+    let rowCenterY = rowY + itemHeight / 2
+
     # Check arrow hover
     let canExpand = not app.task.isScanning and app.task.cache.len > 0
     if canExpand:
-      let arrowX = 20.0 + containerWidth - 20
-      let arrowY = rowY + 5
-      let arrowSize = 16.0
+      let arrowX = margin + containerWidth - 28.0
+      let arrowY = rowCenterY - IconSize.float32 / 2
+      let arrowSize = IconSize.float32
       if x >= arrowX and x <= arrowX + arrowSize and
          y >= arrowY and y <= arrowY + arrowSize:
         ui.hoverArrowIndex = i
-    
+
     # Check trash icon hover
     let canClean = not app.task.isScanning and app.task.cache.len > 0
     if canClean:
-      let trashX = 20.0 + containerWidth - 50
-      let trashY = rowY + 2
-      let trashSize = 16.0
+      let trashX = margin + containerWidth - 62.0
+      let trashY = rowCenterY - IconSize.float32 / 2
+      let trashSize = IconSize.float32
       if x >= trashX and x <= trashX + trashSize and
          y >= trashY and y <= trashY + trashSize:
         ui.hoverTrashIndex = i
-    
+
     # Move to next row
     currentY += itemHeight
     if app.expanded and app.task.cache.len > 0:
@@ -978,14 +1008,14 @@ proc updateIconHoverStates(ui: UI) =
 proc updateButtonState(ui: UI, isPressed: bool = false) =
   ## Update button state based on mouse position
   let w = ui.image.width.float32
-  let btnX = w / 2 - 75
+  let btnX = w / 2 - 90
   let btnY = 92.0
-  let btnW = 150.0
-  let btnH = 32.0
-  
+  let btnW = 180.0
+  let btnH = 40.0
+
   let x = ui.mouseX
   let y = ui.mouseY
-  
+
   let isOverButton = x >= btnX and x <= btnX + btnW and
                      y >= btnY and y <= btnY + btnH
   
@@ -1028,6 +1058,10 @@ proc setupCallbacks*(ui: UI) =
   ui.window.onButtonRelease = proc(button: Button) =
     if button == MouseLeft:
       ui.updateButtonState(false)
+
+  ui.window.onResize = proc() =
+    let size = ui.window.size
+    ui.handleResize(size.x, size.y)
 
 proc shouldClose*(ui: UI): bool =
   return ui.window.closeRequested
