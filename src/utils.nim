@@ -1,4 +1,4 @@
-import os, strutils, options
+import os
 import types
 
 when defined(macosx):

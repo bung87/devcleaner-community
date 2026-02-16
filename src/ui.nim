@@ -1,10 +1,6 @@
-import windy, pixie, chroma, std/[os, options, strutils, times]
+import windy, pixie, chroma, std/[strutils, times]
 import task, disk_info, filesize, scanner, config_loader, types, utils, theme
 import opengl
-
-# Get current time in seconds for animations
-proc getTimeSeconds(): float64 =
-  return epochTime()
 
 # Import SVG support from pixie
 import pixie/fileformats/svg
@@ -125,6 +121,7 @@ type
     scanStartTime: float64  # For animation timing
     theme: ThemeColors  # Current color theme
     isDarkMode: bool  # Current dark mode state
+    lastThemeCheck: float64  # Last time we checked for theme changes
 
 # Vertex shader - using OpenGL 3.2 Core Profile
 const vertexShaderSource = """
@@ -214,7 +211,7 @@ proc loadSvgIconVariant(path: string, size: int, defaultColor, hoverColor: strin
 
 proc newUI*(): UI =
   let window = newWindow("MacDevCleaner", ivec2(900, 700))
-  
+
   let image = newImage(900, 700)
   let ctx = newContext(image)
   
@@ -290,7 +287,8 @@ proc newUI*(): UI =
     scanProgress: 0.0,
     scanStartTime: 0.0,
     theme: theme,
-    isDarkMode: darkMode
+    isDarkMode: darkMode,
+    lastThemeCheck: epochTime()
   )
 
 proc initTasks*(ui: UI) =
@@ -325,7 +323,7 @@ proc initTasks*(ui: UI) =
 
 proc scanAll*(ui: UI) =
   ui.appState = asScanning
-  ui.scanStartTime = getTimeSeconds()
+  ui.scanStartTime = epochTime()
   ui.scanProgress = 0.0
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:
@@ -487,7 +485,7 @@ proc drawAppList(ui: UI) =
     # Draw spinner if scanning
     # Spinner is 16x16, center it vertically: rowCenterY - 8
     if app.task.isScanning:
-      let spinnerProgress = (getTimeSeconds() - ui.scanStartTime).float32 mod 1.0
+      let spinnerProgress = (epochTime() - ui.scanStartTime).float32 mod 1.0
       drawSpinner(ui, 280.0, rowCenterY - 8, 16.0, spinnerProgress)
     
     # Draw trash icon for cleaning specific app (show when scan is done and has cache)
@@ -700,6 +698,20 @@ proc drawAboutDialog(ui: UI) =
   let okMetrics = ctx.measureText(okText)
   ctx.fillText(okText, btnX + (btnW - okMetrics.width) / 2, btnY + 16)
 
+proc isAboutDialogAnimating*(ui: UI): bool =
+  ## Check if the about dialog is currently animating
+  case ui.aboutDialog
+  of adsVisible:
+    return ui.aboutDialogAnim < 1.0
+  of adsClosing:
+    return true
+  of adsHidden:
+    return false
+
+proc isScanning*(ui: UI): bool =
+  ## Check if any app is currently scanning
+  return ui.appState == asScanning
+
 proc updateAboutDialogAnimation(ui: UI) =
   case ui.aboutDialog
   of adsVisible:
@@ -833,8 +845,11 @@ proc renderGL(ui: UI) =
   ui.window.swapBuffers()
 
 proc draw*(ui: UI) =
-  # Check for theme changes
-  ui.updateTheme()
+  # Check for theme changes only every second (not every frame)
+  let now = epochTime()
+  if now - ui.lastThemeCheck > 1.0:
+    ui.lastThemeCheck = now
+    ui.updateTheme()
   
   # Poll for task progress updates
   ui.pollTaskProgress()

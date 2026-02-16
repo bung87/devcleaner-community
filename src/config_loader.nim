@@ -1,4 +1,4 @@
-import std/[strutils, os, options]
+import std/[os, options]
 import scfg
 import types
 
