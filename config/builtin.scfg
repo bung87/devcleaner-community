@@ -35,7 +35,7 @@ project swift {
         base "~"
         markers Package.swift
         target .build
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -48,7 +48,7 @@ project gradle {
         base "~"
         markers build.gradle build.gradle.kts
         targets build .gradle
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -61,7 +61,7 @@ project maven {
         base "~"
         markers pom.xml
         target target
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -74,7 +74,7 @@ project node {
         base "~"
         markers package.json
         target node_modules
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -87,7 +87,7 @@ project composer {
         base "~"
         markers composer.json
         target vendor
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -100,7 +100,7 @@ project flutter {
         base "~"
         markers pubspec.yaml
         targets build .dart_tool
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -113,7 +113,7 @@ project haskell {
         base "~"
         markers stack.yaml
         target .stack-work
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
@@ -186,48 +186,15 @@ project python {
     }
 }
 
-project ruby-rvm {
-    icon 💎
-    bin gem
-    search {
-        type regex
-        base "~"
-        pattern "\\.rvm/gems/ruby-[^/]+/cache"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-        skip_hidden_except .rvm
-    }
-}
-
-project ruby-rbenv {
-    icon 💎
-    bin rbenv
-    search {
-        type regex
-        base "~"
-        pattern "\\.rbenv/versions/[^/]+/lib/ruby/gems/[^/]+/cache"
-        skip_hidden_except .rbenv
-    }
-}
-
-project ruby-user {
-    icon 💎
-    bin gem
-    search {
-        type regex
-        base "~"
-        pattern "\\.gem/ruby/[^/]+/cache"
-        skip_hidden_except .gem
-    }
-}
-
-project ruby-chruby {
+project ruby {
     icon 💎
     bin ruby
     search {
         type regex
         base "~"
-        pattern "\\.rubies/[^/]+/lib/ruby/gems/[^/]+/cache"
-        skip_hidden_except .rubies
+        pattern "(gems|ruby)/[^/]+/cache"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+        skip_hidden_except .rvm .rbenv .gem .rubies
     }
 }
 
@@ -280,7 +247,7 @@ project homebrew {
     }
 }
 
-project npm-cache {
+project npm {
     icon 📦
     bin npm
     search {
@@ -289,7 +256,7 @@ project npm-cache {
     }
 }
 
-project pip-cache {
+project pip {
     icon 🐍
     bin pip
     search {
