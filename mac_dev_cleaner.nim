@@ -1,16 +1,14 @@
 import src/ui
 import std/[times, os]
+import windy
 
 proc main() =
   let ui = newUI()
+  
+  # Set up macOS menu
+  setupMacOSMenu("MacDevCleaner", "1.0.0")
   ui.initTasks()
   ui.setupCallbacks()
-
-  # Set up macOS menu bar (About and Quit)
-  when defined(macosx):
-    setupMacOSMenu("MacDevCleaner", "1.0.0", proc() =
-      ui.showAboutDialog()
-    )
 
   # Set up callbacks
   ui.onScan = proc() =
@@ -27,10 +25,10 @@ proc main() =
 
   var lastFrameTime = epochTime()
 
-  while not ui.shouldClose():
+  while not ui.window.closeRequested():
     let frameStart = epochTime()
     
-    pollEvents()
+    windy.pollEvents()
     ui.draw()
 
     # Frame rate limiting to prevent high CPU usage

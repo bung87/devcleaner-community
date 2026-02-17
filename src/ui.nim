@@ -13,15 +13,8 @@ import darwin/app_kit
 import darwin/foundation
 import darwin/objc/runtime
 
-var aboutCallback: proc() = nil
 
-proc showAboutDialogCallback(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
-  if aboutCallback != nil:
-    aboutCallback()
-
-proc setupMacOSMenu*(appName: string, version: string, aboutCb: proc()) =
-  aboutCallback = aboutCb
-
+proc setupMacOSMenu*(appName: string, version: string) =
   # Get shared application
   let app = NSApplication.sharedApplication()
 
@@ -35,10 +28,10 @@ proc setupMacOSMenu*(appName: string, version: string, aboutCb: proc()) =
   # Create app submenu
   let appSubmenu = NSMenu.alloc().initWithTitle(NSString.withUTF8String(appName)).autorelease()
 
-  # Add About menu item
+  # Add About menu item - use orderFrontStandardAboutPanel which is a standard AppKit method
   let aboutTitle = NSString.withUTF8String("About " & appName)
-  let aboutAction = sel_registerName("showAboutDialogCallback:")
-  let aboutItem = NSMenuItem.alloc().initWithTitle(aboutTitle, aboutAction, NSString.withUTF8String("")).autorelease()
+  let aboutItem = NSMenuItem.alloc().initWithTitle(aboutTitle, sel_registerName("orderFrontStandardAboutPanel:"), NSString.withUTF8String("")).autorelease()
+  aboutItem.setTarget(app)
   appSubmenu.addItem(aboutItem)
 
   # Add separator
@@ -1092,8 +1085,3 @@ proc setupCallbacks*(ui: UI) =
     let size = ui.window.size
     ui.handleResize(size.x, size.y)
 
-proc shouldClose*(ui: UI): bool =
-  return ui.window.closeRequested
-
-proc pollEvents*() =
-  windy.pollEvents()
