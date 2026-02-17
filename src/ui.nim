@@ -225,8 +225,9 @@ proc newUI*(): UI =
   let ctx = newContext(image)
 
   # Set default font - use SF Pro font (scaled for Retina)
+  # Apple HIG: Body 13pt as default text size
   ctx.font = "/Library/Fonts/SF-Pro.ttf"
-  ctx.fontSize = 18.0 * scale
+  ctx.fontSize = 13.0 * scale
   
   # Initialize OpenGL
   window.makeContextCurrent()
@@ -394,9 +395,9 @@ proc drawDiskInfo(ui: UI) =
   let s = ui.scale
   let info = ui.diskInfo.formatDiskInfo()
 
-  # Draw title as part of disk info section
+  # Draw title as part of disk info section - Apple HIG: Headline 17pt
   ctx.fillStyle = ui.theme.textMuted
-  ctx.fontSize = 16.0 * s
+  ctx.fontSize = 17.0 * s
   ctx.fillText("Storage", 30.0 * s, 60.0 * s)
 
   # Load and draw disk icon (scaled to 48x48)
@@ -410,8 +411,9 @@ proc drawDiskInfo(ui: UI) =
     ctx.fillStyle = ui.theme.border
     ctx.fillCircle(circle(vec2(50.0 * s, 110.0 * s), 24.0 * s))
 
+  # Apple HIG: Body 13pt for data values
   ctx.fillStyle = ui.theme.textSecondary
-  ctx.fontSize = 18.0 * s
+  ctx.fontSize = 13.0 * s
   ctx.fillText("Total: " & info.total, 90.0 * s, 100.0 * s)
   ctx.fillText("Free: " & info.free, 90.0 * s, 125.0 * s)
 
@@ -450,8 +452,9 @@ proc drawAppList(ui: UI) =
   let h = ui.image.height.float32
   let s = ui.scale
   let startY = 160.0 * s
-  let itemHeight = 40.0 * s
-  let expandedItemHeight = 25.0 * s
+  # Apple HIG: Row height for Body 13pt - 34pt total (13pt text + 10.5pt padding top/bottom)
+  let itemHeight = 34.0 * s
+  let expandedItemHeight = 22.0 * s
   let margin = 20.0 * s
   let containerWidth = w - margin * 2
   let containerHeight = h - startY - margin
@@ -469,7 +472,8 @@ proc drawAppList(ui: UI) =
                   cornerRadius, cornerRadius, cornerRadius, cornerRadius)
   ctx.stroke()
 
-  ctx.fontSize = 18.0 * s
+  # Apple HIG: Body 13pt for list items
+  ctx.fontSize = 13.0 * s
   var currentY = startY + 8.0 * s
 
   # Calculate overall scan progress and find max name width for alignment
@@ -490,13 +494,12 @@ proc drawAppList(ui: UI) =
 
   for i, app in ui.apps:
     let y = currentY
-    let rowY = y + 4.0 * s
     let rowCenterY = y + itemHeight / 2  # Center of the row
 
-    # Draw alternating row background for macOS-style
+    # Draw alternating row background for macOS-style - full height, no gaps
     if i mod 2 == 0:
       ctx.fillStyle = ui.theme.rowBackgroundAlt
-      ctx.fillRect(margin + 2.0 * s, rowY, containerWidth - 4.0 * s, itemHeight - 8.0 * s)
+      ctx.fillRect(margin + 2.0 * s, y, containerWidth - 4.0 * s, itemHeight)
 
     # Draw arrow toggle (only show if scan is done and has cache items)
     # Icon is ui.iconSize x ui.iconSize, so center it vertically: rowCenterY - ui.iconSize/2
@@ -510,15 +513,16 @@ proc drawAppList(ui: UI) =
     ctx.fillText(app.name, nameX, rowCenterY + 4.0 * s)
 
     # Status text - vertically centered, positioned after longest name with gap
+    # Apple HIG: Callout 12pt for secondary info
     var statusTextWidth = 0.0
     if app.status.len > 0:
       ctx.fillStyle = ui.theme.textMuted
-      ctx.fontSize = 16.0 * s
+      ctx.fontSize = 12.0 * s
       let statusText = app.status
       let metrics = ctx.measureText(statusText)
       statusTextWidth = metrics.width
       ctx.fillText(statusText, statusX, rowCenterY + 3.0 * s)
-      ctx.fontSize = 18.0 * s
+      ctx.fontSize = 13.0 * s
 
     # Draw spinner if scanning (positioned after status text with gap)
     if app.task.isScanning:
@@ -534,25 +538,26 @@ proc drawAppList(ui: UI) =
       let isTrashHovered = ui.hoverTrashIndex == i
       drawTrashIcon(ui, margin + containerWidth - 62.0 * s, rowCenterY - ui.iconSize.float32 / 2, isTrashHovered)
 
+    # Draw subtle separator line - macOS style (very light)
+    # Draw at the bottom of the current row (at y + itemHeight)
+    if i < ui.apps.len - 1:
+      ctx.strokeStyle = ui.theme.separator
+      ctx.lineWidth = 0.5 * s
+      ctx.strokeSegment(segment(vec2(margin + 15.0 * s, y + itemHeight), vec2(margin + containerWidth - 15.0 * s, y + itemHeight)))
+
     # Move to next row position
     currentY += itemHeight
 
     # Draw expanded details if expanded
+    # Apple HIG: Footnote 10pt for detailed info
     if app.expanded and app.task.cache.len > 0:
-      ctx.fontSize = 16.0 * s
+      ctx.fontSize = 10.0 * s
       for cacheItem in app.task.cache:
         ctx.fillStyle = ui.theme.textMuted
         # Show full path (no truncation with wide container)
         ctx.fillText(cacheItem.dir & " " & fileSizeHumanReadable(cacheItem.size), margin + 25.0 * s, currentY + 12.0 * s)
         currentY += expandedItemHeight
-      ctx.fontSize = 18.0 * s
-
-    # Draw subtle separator line - macOS style (very light)
-    # Draw at the bottom of the current row content (currentY is already at the next row start)
-    if i < ui.apps.len - 1:
-      ctx.strokeStyle = ui.theme.separator
-      ctx.lineWidth = 0.5 * s
-      ctx.strokeSegment(segment(vec2(margin + 15.0 * s, currentY), vec2(margin + containerWidth - 15.0 * s, currentY)))
+      ctx.fontSize = 13.0 * s
 
 proc drawRoundedRect(ctx: Context, x, y, w, h, r: float32) =
   ## Draw a rounded rectangle
@@ -685,26 +690,27 @@ proc drawAboutDialog(ui: UI) =
   ctx.fillStyle = ui.theme.rowBackgroundAlt
   ctx.fillCircle(circle(vec2(dialogX + dialogW/2, dialogY + 55.0 * s), 32.0 * s))
   ctx.fillStyle = ui.theme.textPrimary
+  # Apple HIG: Title 1 (28pt) for emoji/icon
   ctx.fontSize = 28.0 * s
   ctx.fillText("🧹", dialogX + dialogW/2 - 12.0 * s, dialogY + 65.0 * s)
 
-  # Draw app name
+  # Draw app name - Apple HIG: Title 3 (20pt) for dialog titles
   ctx.fillStyle = ui.theme.textPrimary
   ctx.fontSize = 20.0 * s
   let appName = "MacDevCleaner"
   let nameMetrics = ctx.measureText(appName)
   ctx.fillText(appName, dialogX + (dialogW - nameMetrics.width) / 2, dialogY + 105.0 * s)
 
-  # Draw version
+  # Draw version - Apple HIG: Body (13pt)
   ctx.fillStyle = ui.theme.textMuted
-  ctx.fontSize = 16.0 * s
+  ctx.fontSize = 13.0 * s
   let versionText = "Version " & ui.appVersion
   let versionMetrics = ctx.measureText(versionText)
   ctx.fillText(versionText, dialogX + (dialogW - versionMetrics.width) / 2, dialogY + 125.0 * s)
 
-  # Draw copyright
+  # Draw copyright - Apple HIG: Footnote (10pt) for small print
   ctx.fillStyle = ui.theme.textMuted
-  ctx.fontSize = 15.0 * s
+  ctx.fontSize = 10.0 * s
   let copyrightText = "© 2024 MacDevCleaner"
   let copyrightMetrics = ctx.measureText(copyrightText)
   ctx.fillText(copyrightText, dialogX + (dialogW - copyrightMetrics.width) / 2, dialogY + 150.0 * s)
@@ -723,9 +729,9 @@ proc drawAboutDialog(ui: UI) =
   ctx.roundedRect(btnX, btnY, btnW, btnH, 6.0 * s, 6.0 * s, 6.0 * s, 6.0 * s)
   ctx.stroke()
 
-  # Button text
+  # Button text - Apple HIG: Body (13pt) for button labels
   ctx.fillStyle = ui.theme.textPrimary
-  ctx.fontSize = 16.0 * s
+  ctx.fontSize = 13.0 * s
   let okText = "OK"
   let okMetrics = ctx.measureText(okText)
   ctx.fillText(okText, btnX + (btnW - okMetrics.width) / 2, btnY + 16.0 * s)
@@ -891,8 +897,9 @@ proc handleResize*(ui: UI, newWidth, newHeight: int) =
   ui.ctx = newContext(ui.image)
 
   # Set default font (scaled for Retina)
+  # Apple HIG: Body 13pt as default text size
   ui.ctx.font = "/Library/Fonts/SF-Pro.ttf"
-  ui.ctx.fontSize = 18.0 * ui.scale
+  ui.ctx.fontSize = 13.0 * ui.scale
 
   # Update OpenGL viewport
   glViewport(0, 0, GLsizei(newWidth), GLsizei(newHeight))
@@ -929,8 +936,9 @@ proc hitTestAppList(ui: UI, x, y: float32, appIndex: var int): HitTestResult =
   let w = ui.image.width.float32
   let s = ui.scale
   let startY = 160.0 * s
-  let itemHeight = 40.0 * s
-  let expandedItemHeight = 25.0 * s
+  # Apple HIG: Row height for Body 13pt - 34pt total (13pt text + 10.5pt padding top/bottom)
+  let itemHeight = 34.0 * s
+  let expandedItemHeight = 22.0 * s
   let margin = 20.0 * s
   let containerWidth = w - margin * 2
   var currentY = startY + 8.0 * s
