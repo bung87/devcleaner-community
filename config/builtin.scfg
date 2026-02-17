@@ -158,9 +158,19 @@ project choosenim {
     bin choosenim
     search {
         type static
-        dirs "~/.choosenim"
+        dirs "~/.choosenim/downloads"
     }
 }
+
+project yarn {
+    icon 🔧
+    bin yarn
+    search {
+        type static
+        dirs "~/Library/Caches/Yarn"
+    }
+}
+
 
 project python {
     icon 🐍
@@ -176,15 +186,172 @@ project python {
     }
 }
 
-project ruby {
+project ruby-rvm {
     icon 💎
     bin gem
     search {
         type regex
         base "~"
-        pattern "\\.rvm/gems/ruby-(\\d+\\.\\d+(?:\\.\\d+)?)/cache"
+        pattern "\\.rvm/gems/ruby-[^/]+/cache"
         skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden_except .rvm
+    }
+}
+
+project ruby-rbenv {
+    icon 💎
+    bin rbenv
+    search {
+        type regex
+        base "~"
+        pattern "\\.rbenv/versions/[^/]+/lib/ruby/gems/[^/]+/cache"
+        skip_hidden_except .rbenv
+    }
+}
+
+project ruby-user {
+    icon 💎
+    bin gem
+    search {
+        type regex
+        base "~"
+        pattern "\\.gem/ruby/[^/]+/cache"
+        skip_hidden_except .gem
+    }
+}
+
+project ruby-chruby {
+    icon 💎
+    bin ruby
+    search {
+        type regex
+        base "~"
+        pattern "\\.rubies/[^/]+/lib/ruby/gems/[^/]+/cache"
+        skip_hidden_except .rubies
+    }
+}
+
+project bundler {
+    icon 💎
+    bin bundle
+    search {
+        type static
+        dirs "~/.bundle/cache"
+    }
+}
+
+project go {
+    icon 🐹
+    bin go
+    search {
+        type recursive
+        base "~"
+        markers go.mod
+        target vendor
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+        skip_hidden true
+    }
+}
+
+project cargo-cache {
+    icon 🦀
+    bin cargo
+    search {
+        type static
+        dirs "~/.cargo/registry/cache" "~/.cargo/git/checkouts"
+    }
+}
+
+project docker {
+    icon 🐳
+    bin docker
+    search {
+        type static
+        dirs "~/.docker/buildx"
+    }
+}
+
+project homebrew {
+    icon 🍺
+    bin brew
+    search {
+        type static
+        dirs "~/Library/Caches/Homebrew"
+    }
+}
+
+project npm-cache {
+    icon 📦
+    bin npm
+    search {
+        type static
+        dirs "~/.npm"
+    }
+}
+
+project pip-cache {
+    icon 🐍
+    bin pip
+    search {
+        type static
+        dirs "~/Library/Caches/pip" "~/.cache/pip"
+    }
+}
+
+project cmake {
+    icon 🔨
+    bin cmake
+    search {
+        type recursive
+        base "~"
+        markers CMakeLists.txt
+        targets build cmake-build-*
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+        skip_hidden true
+    }
+}
+
+project xcode {
+    icon 🛠️
+    bin xcodebuild
+    search {
+        type static
+        dirs "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
+    }
+}
+
+project nvm {
+    icon ⬡
+    bin nvm
+    search {
+        type static
+        dirs "~/.nvm/.cache"
+    }
+}
+
+project pyenv {
+    icon 🐍
+    bin pyenv
+    search {
+        type static
+        dirs "~/.pyenv/cache"
+    }
+}
+
+project vscode {
+    icon 📝
+    bin code
+    search {
+        type static
+        dirs "~/Library/Application Support/Code/Cache" "~/Library/Application Support/Code/CachedData"
+    }
+}
+
+project jetbrains {
+    icon 💡
+    search {
+        type static
+        dirs "~/Library/Caches/JetBrains" "~/Library/Caches/PyCharm*" "~/Library/Caches/IntelliJIdea*"
     }
 }
 
