@@ -326,15 +326,23 @@ proc initTasks*(ui: UI) =
           break
 
     task.onTaskState = proc(state: TaskState) =
-      if state.status == tsDone and state.taskType == ttScan:
-        for i, app in ui.apps:
-          if app.name == state.app:
-            if state.total == 0:
-              ui.apps[i].status = "No cache found"
-            else:
-              ui.apps[i].status = fileSizeHumanReadable(state.total)
-            break
-        ui.diskInfo = getDiskSpaceInfo()
+      if state.status == tsDone:
+        case state.taskType
+        of ttScan:
+          for i, app in ui.apps:
+            if app.name == state.app:
+              if state.total == 0:
+                ui.apps[i].status = "No cache found"
+              else:
+                ui.apps[i].status = fileSizeHumanReadable(state.total)
+              break
+          ui.diskInfo = getDiskSpaceInfo()
+        of ttClean:
+          for i, app in ui.apps:
+            if app.name == state.app:
+              ui.apps[i].status = "cleaned"
+              break
+          ui.diskInfo = getDiskSpaceInfo()
 
     ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task))
 
@@ -377,7 +385,7 @@ proc pollTaskProgress*(ui: UI) =
 proc cleanAll*(ui: UI) =
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:
-      app.task.clean()
+      app.task.startCleanAsync()
   ui.appState = asScan
 
 proc drawBackground(ui: UI) =
@@ -460,10 +468,12 @@ proc drawAppList(ui: UI) =
   ctx.fillStyle = ui.theme.listBackground
   ctx.fillRoundedRect(rect(margin, startY, containerWidth, containerHeight), cornerRadius)
   
-  # Add subtle border
+  # Add subtle border - inset by half line width to avoid clipping at edges
   ctx.strokeStyle = ui.theme.border
   ctx.lineWidth = 1.0
-  ctx.roundedRect(margin, startY, containerWidth, containerHeight, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+  let inset = 0.5  # Half of lineWidth
+  ctx.roundedRect(margin + inset, startY + inset, containerWidth - inset * 2, containerHeight - inset * 2, 
+                  cornerRadius, cornerRadius, cornerRadius, cornerRadius)
   ctx.stroke()
 
   ctx.fontSize = 18.0 * s
@@ -620,11 +630,11 @@ proc drawMainButton(ui: UI) =
   ctx.roundedRect(btnX, btnY, btnW, btnH, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
   ctx.fill()
 
-  # Draw subtle border
+  # Draw subtle border around the entire button
   ctx.strokeStyle = borderColor
   ctx.lineWidth = 0.5 * s
-  # Top edge highlight
-  ctx.strokeSegment(segment(vec2(btnX + cornerRadius, btnY), vec2(btnX + btnW - cornerRadius, btnY)))
+  ctx.roundedRect(btnX, btnY, btnW, btnH, cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+  ctx.stroke()
 
   # Draw text - macOS uses SF Pro Text, medium weight, centered
   ctx.fillStyle = textColor
@@ -980,9 +990,8 @@ proc handleMouseClick(ui: UI, x, y: float32) =
     ui.apps[appIndex].expanded = not ui.apps[appIndex].expanded
     return
   of htTrash:
-    ui.apps[appIndex].task.clean()
-    ui.apps[appIndex].status = "cleaned"
-    ui.diskInfo = getDiskSpaceInfo()
+    ui.apps[appIndex].task.startCleanAsync()
+    ui.apps[appIndex].status = "cleaning..."
     return
   of htNone:
     discard
