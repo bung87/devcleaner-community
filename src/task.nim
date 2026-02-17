@@ -1,5 +1,5 @@
 import std/os
-import filesize, utils, types
+import filesize, types
 import chronicles
 
 # -----------------------------------------------------------------------------
@@ -8,44 +8,6 @@ import chronicles
 
 proc toString*(info: DirInfo): string =
   result = info.name & " " & fileSizeHumanReadable(info.size)
-
-# -----------------------------------------------------------------------------
-# DirsCleanTask - Simple directory cleaning task
-# -----------------------------------------------------------------------------
-
-type
-  DirsCleanTask* = ref object
-    dirs*: seq[string]
-    skipDirs*: seq[string]
-    cache*: seq[tuple[dir: string, size: int64]]
-    onDirInfo*: proc(info: DirInfo)
-    onStatus*: proc(status: TaskStatus)
-
-proc newDirsCleanTask*(dirs: seq[string], skipDirs: seq[string] = @[]): DirsCleanTask =
-  result = DirsCleanTask(
-    dirs: dirs,
-    skipDirs: skipDirs,
-    cache: @[],
-    onDirInfo: nil,
-    onStatus: nil
-  )
-
-proc scan*(task: DirsCleanTask) =
-  var total: int64 = 0
-
-  for dir in task.dirs:
-    let expandedDir = expandTilde(dir)
-    if dirExists(expandedDir):
-      let size = directorySize(expandedDir)
-      if size > 0 and expandedDir notin task.skipDirs:
-        total += size
-        let info = DirInfo(name: expandedDir, size: size)
-        task.cache.add((dir: expandedDir, size: size))
-        if task.onDirInfo != nil:
-          task.onDirInfo(info)
-
-  if task.onStatus != nil:
-    task.onStatus(tsDone)
 
 # -----------------------------------------------------------------------------
 # Task Base Methods
@@ -69,33 +31,6 @@ method recalculate*(task: Task) {.base.} =
       task.onTaskData(TaskData(app: task.app, info: fileSizeHumanReadable(total)))
 
   task.cache.setLen(0)
-
-method clean*(task: Task) {.base.} =
-  if task.cache.len == 0:
-    if task.onTaskState != nil:
-      task.onTaskState(TaskState(
-        app: task.app,
-        status: tsDone,
-        taskType: ttClean,
-        total: 0
-      ))
-    return
-
-  for item in task.cache:
-    try:
-      removeDir(item.dir)
-    except:
-      discard
-
-  if task.onTaskState != nil:
-    task.onTaskState(TaskState(
-      app: task.app,
-      status: tsDone,
-      taskType: ttClean,
-      total: 0
-    ))
-
-  task.recalculate()
 
 # -----------------------------------------------------------------------------
 # Channel Management
@@ -127,13 +62,21 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
     if msg.kind == mkScanDone:
       if taskType == ttScan:
         task.isScanning = false
-      else:
-        task.isCleaning = false
       if task.onTaskState != nil:
         task.onTaskState(TaskState(
           app: task.app,
           status: tsDone,
           taskType: taskType,
+          total: msg.total
+        ))
+      return true
+    elif msg.kind == mkCleanDone:
+      task.isCleaning = false
+      if task.onTaskState != nil:
+        task.onTaskState(TaskState(
+          app: task.app,
+          status: tsDone,
+          taskType: ttClean,
           total: msg.total
         ))
       return true
@@ -161,3 +104,63 @@ proc startAsync*(task: Task, worker: ThreadProc, taskType: TaskType) =
   else:
     task.isCleaning = true
   createThread(task.thread, worker, task.channel)
+
+proc cleanWorker(channel: ptr Channel[Message]) {.thread.} =
+  ## Worker thread for async cleaning
+  var msg: Message
+  var total: int64 = 0
+  var appName: string = ""
+  
+  while true:
+    let recvResult = channel[].tryRecv()
+    if not recvResult.dataAvailable:
+      sleep(10)
+      continue
+    msg = recvResult.msg
+    
+    case msg.kind
+    of mkScan:
+      # Start signal, save app name
+      appName = msg.app
+      continue
+    of mkScanResult:
+      # Clean the directory
+      try:
+        if dirExists(msg.dir):
+          removeDir(msg.dir)
+          total += msg.size
+      except:
+        discard
+    of mkCleanDone:
+      # All directories processed
+      break
+    of mkScanDone:
+      # Should not happen in clean worker
+      discard
+  
+  # Send completion message
+  var doneMsg = Message(kind: mkCleanDone, app: appName, total: total)
+  channel[].send(doneMsg)
+
+proc startCleanAsync*(task: Task) =
+  ## Start async clean operation
+  initChannel(task)
+  task.isCleaning = true
+  createThread(task.thread, cleanWorker, task.channel)
+  
+  # Send start signal with app name
+  var startMsg = Message(kind: mkScan, app: task.app)
+  task.channel[].send(startMsg)
+  
+  # Send all directories to clean
+  for item in task.cache:
+    var msg = Message(kind: mkScanResult, app: task.app, dir: item.dir, size: item.size)
+    task.channel[].send(msg)
+    
+    # Small delay to prevent channel overflow
+    if task.cache.len > 100:
+      sleep(1)
+  
+  # Send completion signal
+  var doneMsg = Message(kind: mkCleanDone, app: task.app, total: 0)
+  task.channel[].send(doneMsg)
