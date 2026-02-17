@@ -80,6 +80,7 @@ type
     mkScan
     mkScanResult
     mkScanDone
+    mkCleanDone
 
   # Unified message type for async communication
   # All fields are always present, use 'kind' to determine which are valid
@@ -91,7 +92,7 @@ type
       dir*: string
       size*: int64
       
-    of mkScanDone:
+    of mkScanDone, mkCleanDone:
 
       total*: int64
     of mkScan:
@@ -103,6 +104,7 @@ type
 
 type
   ScanProc* = proc(task: Task)
+  CleanProc* = proc(task: Task)
   Task* = ref object of RootObj
     app*: string
     cache*: seq[tuple[dir: string, size: int64]]
@@ -116,6 +118,7 @@ type
     taskConfig*: TaskConfig
     configThread*: Thread[ScanWorkerArg]
     scanProc*: ScanProc
+    cleanProc*: CleanProc
 
 proc newTask*(app: string): Task =
   result = Task(
