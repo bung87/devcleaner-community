@@ -1,5 +1,6 @@
 import psutil
 import filesize
+import chronicles
 
 type
   DiskInfo* = object
@@ -14,7 +15,8 @@ proc getDiskSpaceInfo*(): DiskInfo =
       total: usage.total,
       free: usage.free
     )
-  except:
+  except CatchableError as e:
+    debug "Failed to get disk usage", error = e.msg
     return DiskInfo(total: 0, free: 0)
 
 proc formatDiskInfo*(info: DiskInfo): tuple[total, free: string] =

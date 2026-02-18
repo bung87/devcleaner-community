@@ -210,8 +210,8 @@ proc loadSvgIcon(path: string, size: int, color: string): Image =
     svgData = svgData.replace("currentColor", color)
     let svg = parseSvg(svgData, size, size)
     result = newImage(svg)
-  except:
-    echo "Failed to load SVG icon: ", path
+  except CatchableError as e:
+    debug "Failed to load SVG icon", path = path, error = e.msg
     # Return a placeholder transparent image
     result = newImage(size, size)
 
@@ -418,7 +418,8 @@ proc drawDiskInfo(ui: UI) =
     let iconSize = (48.0 * s).int
     let scaledIcon = icon.resize(iconSize, iconSize)
     ctx.drawImage(scaledIcon, 26.0 * s, 86.0 * s)
-  except:
+  except CatchableError as e:
+    debug "Failed to load disk icon", error = e.msg
     # Fallback to circle if icon fails to load
     ctx.fillStyle = ui.theme.border
     ctx.fillCircle(circle(vec2(50.0 * s, 110.0 * s), 24.0 * s))

@@ -2,6 +2,11 @@ import std/[os, options]
 import scfg
 import types
 
+## Compile-time embedded config for distribution
+## Falls back to filesystem path for development
+const BuiltinConfigContent* = staticRead("../config/builtin.scfg")
+
+## Path for development/testing (may not exist in release builds)
 const ConfigPath* = currentSourcePath.parentDir / ".." / "config" / "builtin.scfg"
 
 proc parseSearchType(s: string): SearchType =
@@ -172,8 +177,15 @@ proc parseTaskConfig(directive: Directive, configType: ConfigType = ctProject): 
     else: discard
 
 proc loadConfigFile*(path: string): seq[TaskConfig] =
+  ## Load config from filesystem path (for development/testing)
   result = @[]
-  let directives = read_scfg(readFile(path))
+  let content = readFile(path)
+  let directives = read_scfg(content)
+
+proc loadBuiltinConfig*(): seq[TaskConfig] =
+  ## Load embedded built-in config (for release builds)
+  result = @[]
+  let directives = read_scfg(BuiltinConfigContent)
 
   for directive in directives:
     case directive.name

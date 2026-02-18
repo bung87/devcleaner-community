@@ -119,8 +119,8 @@ proc findRegexMatches(
       for kind, path in walkDir(currentPath):
         if kind == pcDir:
           stack.add((path, currentLevel + 1))
-    except:
-      discard
+    except CatchableError as e:
+      debug "Failed to walk directory", path = currentPath, error = e.msg
 
 proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) =
   ## Get static directories and call onFound for each match immediately
@@ -148,8 +148,8 @@ proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) 
               onFound(path)
           else:
             onFound(path)
-    except:
-      discard
+    except CatchableError as e:
+      debug "Failed to walk dynamic directory", base = base, error = e.msg
 
 type
   ScanContext = object
@@ -225,8 +225,8 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
       try:
         let rePattern = re(searchConfig.regexPattern)
         findRegexMatches(base, searchConfig, rePattern, onFound)
-      except:
-        debug "Invalid regex pattern", pattern = searchConfig.regexPattern
+      except CatchableError as e:
+        debug "Invalid regex pattern", pattern = searchConfig.regexPattern, error = e.msg
 
   result = ctx.total
 
