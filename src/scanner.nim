@@ -80,12 +80,9 @@ proc findRecursiveTargets(
         let name = extractFilename(path)
         if name.startswith(".") and config.recursiveSkipHidden:
           if name notin config.recursiveAllowHidden:
-            debug "Skipping hidden dir", path = path
             continue
         if normalizePath(path) in config.skipDirs:
-          debug "Skipping dir in skipDirs", path = path, skipDirs = config.skipDirs
           continue
-        debug "Adding to stack", path = path
         stack.add((path, currentLevel + 1))
 
 
@@ -173,9 +170,6 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
 
   if size > 0:
     ctx.total += size
-    # Log scan result with timing information using chronicles
-    # The log output can be redirected to file using chronicles configuration
-    info "Scan result", app = ctx.config.name, dir = expandedDir, size = size, durationMs = timing.durationMs
     ctx.channel[].send(Message(
       kind: mkScanResult,
       app: ctx.config.name,
@@ -187,14 +181,11 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
   ## Scan project and send results through channel during scanning
   ## Returns the total size of all found cache directories
   result = 0
-  debug "scanProject called", name = config.name
 
   if config.search.isNone:
-    debug "No search config", name = config.name
     return
 
   let searchConfig = config.search.get()
-  debug "Search config", name = config.name, searchType = searchConfig.searchType, base = searchConfig.base
 
   var ctx = ScanContext(
     total: 0,
@@ -208,25 +199,19 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
 
   case searchConfig.searchType
   of stStatic:
-    debug "Using static search", name = config.name
     getStaticDirs(searchConfig, onFound)
   of stRecursive:
-    debug "Using recursive search", name = config.name
     let base = expandTilde(searchConfig.base)
-    debug "Expanded base", base = base
     if dirExists(base):
       findRecursiveTargets(base, searchConfig, onFound)
-    else:
-      debug "Base dir does not exist", base = base
   of stRegex:
-    debug "Using regex search", name = config.name
     let base = expandTilde(searchConfig.base)
     if dirExists(base) and searchConfig.regexPattern.len > 0:
       try:
         let rePattern = re(searchConfig.regexPattern)
         findRegexMatches(base, searchConfig, rePattern, onFound)
       except CatchableError as e:
-        debug "Invalid regex pattern", pattern = searchConfig.regexPattern, error = e.msg
+        warn "Invalid regex pattern", pattern = searchConfig.regexPattern, error = e.msg
 
   result = ctx.total
 
@@ -239,14 +224,9 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   var total: int64 = 0
   var appName = configName
 
-  debug "Worker started", name = configName, configType = configType
-
   try:
-    # Load config from file
-    debug "Loading config from file", path = ConfigPath
     let configs = loadConfigFile(ConfigPath)
 
-    # Find the config
     var config: TaskConfig
     var found = false
     for c in configs:
@@ -260,45 +240,32 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
       return
 
     appName = config.name
-    debug "Config loaded", name = config.name, hasSearchConfig = config.search.isSome
     if config.search.isSome:
       var searchConfig = config.search.get()
       for d in SkipDirs:
         searchConfig.skipDirs.add(normalizePath expandTilde(d))
       config.search = some(searchConfig)
 
-    debug "Starting scan", name = config.name
     total = scanProject(config, resultChannel)
-    debug "Scan complete", name = config.name, total = total
+    info "Scan complete", app = config.name, total = total
+  except CatchableError as e:
+    error "Scan failed", app = configName, error = e.msg
   finally:
-    # Always send mkScanDone, even if an error occurred
-    debug "Sending scan done", total = total
     resultChannel[].send(Message(
       kind: mkScanDone,
       app: appName,
       total: total
     ))
-
-    # Small delay to ensure message is sent before thread exits
     sleep(100)
-
-    debug "Worker finished", name = appName, total = total
 
 proc scanWithConfig*(task: Task) =
   ## Scan procedure that uses the task's config
   let configName = task.taskConfig.name
   let configType = task.taskConfig.configType
-  debug "scanWithConfig called", app = task.app, configName = configName, configType = configType
 
-  # Create result channel for this task
   initChannel(task)
   task.isScanning = true
   task.cache.setLen(0)
 
-  debug "Creating thread"
-
-  # Create thread with all arguments in the tuple
   let arg: ScanWorkerArg = (chan: task.channel, configName: configName, configType: configType)
   createThread(task.configThread, scanWorker, arg)
-
-  debug "Thread created with config"

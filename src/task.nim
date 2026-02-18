@@ -17,7 +17,7 @@ method scan*(task: Task) {.base.} =
   if task.scanProc != nil:
     task.scanProc(task)
   else:
-    debug "ERROR: No scanProc set for task!", app = task.app
+    error "No scanProc set for task", app = task.app
 
 method recalculate*(task: Task) {.base.} =
   var total: int64 = 0
@@ -81,7 +81,6 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
         ))
       return true
     elif msg.kind == mkScanResult:
-      debug "Received mkScanResult", dir = msg.dir, size = msg.size, hasOnDirInfo = task.onDirInfo != nil
       if taskType == ttScan:
         task.cache.add((dir: msg.dir, size: msg.size))
       if task.onTaskData != nil:
