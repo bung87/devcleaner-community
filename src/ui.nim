@@ -1,4 +1,4 @@
-import windy, pixie, chroma, std/[strutils, times, os, threadpool, options, tables]
+import windy, pixie, chroma, std/[strutils, times, os, options]
 import task, disk_info, filesize, scanner, config_loader, types, utils, theme, screen
 import chronicles
 import opengl
@@ -39,33 +39,6 @@ proc checkJetBrainsCacheExists(name, pattern: string): bool =
       if nregex.find(dirName, re, m):
         return true
   return false
-
-proc getDetectedJetBrainsIDEs(allConfigs: seq[TaskConfig]): seq[(string, string)] =
-  ## Return (name, pattern) pairs for JetBrains IDEs that have cache directories
-  ## Uses patterns from builtin.scfg for consistency
-  result = @[]
-  
-  # Build map of name -> pattern from configs
-  var patternMap = initTable[string, string]()
-  for config in allConfigs:
-    if config.name in JetBrainsIDENames:
-      if config.search.isSome:
-        patternMap[config.name] = config.search.get.regexPattern
-  
-  var futures: seq[FlowVar[bool]] = @[]
-  var names: seq[string] = @[]
-  
-  # Spawn parallel checks for all IDEs with known patterns
-  for name in JetBrainsIDENames:
-    if name in patternMap:
-      names.add(name)
-      futures.add(spawn checkJetBrainsCacheExists(name, patternMap[name]))
-  
-  # Collect results
-  for i, name in names:
-    if ^futures[i]:
-      if name in patternMap:
-        result.add((name, patternMap[name]))
 
 # System cursor and menu support on macOS - using darwin library
 import darwin/app_kit
@@ -361,62 +334,22 @@ proc newUI*(): UI =
     iconSize: iconSize
   )
 
-proc createTaskForIDE(ui: UI, name, icon: string) =
-  ## Create a task for a JetBrains IDE with dynamic config
-  var config = newTaskConfig(name, ctProject)
-  config.icon = icon
-  # Create SearchConfig with kind set first (required for variant object)
-  var searchConfig = SearchConfig(kind: stRegex)
-  searchConfig.searchType = stRegex
-  searchConfig.base = "~/Library/Caches/JetBrains"
-  searchConfig.regexPattern = name & ".*"
-  searchConfig.regexSkipHiddenExcept = @[]
-  config.search = some(searchConfig)
-  
-  let task = newTask(config)
-  task.scanProc = scanWithConfig
-  
-  task.onTaskData = proc(data: TaskData) =
-    for i, app in ui.apps:
-      if app.name == data.app:
-        ui.apps[i].status = data.info
-        break
-  
-  task.onTaskState = proc(state: TaskState) =
-    if state.status == tsDone:
-      case state.taskType
-      of ttScan:
-        for i, app in ui.apps:
-          if app.name == state.app:
-            if state.total == 0:
-              ui.apps[i].status = "Nothing found"
-            else:
-              ui.apps[i].status = fileSizeHumanReadable(state.total)
-            break
-        ui.diskInfo = getDiskSpaceInfo()
-      of ttClean:
-        for i, app in ui.apps:
-          if app.name == state.app:
-            ui.apps[i].status = "cleaned"
-            break
-        ui.diskInfo = getDiskSpaceInfo()
-  
-  ui.apps.add(AppEntry(name: name, icon: icon, status: "", detected: true, task: task))
-
 proc initTasks*(ui: UI) =
-  # Load regular configs first
+  # Load regular configs
   let configs = loadConfigFile(ConfigPath)
-  
-  # Track which IDE names are already configured
-  var configuredNames: seq[string] = @[]
 
   for config in configs:
     if not shouldShowDirective(config):
       continue
-    
-    # Track configured names for deduplication
-    configuredNames.add(config.name)
-    
+
+    # For JetBrains IDEs, check if cache exists before adding to list
+    if config.name in JetBrainsIDENames:
+      if config.search.isNone:
+        continue
+      let pattern = config.search.get.regexPattern
+      if not checkJetBrainsCacheExists(config.name, pattern):
+        continue  # Skip this IDE if no cache found
+
     let task = newTask(config)
     task.scanProc = scanWithConfig
 
@@ -446,13 +379,6 @@ proc initTasks*(ui: UI) =
           ui.diskInfo = getDiskSpaceInfo()
 
     ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task))
-  
-  # Dynamically detect JetBrains IDEs that aren't already configured
-  let detectedIDEs = getDetectedJetBrainsIDEs(configs)
-  for (name, pattern) in detectedIDEs:
-    if name notin configuredNames:
-      # Use default icon (will be overridden by builtin.scfg if present)
-      ui.createTaskForIDE(name, "💻")
 
 proc scanAll*(ui: UI) =
   ui.appState = asScanning
