@@ -17,6 +17,21 @@ proc setView*(self: NSToolbarItem, view: NSView) {.objc: "setView:".}
 proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePosition:".}
 proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScaling:".}
 
+# Custom button class with pointing hand cursor
+var gButtonClass: ObjcClass = nil
+
+proc mdcResetCursorRects(self: ID, cmd: SEL) {.cdecl.} =
+  let bounds = cast[NSView](self).bounds()
+  let cursorClass = getClass("NSCursor")
+  let cursor = objc_msgSend(cursorClass, selector("pointingHandCursor"))
+  discard objc_msgSend(self, selector("addCursorRect:cursor:"), bounds, cursor)
+
+proc initButtonClass() =
+  if gButtonClass.isNil:
+    gButtonClass = allocateClassPair(getClass("NSButton"), "MDCButton", 0)
+    discard addMethod(gButtonClass, selector("resetCursorRects"), cast[IMP](mdcResetCursorRects), "v@:")
+    registerClassPair(gButtonClass)
+
 var
   gScanCallback: pointer = nil
   gCleanCallback: pointer = nil
@@ -60,15 +75,16 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     let item = NSToolbarItem.alloc()
     discard item.initWithItemIdentifier(itemIdentifier)
 
-    # Create a button with system symbol icon
-    let button = NSButton.alloc()
-    discard button.initWithFrame(NSMakeRect(0, 0, 80, 32))
+    # Initialize custom button class with pointing hand cursor
+    initButtonClass()
+
+    # Create a button with system symbol icon (using custom MDCButton class)
+    let button = cast[NSButton](objc_msgSend(objc_msgSend(gButtonClass, selector("alloc")), selector("initWithFrame:"), NSMakeRect(0, 0, 80, 32)))
 
     # Set button style to textured rounded for toolbar appearance
     button.setBezelStyle(11.NSInteger)  # NSBezelStyleTexturedRounded = 11
     # Set button type to momentary push in
     button.setButtonType(NSButtonType.NSButtonTypeMomentaryLight)
-    # button.cursor = NSCursor.cursorWithName(NSCursorName.NSCursorPointingHand)
 
     # Enable the button
     button.setEnabled(YES)
@@ -135,10 +151,9 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     let diskImage = NSImage.imageWithSystemSymbolName(@"internaldrive", itemIdentifier)
     if not diskImage.isNil:
       # Create symbol configuration for larger icon (32pt with large scale)
-      let symbolConfig = NSImageSymbolConfiguration.configurationWithPointSize(32.0, NSImageSymbolWeightRegular)
+      let symbolConfig = NSImageSymbolConfiguration.configurationWithPointSize(28.0, NSImageSymbolWeightUnspecified)
       let configuredImage = diskImage.withSymbolConfiguration(symbolConfig)
       imageView.setImage(configuredImage)
-      # imageView.setImageScaling(NSImageScaling.NSImageScaleProportionallyUpOrDown)
 
     # Create Total label
     let totalLabel = NSTextField.alloc()
