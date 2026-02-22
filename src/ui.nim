@@ -102,7 +102,7 @@ type
     detected: bool
     task: Task
     expanded: bool
-    fadeOutAnim: float32  # 0.0 = visible, 1.0 = fully faded, -1.0 = not fading
+    fadeOutAnim: float32  # < 0 = delay in seconds, 0.0-1.0 = fading progress, > 1.0 = done
 
   ButtonState = enum
     bsNormal
@@ -364,14 +364,20 @@ proc initTasks*(ui: UI) =
       if state.status == tsDone:
         case state.taskType
         of ttScan:
+          var needFadeOut: seq[int] = @[]  # Collect indices of apps to fade out
           for i, app in ui.apps:
             if app.name == state.app:
               if state.total == 0:
                 ui.apps[i].status = "Nothing found"
-                ui.apps[i].fadeOutAnim = 0.0  # Start fade-out animation
+                needFadeOut.add(i)
               else:
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
               break
+          
+          # Assign staggered delays (100ms = 0.1s per item)
+          for j, idx in needFadeOut:
+            ui.apps[idx].fadeOutAnim = -0.1 * j.float32  # Negative = delay in seconds
+          
           ui.diskInfo = getDiskSpaceInfo()
         of ttClean:
           for i, app in ui.apps:
@@ -384,9 +390,17 @@ proc initTasks*(ui: UI) =
 
 proc updateFadeOutAnimations(ui: UI) =
   ## Update fade-out animations and remove completed ones
+  ## Supports staggered delays: negative values = delay in seconds
+  const frameTime = 1.0 / 60.0  # Assume 60 FPS
   var i = 0
   while i < ui.apps.len:
-    if ui.apps[i].fadeOutAnim >= 0.0:
+    if ui.apps[i].fadeOutAnim < 0.0:
+      # Count down delay
+      ui.apps[i].fadeOutAnim += frameTime
+      if ui.apps[i].fadeOutAnim >= 0.0:
+        ui.apps[i].fadeOutAnim = 0.0  # Start fade
+    elif ui.apps[i].fadeOutAnim >= 0.0 and ui.apps[i].fadeOutAnim < 1.0:
+      # Active fading
       ui.apps[i].fadeOutAnim += 0.05  # Fade speed
       if ui.apps[i].fadeOutAnim >= 1.0:
         # Remove from list when fully faded
