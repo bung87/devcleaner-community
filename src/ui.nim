@@ -10,31 +10,19 @@ import pixie/fileformats/svg
 # Base icon size - will be scaled by content scale
 const BaseIconSize = 20
 
-# JetBrains IDE configurations - checked dynamically to only show installed IDEs
-type
-  JetBrainsIDE = tuple
-    name: string
-    icon: string
-    pattern: string
-
-const JetBrainsIDEs = [
-  (name: "intellij", icon: "💡", pattern: "IntelliJIdea*"),
-  (name: "pycharm", icon: "🐍", pattern: "PyCharm*"),
-  (name: "webstorm", icon: "🌐", pattern: "WebStorm*"),
-  (name: "goland", icon: "🐹", pattern: "GoLand*"),
-  (name: "phpstorm", icon: "🐘", pattern: "PhpStorm*"),
-  (name: "rider", icon: "🔷", pattern: "Rider*"),
-  (name: "clion", icon: "🔧", pattern: "CLion*"),
-  (name: "rubymine", icon: "💎", pattern: "RubyMine*"),
+# JetBrains IDE names - checked dynamically to only show installed IDEs
+const JetBrainsIDENames = [
+  "intellij", "pycharm", "webstorm", "goland",
+  "phpstorm", "rider", "clion", "rubymine"
 ]
 
-proc checkJetBrainsCacheExists(pattern: string): bool =
-  ## Check if any directory matching pattern exists in JetBrains cache
-  ## Pattern is a prefix (e.g., "IntelliJIdea*" matches "IntelliJIdea2023.1")
+proc checkJetBrainsCacheExists(name: string): bool =
+  ## Check if any directory matching the IDE name exists in JetBrains cache
   let baseDir = expandTilde("~/Library/Caches/JetBrains")
   if not dirExists(baseDir):
     return false
-  let prefix = pattern[0..^2]  # Remove trailing *
+  # Capitalize first letter for pattern matching (e.g., "intellij" -> "IntelliJ")
+  let prefix = name[0].toUpperAscii() & name[1..^1]
   for kind, path in walkDir(baseDir):
     if kind == pcDir:
       let dirName = extractFilename(path)
@@ -42,19 +30,19 @@ proc checkJetBrainsCacheExists(pattern: string): bool =
         return true
   return false
 
-proc getDetectedJetBrainsIDEs(): seq[JetBrainsIDE] =
-  ## Return only JetBrains IDEs that have cache directories
+proc getDetectedJetBrainsIDEs(): seq[string] =
+  ## Return only JetBrains IDE names that have cache directories
   result = @[]
   var futures: seq[FlowVar[bool]] = @[]
   
   # Spawn parallel checks for all IDEs
-  for ide in JetBrainsIDEs:
-    futures.add(spawn checkJetBrainsCacheExists(ide.pattern))
+  for name in JetBrainsIDENames:
+    futures.add(spawn checkJetBrainsCacheExists(name))
   
   # Collect results
-  for i, ide in JetBrainsIDEs:
+  for i, name in JetBrainsIDENames:
     if ^futures[i]:  # Wait for result
-      result.add(ide)
+      result.add(name)
 
 # System cursor and menu support on macOS - using darwin library
 import darwin/app_kit
@@ -438,9 +426,10 @@ proc initTasks*(ui: UI) =
   
   # Dynamically detect JetBrains IDEs that aren't already configured
   let detectedIDEs = getDetectedJetBrainsIDEs()
-  for ide in detectedIDEs:
-    if ide.name notin configuredNames:
-      ui.createTaskForIDE(ide.name, ide.icon)
+  for name in detectedIDEs:
+    if name notin configuredNames:
+      # Use default icon (will be overridden by builtin.scfg if present)
+      ui.createTaskForIDE(name, "💻")
 
 proc scanAll*(ui: UI) =
   ui.appState = asScanning
