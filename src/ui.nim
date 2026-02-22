@@ -1,13 +1,60 @@
-import windy, pixie, chroma, std/[strutils, times]
+import windy, pixie, chroma, std/[strutils, times, os, threadpool, options]
 import task, disk_info, filesize, scanner, config_loader, types, utils, theme, screen
 import chronicles
 import opengl
+import nregex
 
 # Import SVG support from pixie
 import pixie/fileformats/svg
 
 # Base icon size - will be scaled by content scale
 const BaseIconSize = 20
+
+# JetBrains IDE configurations - checked dynamically to only show installed IDEs
+type
+  JetBrainsIDE = tuple
+    name: string
+    icon: string
+    pattern: string
+
+const JetBrainsIDEs = [
+  (name: "intellij", icon: "💡", pattern: "IntelliJIdea*"),
+  (name: "pycharm", icon: "🐍", pattern: "PyCharm*"),
+  (name: "webstorm", icon: "🌐", pattern: "WebStorm*"),
+  (name: "goland", icon: "🐹", pattern: "GoLand*"),
+  (name: "phpstorm", icon: "🐘", pattern: "PhpStorm*"),
+  (name: "rider", icon: "🔷", pattern: "Rider*"),
+  (name: "clion", icon: "🔧", pattern: "CLion*"),
+  (name: "rubymine", icon: "💎", pattern: "RubyMine*"),
+]
+
+proc checkJetBrainsCacheExists(pattern: string): bool =
+  ## Check if any directory matching pattern exists in JetBrains cache
+  ## Pattern is a prefix (e.g., "IntelliJIdea*" matches "IntelliJIdea2023.1")
+  let baseDir = expandTilde("~/Library/Caches/JetBrains")
+  if not dirExists(baseDir):
+    return false
+  let prefix = pattern[0..^2]  # Remove trailing *
+  for kind, path in walkDir(baseDir):
+    if kind == pcDir:
+      let dirName = extractFilename(path)
+      if dirName.startsWith(prefix):
+        return true
+  return false
+
+proc getDetectedJetBrainsIDEs(): seq[JetBrainsIDE] =
+  ## Return only JetBrains IDEs that have cache directories
+  result = @[]
+  var futures: seq[FlowVar[bool]] = @[]
+  
+  # Spawn parallel checks for all IDEs
+  for ide in JetBrainsIDEs:
+    futures.add(spawn checkJetBrainsCacheExists(ide.pattern))
+  
+  # Collect results
+  for i, ide in JetBrainsIDEs:
+    if ^futures[i]:  # Wait for result
+      result.add(ide)
 
 # System cursor and menu support on macOS - using darwin library
 import darwin/app_kit
@@ -303,14 +350,62 @@ proc newUI*(): UI =
     iconSize: iconSize
   )
 
+proc createTaskForIDE(ui: UI, name, icon: string) =
+  ## Create a task for a JetBrains IDE with dynamic config
+  var config = newTaskConfig(name, ctProject)
+  config.icon = icon
+  # Create SearchConfig with kind set first (required for variant object)
+  var searchConfig = SearchConfig(kind: stRegex)
+  searchConfig.searchType = stRegex
+  searchConfig.base = "~/Library/Caches/JetBrains"
+  searchConfig.regexPattern = name & ".*"
+  searchConfig.regexSkipHiddenExcept = @[]
+  config.search = some(searchConfig)
+  
+  let task = newTask(config)
+  task.scanProc = scanWithConfig
+  
+  task.onTaskData = proc(data: TaskData) =
+    for i, app in ui.apps:
+      if app.name == data.app:
+        ui.apps[i].status = data.info
+        break
+  
+  task.onTaskState = proc(state: TaskState) =
+    if state.status == tsDone:
+      case state.taskType
+      of ttScan:
+        for i, app in ui.apps:
+          if app.name == state.app:
+            if state.total == 0:
+              ui.apps[i].status = "Nothing found"
+            else:
+              ui.apps[i].status = fileSizeHumanReadable(state.total)
+            break
+        ui.diskInfo = getDiskSpaceInfo()
+      of ttClean:
+        for i, app in ui.apps:
+          if app.name == state.app:
+            ui.apps[i].status = "cleaned"
+            break
+        ui.diskInfo = getDiskSpaceInfo()
+  
+  ui.apps.add(AppEntry(name: name, icon: icon, status: "", detected: true, task: task))
+
 proc initTasks*(ui: UI) =
+  # Load regular configs first
   let configs = loadConfigFile(ConfigPath)
+  
+  # Track which IDE names are already configured
+  var configuredNames: seq[string] = @[]
 
   for config in configs:
- 
     if not shouldShowDirective(config):
       continue
-
+    
+    # Track configured names for deduplication
+    configuredNames.add(config.name)
+    
     let task = newTask(config)
     task.scanProc = scanWithConfig
 
@@ -340,6 +435,12 @@ proc initTasks*(ui: UI) =
           ui.diskInfo = getDiskSpaceInfo()
 
     ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task))
+  
+  # Dynamically detect JetBrains IDEs that aren't already configured
+  let detectedIDEs = getDetectedJetBrainsIDEs()
+  for ide in detectedIDEs:
+    if ide.name notin configuredNames:
+      ui.createTaskForIDE(ide.name, ide.icon)
 
 proc scanAll*(ui: UI) =
   ui.appState = asScanning
