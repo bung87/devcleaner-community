@@ -1,5 +1,5 @@
 ## Native NSToolbar integration for macOS
-## This module provides a native macOS toolbar for the GLFW window
+## @TODO: button has no hover effect https://stackoverflow.com/questions/62882972/macos-big-sur-new-toolbar-button-style
 
 import darwin/objc/runtime
 import darwin/[app_kit, foundation]
@@ -17,20 +17,11 @@ proc setView*(self: NSToolbarItem, view: NSView) {.objc: "setView:".}
 proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePosition:".}
 proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScaling:".}
 
-# Custom button class with pointing hand cursor
-var gButtonClass: ObjcClass = nil
+# NSView setCursor method for hover effects
+proc setCursor*(self: NSView, cursor: NSCursor) {.objc: "setCursor:".}
 
-proc mdcResetCursorRects(self: ID, cmd: SEL) {.cdecl.} =
-  let bounds = cast[NSView](self).bounds()
-  let cursorClass = getClass("NSCursor")
-  let cursor = objc_msgSend(cursorClass, selector("pointingHandCursor"))
-  discard objc_msgSend(self, selector("addCursorRect:cursor:"), bounds, cursor)
-
-proc initButtonClass() =
-  if gButtonClass.isNil:
-    gButtonClass = allocateClassPair(getClass("NSButton"), "MDCButton", 0)
-    discard addMethod(gButtonClass, selector("resetCursorRects"), cast[IMP](mdcResetCursorRects), "v@:")
-    registerClassPair(gButtonClass)
+# NSCursor class methods for predefined cursors
+proc pointingHandCursor*(self: typedesc[NSCursor]): NSCursor {.objc: "pointingHandCursor".}
 
 var
   gScanCallback: pointer = nil
@@ -38,6 +29,8 @@ var
   gDelegateClass: ObjcClass = nil
   gDelegateInstance: NSObject = nil
   gScanButton: NSButton = nil  # Reference to scan button for dynamic updates
+  gTotalLabel: NSTextField = nil  # Reference to total disk space label
+  gFreeLabel: NSTextField = nil   # Reference to free disk space label
 
 # Toolbar action handlers
 proc mdcScanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
@@ -74,18 +67,24 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
   if identifier == "ScanButton":
     let item = NSToolbarItem.alloc()
     discard item.initWithItemIdentifier(itemIdentifier)
-
-    # Initialize custom button class with pointing hand cursor
-    initButtonClass()
-
-    # Create a button with system symbol icon (using custom MDCButton class)
-    let button = cast[NSButton](objc_msgSend(objc_msgSend(gButtonClass, selector("alloc")), selector("initWithFrame:"), NSMakeRect(0, 0, 80, 32)))
+    item.setEnabled(YES)
+    
+    # Create a button with system symbol icon
+    let button = NSButton.alloc()
+    discard button.initWithFrame(NSMakeRect(0, 0, 80, 32))
 
     # Set button style to textured rounded for toolbar appearance
     button.setBezelStyle(11.NSInteger)  # NSBezelStyleTexturedRounded = 11
     # Set button type to momentary push in
     button.setButtonType(NSButtonType.NSButtonTypeMomentaryLight)
-
+    # button.setCursor(NSCursor.pointingHandCursor())
+    # cast[NSView](button).
+    # let trackingArea = NSTrackingArea.alloc()
+    # discard trackingArea.initWithRect(button.bounds,
+    #   NSTrackingAreaOptions.NSTrackingMouseEnteredAndExited or
+    #   NSTrackingAreaOptions.NSTrackingActiveInKeyWindow,
+    #   button, nil)
+    # button.addTrackingArea(trackingArea)
     # Enable the button
     button.setEnabled(YES)
 
@@ -119,7 +118,7 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     item.setMaxSize(NSSize(width: 120, height: 32))
 
     # Set tooltip and palette label
-    item.setToolTip(@"Scan all projects for cache files")
+    item.setToolTip(@"Scan for dependencies and build caches")
     item.setPaletteLabel(@"Scan")
 
     result = cast[ID](item)
@@ -129,11 +128,9 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     let item = NSToolbarItem.alloc()
     discard item.initWithItemIdentifier(itemIdentifier)
 
-    # Get disk info
-    let diskInfo = getDiskSpaceInfo()
-    let formatted = formatDiskInfo(diskInfo)
-    let totalText = &"Total: {formatted.total}"
-    let freeText = &"Free: {formatted.free}"
+    # Use placeholder text initially - disk info will be updated after UI initialization
+    let totalText = "Total: ..."
+    let freeText = "Free: ..."
 
     # Layout constants
     const toolbarHeight = 44
@@ -174,6 +171,10 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     freeLabel.setEditable(NO)
     freeLabel.setBezeled(NO)
     freeLabel.setDrawsBackground(NO)
+
+    # Store references for later updates
+    gTotalLabel = totalLabel
+    gFreeLabel = freeLabel
 
     # Create vertical stack for labels (Total above Free)
     let labelStack = NSStackView.alloc()
@@ -236,7 +237,6 @@ proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: po
   # Get the native NSWindow from GLFW
   let nsWindow = cast[NSObject](glfwWindowHandle)
   if nsWindow.isNil:
-    echo "Failed to get native window handle"
     return
 
   # Create toolbar using darwin NSToolbar type
@@ -254,8 +254,6 @@ proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: po
   type SetToolbarProc = proc(self: NSObject, cmd: SEL, toolbar: NSToolbar) {.cdecl.}
   let setToolbarP = cast[SetToolbarProc](objc_msgSend)
   setToolbarP(nsWindow, selector("setToolbar:"), toolbar)
-
-  echo "Native toolbar setup complete with Scan button and Disk Info"
 
 type
   ToolbarButtonState* = enum
@@ -284,3 +282,17 @@ proc updateToolbarButton*(state: ToolbarButtonState) =
     if not image.isNil:
       gScanButton.setImage(image)
     gScanButton.setTitle(@"Clean")
+
+proc updateDiskInfoLabels*() =
+  ## Update the disk info labels with actual disk space information
+  ## Call this after UI initialization to display real values
+  if gTotalLabel.isNil or gFreeLabel.isNil:
+    return
+
+  let diskInfo = getDiskSpaceInfo()
+  let formatted = formatDiskInfo(diskInfo)
+  let totalText = &"Total: {formatted.total}"
+  let freeText = &"Free: {formatted.free}"
+
+  gTotalLabel.setStringValue(@totalText)
+  gFreeLabel.setStringValue(@freeText)

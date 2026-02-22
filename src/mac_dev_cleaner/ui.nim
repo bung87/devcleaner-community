@@ -275,6 +275,10 @@ proc newUI*(width, height: int32): UI =
   # Initialize disk info (no scan needed)
   result.diskInfo = getDiskSpaceInfo()
 
+  # Update native toolbar disk info labels after UI initialization
+  when defined(macosx):
+    updateDiskInfoLabels()
+
   info "UI initialized"
 
 proc destroyUI*(ui: UI) =
@@ -723,7 +727,7 @@ proc draw*(ui: UI) =
     ui.drawMainButton()
   ui.drawAppList()
   
-  ui.drawAboutDialog()
+  # ui.drawAboutDialog()
 
   # End NanoVG frame
   win.endFrame()
