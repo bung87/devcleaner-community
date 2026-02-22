@@ -1,4 +1,4 @@
-import windy, pixie, chroma, std/[strutils, times, os, threadpool, options]
+import windy, pixie, chroma, std/[strutils, times, os, threadpool, options, tables]
 import task, disk_info, filesize, scanner, config_loader, types, utils, theme, screen
 import chronicles
 import opengl
@@ -11,18 +11,20 @@ import pixie/fileformats/svg
 const BaseIconSize = 20
 
 # JetBrains IDE names - checked dynamically to only show installed IDEs
+# These must match the project names in builtin.scfg
 const JetBrainsIDENames = [
   "intellij", "pycharm", "webstorm", "goland",
   "phpstorm", "rider", "clion", "rubymine"
 ]
 
-proc checkJetBrainsCacheExists(name: string): bool =
-  ## Check if any directory matching the IDE name exists in JetBrains cache
+proc checkJetBrainsCacheExists(name, pattern: string): bool =
+  ## Check if any directory matching the pattern exists in JetBrains cache
+  ## Pattern comes from builtin.scfg (e.g., "IntelliJIdea.*")
   let baseDir = expandTilde("~/Library/Caches/JetBrains")
   if not dirExists(baseDir):
     return false
-  # Capitalize first letter for pattern matching (e.g., "intellij" -> "IntelliJ")
-  let prefix = name[0].toUpperAscii() & name[1..^1]
+  # Convert regex pattern to prefix for simple matching (e.g., "IntelliJIdea.*" -> "IntelliJIdea")
+  let prefix = pattern.split(".")[0]
   for kind, path in walkDir(baseDir):
     if kind == pcDir:
       let dirName = extractFilename(path)
@@ -30,19 +32,32 @@ proc checkJetBrainsCacheExists(name: string): bool =
         return true
   return false
 
-proc getDetectedJetBrainsIDEs(): seq[string] =
-  ## Return only JetBrains IDE names that have cache directories
+proc getDetectedJetBrainsIDEs(allConfigs: seq[TaskConfig]): seq[(string, string)] =
+  ## Return (name, pattern) pairs for JetBrains IDEs that have cache directories
+  ## Uses patterns from builtin.scfg for consistency
   result = @[]
-  var futures: seq[FlowVar[bool]] = @[]
   
-  # Spawn parallel checks for all IDEs
+  # Build map of name -> pattern from configs
+  var patternMap = initTable[string, string]()
+  for config in allConfigs:
+    if config.name in JetBrainsIDENames:
+      if config.search.isSome:
+        patternMap[config.name] = config.search.get.regexPattern
+  
+  var futures: seq[FlowVar[bool]] = @[]
+  var names: seq[string] = @[]
+  
+  # Spawn parallel checks for all IDEs with known patterns
   for name in JetBrainsIDENames:
-    futures.add(spawn checkJetBrainsCacheExists(name))
+    if name in patternMap:
+      names.add(name)
+      futures.add(spawn checkJetBrainsCacheExists(name, patternMap[name]))
   
   # Collect results
-  for i, name in JetBrainsIDENames:
-    if ^futures[i]:  # Wait for result
-      result.add(name)
+  for i, name in names:
+    if ^futures[i]:
+      if name in patternMap:
+        result.add((name, patternMap[name]))
 
 # System cursor and menu support on macOS - using darwin library
 import darwin/app_kit
@@ -425,8 +440,8 @@ proc initTasks*(ui: UI) =
     ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task))
   
   # Dynamically detect JetBrains IDEs that aren't already configured
-  let detectedIDEs = getDetectedJetBrainsIDEs()
-  for name in detectedIDEs:
+  let detectedIDEs = getDetectedJetBrainsIDEs(configs)
+  for (name, pattern) in detectedIDEs:
     if name notin configuredNames:
       # Use default icon (will be overridden by builtin.scfg if present)
       ui.createTaskForIDE(name, "💻")
