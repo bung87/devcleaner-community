@@ -317,11 +317,14 @@ proc drawLine*(win: GNVGWindow, x1, y1, x2, y2, width: float32, color: Color) =
   win.vg.strokeWidth(width)
   win.vg.stroke()
 
-proc drawText*(win: GNVGWindow, x, y: float32, text: string, fontSize: float32, fontName: string, color: Color) =
+proc drawText*(win: GNVGWindow, x, y: float32, text: string, fontSize: float32, fontName: string, color: Color, alignCenter: bool = false) =
   win.vg.fontSize(fontSize)
   win.vg.fontFace(fontName)
   win.vg.fillColor(color)
-  win.vg.textAlign(haLeft, vaMiddle)
+  if alignCenter:
+    win.vg.textAlign(haCenter, vaMiddle)
+  else:
+    win.vg.textAlign(haLeft, vaMiddle)
   discard win.vg.text(x, y, text)
 
 proc scissor*(win: GNVGWindow, x, y, w, h: float32) =

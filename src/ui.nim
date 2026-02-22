@@ -90,6 +90,8 @@ type
 proc draw*(ui: UI)
 proc updateFadeOutAnimations(ui: UI)
 proc initTasks(ui: UI)
+proc scanAll*(ui: UI)
+proc cleanAll*(ui: UI)
 
 proc initTasks(ui: UI) =
   ## Initialize tasks from config file
@@ -231,7 +233,7 @@ proc drawAppList(ui: UI) =
   let w = ui.windowWidth.float32
   let h = ui.windowHeight.float32
   let s = ui.scale
-  let startY = 160.0 * s
+  let startY = 140.0 * s
   let itemHeight = 34.0 * s
   let margin = 20.0 * s
   let containerWidth = w - margin * 2
@@ -278,32 +280,39 @@ proc drawAppList(ui: UI) =
     currentY += currentItemHeight
 
 proc drawDiskInfo(ui: UI) =
-  ## Draw disk space information
+  ## Draw disk space information with Storage header
   let win = ui.window
   let w = ui.windowWidth.float32
   let s = ui.scale
+  let margin = 40.0 * s
+
+  # Draw "Storage" header
+  win.drawText(margin + 50.0 * s, 35.0 * s, "Storage", 18.0 * s, "default", ui.theme.textPrimary)
 
   # Draw disk icon if loaded
   if not ui.diskIcon.isNil:
-    let iconSize = 32.0 * s
-    let iconX = w / 2 - 100.0 * s
-    let iconY = 45.0 * s
+    let iconSize = 48.0 * s
+    let iconX = margin
+    let iconY = 55.0 * s
     win.drawImage(ui.diskIcon, iconX, iconY, iconSize, iconSize)
 
-  # Draw disk info text
-  let diskText = "Free: " & fileSizeHumanReadable(ui.diskInfo.free) & " / " & fileSizeHumanReadable(ui.diskInfo.total)
-  win.drawText(w / 2, 60.0 * s, diskText, 16.0 * s, "default", ui.theme.textPrimary)
+  # Draw disk info text (to the right of icon)
+  let textX = margin + 60.0 * s
+  let totalText = "Total: " & fileSizeHumanReadable(ui.diskInfo.total)
+  let freeText = "Free: " & fileSizeHumanReadable(ui.diskInfo.free)
+  win.drawText(textX, 70.0 * s, totalText, 14.0 * s, "default", ui.theme.textSecondary)
+  win.drawText(textX, 90.0 * s, freeText, 14.0 * s, "default", ui.theme.textSecondary)
 
 proc drawMainButton(ui: UI) =
-  ## Draw the main scan/clean button
+  ## Draw the main scan/clean button (centered horizontally)
   let win = ui.window
   let w = ui.windowWidth.float32
   let s = ui.scale
 
-  let btnX = w / 2 - 90.0 * s
-  let btnY = 92.0 * s
-  let btnW = 180.0 * s
-  let btnH = 40.0 * s
+  let btnW = 120.0 * s
+  let btnH = 36.0 * s
+  let btnX = w / 2 - btnW / 2
+  let btnY = 70.0 * s
 
   # Draw button background
   let btnColor = case ui.buttonState
@@ -319,7 +328,7 @@ proc drawMainButton(ui: UI) =
     of asScanning: "Scanning..."
     of asClean: "Clean"
 
-  win.drawText(w / 2, btnY + btnH / 2 + 5.0 * s, btnText, 14.0 * s, "default", ui.theme.textInverse)
+  win.drawText(btnX + btnW / 2, btnY + btnH / 2, btnText, 14.0 * s, "default", ui.theme.textInverse, alignCenter = true)
 
 proc draw*(ui: UI) =
   ## Main draw function called every frame
@@ -357,10 +366,58 @@ proc draw*(ui: UI) =
   # Swap buffers
   win.swapBuffers()
 
+proc updateButtonState(ui: UI) =
+  ## Update button hover/pressed state and handle clicks
+  let s = ui.scale
+  let w = ui.windowWidth.float32
+  let btnW = 120.0 * s
+  let btnH = 36.0 * s
+  let btnX = w / 2 - btnW / 2
+  let btnY = 70.0 * s
+
+  let mx = ui.window.mouseX.float32
+  let my = ui.window.mouseY.float32
+
+  # Check if mouse is over button
+  let overButton = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
+
+  if overButton:
+    # Set hand cursor on hover
+    ui.window.setCursor(csHand)
+
+    if ui.window.mouseDown:
+      ui.buttonState = bsPressed
+    else:
+      ui.buttonState = bsHover
+
+    # Handle click release (check if we were pressing before)
+    if ui.window.mouseReleased:
+      if ui.appState == asScan:
+        ui.scanAll()
+      elif ui.appState == asClean:
+        ui.cleanAll()
+  else:
+    ui.buttonState = bsNormal
+    # Reset cursor
+    ui.window.setCursor(csArrow)
+
+proc updateWindowSize(ui: UI) =
+  ## Update window dimensions from framebuffer
+  let (ww, wh) = ui.window.getSize()
+  ui.windowWidth = ww.int32
+  ui.windowHeight = wh.int32
+  ui.scale = ui.window.pixelRatio
+
 proc run*(ui: UI) =
   ## Main event loop
   while not ui.window.shouldClose:
     glfw_nanovg.glfwWrapper.pollEvents()
+
+    # Update window size
+    ui.updateWindowSize()
+
+    # Update button state
+    ui.updateButtonState()
 
     # Clear input state for next frame
     ui.window.clearInputState()
