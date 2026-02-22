@@ -1,10 +1,12 @@
 ## Theme module for MacDevCleaner
-## Handles dark mode detection and color theming
+## Handles dark mode detection and color theming using YAML config files
 
-import pixie, std/strutils
-import darwin/app_kit
-import darwin/foundation
+import std/[strutils, os]
+import yanyl
+import nanovg
+import chroma except Color
 import darwin/objc/runtime
+import darwin/[app_kit, foundation]
 
 # Dark mode detection types and procedures
 type
@@ -38,15 +40,18 @@ type
     rowBackground*: Color
     rowBackgroundAlt*: Color
     dialogBackground*: Color
+    # Button colors
     buttonBackground*: Color
     buttonBackgroundHover*: Color
     buttonBackgroundPressed*: Color
+    buttonBackgroundDisabled*: Color
     # Text colors
     textPrimary*: Color
     textSecondary*: Color
     textMuted*: Color
     textInverse*: Color
-    # Border colors
+    textDisabled*: Color
+    # Border and separator colors
     border*: Color
     separator*: Color
     # Accent colors
@@ -55,52 +60,76 @@ type
     accentPressed*: Color
     # Overlay
     overlay*: Color
+    # Status colors
+    success*: Color
+    warning*: Color
+    error*: Color
+    info*: Color
 
-proc getLightTheme*(): ThemeColors =
-  ## Get the light color theme
-  result.background = color(1, 1, 1)
-  result.listBackground = color(1, 1, 1)
-  result.rowBackground = color(1, 1, 1, 0)
-  result.rowBackgroundAlt = color(0.97, 0.97, 0.97, 0.5)
-  result.dialogBackground = color(1, 1, 1)
-  result.buttonBackground = color(0.95, 0.95, 0.97)
-  result.buttonBackgroundHover = color(0.90, 0.90, 0.92)
-  result.buttonBackgroundPressed = color(0.85, 0.85, 0.87)
-  result.textPrimary = color(0.15, 0.15, 0.15)
-  result.textSecondary = color(0.2, 0.2, 0.2)
-  result.textMuted = color(0.5, 0.5, 0.5)
-  result.textInverse = color(1, 1, 1)
-  result.border = color(0.9, 0.9, 0.9)
-  result.separator = color(0.93, 0.93, 0.93)
-  result.accent = color(0.00, 0.48, 0.99)
-  result.accentHover = color(0.10, 0.54, 1.00)
-  result.accentPressed = color(0.00, 0.42, 0.90)
-  result.overlay = color(0, 0, 0, 0.4)
+# Custom YAML parsing for Color type
+proc ofYaml(n: YNode; t: typedesc[Color]): Color =
+  let c = parseHtmlColor(n.strVal.strip())
+  Color(r: c.r.float32, g: c.g.float32, b: c.b.float32, a: c.a.float32)
 
-proc getDarkTheme*(): ThemeColors =
-  ## Get the dark color theme
-  result.background = color(0.13, 0.13, 0.13)  # #212121
-  result.listBackground = color(0.18, 0.18, 0.18)  # #2E2E2E
-  result.rowBackground = color(0.18, 0.18, 0.18, 0)
-  result.rowBackgroundAlt = color(0.22, 0.22, 0.22, 0.5)
-  result.dialogBackground = color(0.22, 0.22, 0.22)  # #383838
-  result.buttonBackground = color(0.28, 0.28, 0.28)
-  result.buttonBackgroundHover = color(0.33, 0.33, 0.33)
-  result.buttonBackgroundPressed = color(0.38, 0.38, 0.38)
-  result.textPrimary = color(0.95, 0.95, 0.95)
-  result.textSecondary = color(0.85, 0.85, 0.85)
-  result.textMuted = color(0.55, 0.55, 0.55)
-  result.textInverse = color(0.13, 0.13, 0.13)
-  result.border = color(0.30, 0.30, 0.30)
-  result.separator = color(0.25, 0.25, 0.25)
-  result.accent = color(0.20, 0.60, 1.00)  # Brighter blue for dark mode
-  result.accentHover = color(0.30, 0.65, 1.00)
-  result.accentPressed = color(0.15, 0.55, 0.95)
-  result.overlay = color(0, 0, 0, 0.6)
+proc toYaml(c: Color): YNode =
+  let r = (c.r * 255).int
+  let g = (c.g * 255).int
+  let b = (c.b * 255).int
+  let a = c.a
+  
+  if a < 1.0:
+    # Use rgba() format for colors with alpha
+    newYString("rgba(" & $r & ", " & $g & ", " & $b & ", " & $a & ")")
+  else:
+    # Use hex format for opaque colors
+    newYString("#" & r.toHex(2) & g.toHex(2) & b.toHex(2))
+
+deriveYaml ThemeColors
+
+# Theme configuration
+type
+  ThemeConfig* = object
+    lightTheme*: ThemeColors
+    darkTheme*: ThemeColors
+
+# Custom YAML parsing for ThemeConfig
+proc ofYaml(n: YNode; t: typedesc[ThemeConfig]): ThemeConfig =
+  if n.kind != ynMap:
+    raise newException(ValueError, "Expected YAML mapping for ThemeConfig")
+  
+  # Parse lightTheme
+  let lightNode = n.get("lightTheme")
+  if lightNode.kind != ynNil:
+    result.lightTheme = ofYaml(lightNode, ThemeColors)
+  
+  # Parse darkTheme
+  let darkNode = n.get("darkTheme")
+  if darkNode.kind != ynNil:
+    result.darkTheme = ofYaml(darkNode, ThemeColors)
+
+const ColorsYamlContent = staticRead(os.parentDir(os.parentDir(currentSourcePath())) / "config" / "colors.yaml")
+
+var themeConfig*: ThemeConfig
+var currentThemeColors*: ptr ThemeColors
+
+proc initTheme*() =
+  ## Initialize theme from YAML config
+  themeConfig = ofYamlStr(ColorsYamlContent, ThemeConfig)
+  if isDarkMode():
+    currentThemeColors = addr themeConfig.darkTheme
+  else:
+    currentThemeColors = addr themeConfig.lightTheme
+
+initTheme()
+
+proc updateThemeFromSystem*() =
+  ## Update theme based on system dark mode
+  if isDarkMode():
+    currentThemeColors = addr themeConfig.darkTheme
+  else:
+    currentThemeColors = addr themeConfig.lightTheme
 
 proc getCurrentTheme*(): ThemeColors =
   ## Get the appropriate theme based on system dark mode setting
-  if isDarkMode():
-    return getDarkTheme()
-  else:
-    return getLightTheme()
+
+  result = currentThemeColors[]

@@ -1,0 +1,87 @@
+TITLE (30 characters max):
+MacDevCleaner: Disk Clean
+
+SUBTITLE (30 characters max):
+Clean Deps & Caches, Free Space
+
+APP NAME (50 characters max):
+MacDevCleaner - Developer Disk Cleaner
+
+PROMOTIONAL TEXT (170 characters max):
+Reclaim gigabytes of disk space instantly! MacDevCleaner scans and safely removes build artifacts, dependencies, and system caches from your development projects.
+
+DESCRIPTION (4000 characters max):
+MacDevCleaner is the essential disk cleaning tool for macOS developers. Automatically detect and remove build artifacts, dependency directories, and cache files that consume valuable disk space.
+
+FEATURES:
+
+• Dependency Cleanup
+Reclaim space from dependency directories:
+- Node.js `node_modules` folders
+- Python virtual environments (`.venv`, `venv`)
+- PHP Composer `vendor` directories
+- Flutter `.dart_tool` and `build`
+
+• Build Cache Detection
+Automatically find and clean build artifacts from:
+- Rust `target` directories (Cargo)
+- Swift `.build` folders
+- Gradle and Maven `build` directories
+- Zig `zig-cache` and `zig-out`
+- Nim `nimcache`
+- Haskell `.stack-work`
+- Elixir `_build` and `deps`
+- CMake `build` directories
+
+• System Cache Cleaning
+Safely clean system-wide caches:
+- Xcode DerivedData, Archives, DeviceSupport
+- iOS Simulator caches
+- macOS user caches
+- npm, yarn, pip caches
+- Ruby gem caches
+- Cargo registry cache
+
+• Smart & Safe
+- Only removes dependencies and build artifacts, never your source code
+- Configurable cleaning rules
+- Preview before cleaning
+- Respects system-protected directories
+
+• Modern Native UI
+- Clean, intuitive interface
+- Dark mode support
+- Fast scanning with native performance
+- Real-time size calculation
+
+WHY MACDEVCLEANER?
+
+Development projects accumulate gigabytes of files over time:
+- A single `node_modules` directory can exceed 1GB
+- Xcode DerivedData often consumes 10-50GB
+- Python virtual environments multiply across projects
+- Rust `target` directories grow to several GB per project
+
+MacDevCleaner intelligently identifies these files and helps you reclaim disk space safely. With support for 15+ development environments, it's the one tool every developer needs.
+
+REQUIREMENTS:
+macOS 10.14 or later
+
+PRIVACY:
+MacDevCleaner operates entirely on your device. No data is collected or transmitted. Your files remain private and secure.
+
+KEYWORDS (100 characters max):
+disk cleaner, developer tools, cache cleaner, free space, Xcode cleanup, node cleaner, mac cleanup
+
+CATEGORIES:
+Primary: Developer Tools
+Secondary: Utilities
+
+COPYRIGHT:
+© 2024 MacDevCleaner
+
+CONTACT:
+support@macdevcleaner.app
+
+WEBSITE:
+https://macdevcleaner.app
