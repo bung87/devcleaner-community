@@ -174,7 +174,7 @@ project yarn {
 
 project python {
     icon 🐍
-    bin pip
+    bins python python3
     search {
         type recursive
         base "~"
@@ -314,11 +314,83 @@ project vscode {
     }
 }
 
-project jetbrains {
+project intellij {
     icon 💡
     search {
-        type static
-        dirs "~/Library/Caches/JetBrains" "~/Library/Caches/PyCharm*" "~/Library/Caches/IntelliJIdea*"
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "IntelliJIdea.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project pycharm {
+    icon �
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "PyCharm.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project webstorm {
+    icon 🌐
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "WebStorm.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project goland {
+    icon 🐹
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "GoLand.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project phpstorm {
+    icon 🐘
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "PhpStorm.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project rider {
+    icon 🔷
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "Rider.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project clion {
+    icon 🔧
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "CLion.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project rubymine {
+    icon 💎
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "RubyMine.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
     }
 }
 
