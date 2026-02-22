@@ -102,7 +102,7 @@ type
     detected: bool
     task: Task
     expanded: bool
-    fadeOutAnim: float32  # < 0 = delay in seconds, 0.0-1.0 = fading progress, > 1.0 = done
+    fadeOutAnim: float32  # -999.0 = inactive, -N = delay N seconds, 0.0-1.0 = fading, > 1.0 = done
 
   ButtonState = enum
     bsNormal
@@ -386,20 +386,26 @@ proc initTasks*(ui: UI) =
               break
           ui.diskInfo = getDiskSpaceInfo()
 
-    ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task, fadeOutAnim: -1.0))
+    ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task, fadeOutAnim: -999.0))
 
 proc updateFadeOutAnimations(ui: UI) =
   ## Update fade-out animations and remove completed ones
   ## Supports staggered delays: negative values = delay in seconds
+  ## -999.0 = inactive (never fade)
   const frameTime = 1.0 / 60.0  # Assume 60 FPS
+  const inactiveThreshold = -900.0  # Values below this are considered inactive
   var i = 0
   while i < ui.apps.len:
-    if ui.apps[i].fadeOutAnim < 0.0:
-      # Count down delay
+    let anim = ui.apps[i].fadeOutAnim
+    if anim < inactiveThreshold:
+      # Inactive, do nothing
+      discard
+    elif anim < 0.0:
+      # Count down delay (between -900.0 and 0.0)
       ui.apps[i].fadeOutAnim += frameTime
       if ui.apps[i].fadeOutAnim >= 0.0:
         ui.apps[i].fadeOutAnim = 0.0  # Start fade
-    elif ui.apps[i].fadeOutAnim >= 0.0 and ui.apps[i].fadeOutAnim < 1.0:
+    elif anim >= 0.0 and anim < 1.0:
       # Active fading
       ui.apps[i].fadeOutAnim += 0.05  # Fade speed
       if ui.apps[i].fadeOutAnim >= 1.0:
@@ -567,7 +573,8 @@ proc drawAppList(ui: UI) =
       continue
     
     # Calculate fade-out scale (1.0 -> 0.0)
-    let fadeScale = if app.fadeOutAnim >= 0.0: 1.0 - app.fadeOutAnim else: 1.0
+    # -999.0 = inactive (no fade), negative = delay, 0.0-1.0 = fading
+    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0: 1.0 else: 1.0 - app.fadeOutAnim
     
     let y = currentY
     let rowCenterY = y + itemHeight / 2  # Center of the row
