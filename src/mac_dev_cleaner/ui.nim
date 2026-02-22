@@ -242,14 +242,14 @@ proc newUI*(width, height: int32): UI =
   let iconPath = "assets/icons/Disk-HD-Apple-icon.png"
   result.diskIcon = result.window.loadImage(iconPath)
   if result.diskIcon.isNil:
-    warn "Failed to load disk icon", path = iconPath
+    warn "Failed to load disk icon"
   else:
-    info "Disk icon loaded", path = iconPath, width = result.diskIcon.width, height = result.diskIcon.height
+    info "Disk icon loaded"
 
   # Initialize disk info (no scan needed)
   result.diskInfo = getDiskSpaceInfo()
 
-  info "UI initialized", width = width, height = height
+  info "UI initialized"
 
 proc destroyUI*(ui: UI) =
   ## Clean up UI resources
@@ -265,7 +265,7 @@ proc updateTheme(ui: UI) =
   if newDarkMode != ui.isDarkMode:
     ui.isDarkMode = newDarkMode
     ui.theme = getCurrentTheme()
-    info "Theme updated", isDarkMode = ui.isDarkMode
+    info "Theme updated"
 
 proc updateFadeOutAnimations(ui: UI) =
   ## Update fade-out animations and remove completed ones

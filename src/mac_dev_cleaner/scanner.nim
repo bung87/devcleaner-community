@@ -116,8 +116,8 @@ proc findRegexMatches(
       for kind, path in walkDir(currentPath):
         if kind == pcDir:
           stack.add((path, currentLevel + 1))
-    except CatchableError as e:
-      debug "Failed to walk directory", path = currentPath, error = e.msg
+    except CatchableError:
+      discard
 
 proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) =
   ## Get static directories and call onFound for each match immediately
@@ -145,8 +145,8 @@ proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) 
               onFound(path)
           else:
             onFound(path)
-    except CatchableError as e:
-      debug "Failed to walk dynamic directory", base = base, error = e.msg
+    except CatchableError:
+      discard
 
 type
   ScanContext = object
@@ -210,8 +210,8 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
       try:
         let rePattern = re(searchConfig.regexPattern)
         findRegexMatches(base, searchConfig, rePattern, onFound)
-      except CatchableError as e:
-        warn "Invalid regex pattern", pattern = searchConfig.regexPattern, error = e.msg
+      except CatchableError:
+        debug "Invalid regex pattern"
 
   result = ctx.total
 
@@ -236,7 +236,7 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
         break
 
     if not found:
-      error "Config not found", name = configName, configType = configType
+      debug "Config not found"
       return
 
     appName = config.name
@@ -247,9 +247,9 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
       config.search = some(searchConfig)
 
     total = scanProject(config, resultChannel)
-    info "Scan complete", app = config.name, total = total
-  except CatchableError as e:
-    error "Scan failed", app = configName, error = e.msg
+    info "Scan complete"
+  except CatchableError:
+    debug "Scan failed"
   finally:
     resultChannel[].send(Message(
       kind: mkScanDone,

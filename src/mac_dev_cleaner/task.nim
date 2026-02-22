@@ -128,8 +128,8 @@ proc cleanWorker(channel: ptr Channel[Message]) {.thread.} =
         if dirExists(msg.dir):
           removeDir(msg.dir)
           total += msg.size
-      except CatchableError as e:
-        debug "Failed to remove directory", dir = msg.dir, error = e.msg
+      except CatchableError:
+        debug "Failed to remove directory"
     of mkCleanDone:
       # All directories processed
       break
