@@ -22,6 +22,7 @@ var
   gCleanCallback: pointer = nil
   gDelegateClass: ObjcClass = nil
   gDelegateInstance: NSObject = nil
+  gScanButton: NSButton = nil  # Reference to scan button for dynamic updates
 
 # Toolbar action handlers
 proc mdcScanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
@@ -36,20 +37,18 @@ proc mdcCleanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
 
 # Toolbar delegate methods
 proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
-  # Return array of item identifiers: DiskInfo, FlexibleSpace, Scan, Clean
-  let arr = mutableArrayWithCapacity[NSString](4)
+  # Return array of item identifiers: DiskInfo, FlexibleSpace, Scan
+  let arr = mutableArrayWithCapacity[NSString](3)
   arr.add(@"DiskInfo")
   arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"ScanButton")
-  arr.add(@"CleanButton")
   result = cast[ID](arr)
 
 proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
-  let arr = mutableArrayWithCapacity[NSString](4)
+  let arr = mutableArrayWithCapacity[NSString](3)
   arr.add(@"DiskInfo")
   arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"ScanButton")
-  arr.add(@"CleanButton")
   result = cast[ID](arr)
 
 proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
@@ -65,15 +64,19 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     let button = NSButton.alloc()
     discard button.initWithFrame(NSMakeRect(0, 0, 80, 32))
 
-    # Set button style to rounded (NSBezelStyleRounded = 1)
-    button.setBezelStyle(1)
+    # Set button style to textured rounded for toolbar appearance
+    button.setBezelStyle(11.NSInteger)  # NSBezelStyleTexturedRounded = 11
     # Set button type to momentary push in
     button.setButtonType(NSButtonType.NSButtonTypeMomentaryLight)
+    # button.cursor = NSCursor.cursorWithName(NSCursorName.NSCursorPointingHand)
+
+    # Enable the button
+    button.setEnabled(YES)
 
     # Set system symbol image
     let image = NSImage.imageWithSystemSymbolName(@"magnifyingglass", @"magnifyingglass")
     if not image.isNil:
-      image.setTemplate(YES)
+      # image.setTemplate(YES)
       button.setImage(image)
 
     # Set button title
@@ -89,37 +92,19 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     button.setTarget(gDelegateInstance)
     button.setAction(selector("mdcScanActionHandler:"))
 
+    # Store reference to button for dynamic updates
+    gScanButton = button
+
     # Set the button as the toolbar item's view
     item.setView(button)
 
     # Set min/max size for the toolbar item
     item.setMinSize(NSSize(width: 80, height: 32))
-    item.setMaxSize(NSSize(width: 100, height: 32))
+    item.setMaxSize(NSSize(width: 120, height: 32))
 
     # Set tooltip and palette label
     item.setToolTip(@"Scan all projects for cache files")
     item.setPaletteLabel(@"Scan")
-
-    result = cast[ID](item)
-
-  elif identifier == "CleanButton":
-    let item = NSToolbarItem.alloc()
-    discard item.initWithItemIdentifier(itemIdentifier)
-
-    # Set image (trash symbol)
-    let image = NSImage.imageWithSystemSymbolName(@"trash", itemIdentifier)
-    if not image.isNil:
-      image.setTemplate(YES)
-      item.setImage(image)
-
-    # Set label and tooltip
-    item.setLabel(@"Clean")
-    item.setPaletteLabel(@"Clean All")
-    item.setToolTip(@"Clean all detected cache files")
-
-    # Set target and action
-    item.setTarget(gDelegateInstance)
-    item.setAction(selector("mdcCleanActionHandler:"))
 
     result = cast[ID](item)
 
@@ -255,4 +240,32 @@ proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: po
   let setToolbarP = cast[SetToolbarProc](objc_msgSend)
   setToolbarP(nsWindow, selector("setToolbar:"), toolbar)
 
-  echo "Native toolbar setup complete with Scan, Clean buttons and Disk Info"
+  echo "Native toolbar setup complete with Scan button and Disk Info"
+
+type
+  ToolbarButtonState* = enum
+    tbsScan       # Show "Scan" with magnifyingglass icon
+    tbsScanning   # Show "Scanning..." with progress icon
+    tbsClean      # Show "Clean" with trash icon
+
+proc updateToolbarButton*(state: ToolbarButtonState) =
+  ## Update the toolbar scan button based on app state
+  if gScanButton.isNil:
+    return
+
+  case state
+  of tbsScan:
+    let image = NSImage.imageWithSystemSymbolName(@"magnifyingglass", @"magnifyingglass")
+    if not image.isNil:
+      gScanButton.setImage(image)
+    gScanButton.setTitle(@"Scan")
+  of tbsScanning:
+    let image = NSImage.imageWithSystemSymbolName(@"rays", @"rays")
+    if not image.isNil:
+      gScanButton.setImage(image)
+    gScanButton.setTitle(@"Scanning...")
+  of tbsClean:
+    let image = NSImage.imageWithSystemSymbolName(@"broom", @"broom")
+    if not image.isNil:
+      gScanButton.setImage(image)
+    gScanButton.setTitle(@"Clean")

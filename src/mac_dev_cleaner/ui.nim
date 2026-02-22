@@ -326,7 +326,10 @@ proc drawAppList(ui: UI) =
   let w = ui.fbWidth.float32
   let h = ui.fbHeight.float32
   let s = ui.scale
-  let startY = 140.0 * s
+  when defined(macosx):
+    let startY = 20.0 * s  # Same as left/right padding on macOS
+  else:
+    let startY = 140.0 * s
   let itemHeight = 34.0 * s
   let margin = 20.0 * s
   let containerWidth = w - margin * 2
@@ -715,9 +718,11 @@ proc draw*(ui: UI) =
   win.fill()
 
   # Draw UI components
-  ui.drawDiskInfo()
+  when not defined(macosx):
+    ui.drawDiskInfo()
+    ui.drawMainButton()
   ui.drawAppList()
-  ui.drawMainButton()
+  
   ui.drawAboutDialog()
 
   # End NanoVG frame
@@ -753,10 +758,13 @@ proc updateButtonState(ui: UI) =
     return
 
   let overButton = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
-  
+
   # Check if mouse is over any list item buttons
   var overListItem = false
-  let startY = 140.0 * s
+  when defined(macosx):
+    let startY = 20.0 * s
+  else:
+    let startY = 140.0 * s
   let itemHeight = 34.0 * s
   let containerWidth = w - margin * 2
   
@@ -867,16 +875,26 @@ proc run*(ui: UI) =
     ui.draw()
 
     # Poll for task progress
+    var anyScanning = false
     for app in ui.apps.mitems:
       if app.detected and app.task != nil:
         if app.task.isScanning:
+          anyScanning = true
           discard app.task.pollMessages(ttScan)
         if app.task.isCleaning:
           discard app.task.pollMessages(ttClean)
 
+    # Check if all scans completed
+    if ui.appState == asScanning and not anyScanning:
+      ui.appState = asClean
+      when defined(macosx):
+        updateToolbarButton(tbsClean)
+
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
   ui.appState = asScanning
+  when defined(macosx):
+    updateToolbarButton(tbsScanning)
   ui.scanStartTime = epochTime()
   ui.scanProgress = 0.0
   for app in ui.apps.mitems:
@@ -889,3 +907,7 @@ proc cleanAll*(ui: UI) =
   for app in ui.apps.mitems:
     if app.detected and app.task != nil and app.task.cache.len > 0:
       app.task.startCleanAsync()
+  # Reset to scan state after clean
+  ui.appState = asScan
+  when defined(macosx):
+    updateToolbarButton(tbsScan)
