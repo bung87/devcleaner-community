@@ -181,6 +181,12 @@ proc loadConfigFile*(path: string): seq[TaskConfig] =
   result = @[]
   let content = readFile(path)
   let directives = read_scfg(content)
+  for directive in directives:
+    case directive.name
+    of "project":
+      result.add(parseTaskConfig(directive, ctProject))
+    of "system":
+      result.add(parseTaskConfig(directive, ctSystem))
 
 proc loadBuiltinConfig*(): seq[TaskConfig] =
   ## Load embedded built-in config (for release builds)
