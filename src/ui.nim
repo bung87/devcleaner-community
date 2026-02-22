@@ -2,7 +2,7 @@ import  std/[strutils, times, os, options, tables]
 import task, disk_info, filesize, scanner, config_loader, types, utils, theme
 import chronicles
 import nregex
-import pixie
+import pixie except Color
 import nanovg
 import ./glfw_nanovg
 
@@ -92,6 +92,79 @@ proc updateFadeOutAnimations(ui: UI)
 proc initTasks(ui: UI)
 proc scanAll*(ui: UI)
 proc cleanAll*(ui: UI)
+
+proc drawSpinner*(win: Window, x, y, size: float32, progress: float32, col: glfw_nanovg.Color) =
+  ## Draw a loading spinner at position (x, y)
+  let numSegments = 8
+  let angleStep = 2.0 * PI / numSegments.float32
+  let radius = size / 2.0
+  
+  for i in 0..<numSegments:
+    let angle = i.float32 * angleStep + progress * 2.0 * PI
+    let alpha = (i.float32 / numSegments.float32) * col.a
+    let segmentColor = glfw_nanovg.Color(r: col.r, g: col.g, b: col.b, a: alpha)
+    
+    let sx = x + radius + cos(angle) * radius * 0.7
+    let sy = y + radius + sin(angle) * radius * 0.7
+    
+    win.fillColor(segmentColor)
+    win.beginPath()
+    win.circle(sx, sy, size * 0.08)
+    win.fill()
+
+proc drawTrashIcon*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+  ## Draw a trash can icon at position (x, y)
+  let s = size / 24.0  # Scale factor based on 24x24 viewBox
+  
+  win.strokeColor(col)
+  win.strokeWidth(1.5 * s)
+  win.lineCap(1)  # Round
+  win.lineJoin(0)  # Round
+  
+  # Trash can body
+  win.beginPath()
+  win.moveTo(x + 6*s, y + 8*s)
+  win.lineTo(x + 6*s, y + 20*s)
+  win.lineTo(x + 18*s, y + 20*s)
+  win.lineTo(x + 18*s, y + 8*s)
+  win.stroke()
+  
+  # Trash can lid
+  win.beginPath()
+  win.moveTo(x + 4*s, y + 6*s)
+  win.lineTo(x + 20*s, y + 6*s)
+  win.stroke()
+  
+  # Lid handle
+  win.beginPath()
+  win.moveTo(x + 10*s, y + 6*s)
+  win.lineTo(x + 10*s, y + 3*s)
+  win.lineTo(x + 14*s, y + 3*s)
+  win.lineTo(x + 14*s, y + 6*s)
+  win.stroke()
+  
+  # Vertical lines inside
+  win.beginPath()
+  win.moveTo(x + 10*s, y + 10*s)
+  win.lineTo(x + 10*s, y + 16*s)
+  win.moveTo(x + 14*s, y + 10*s)
+  win.lineTo(x + 14*s, y + 16*s)
+  win.stroke()
+
+proc drawChevronDown*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+  ## Draw a chevron down icon at position (x, y)
+  let s = size / 24.0
+  
+  win.strokeColor(col)
+  win.strokeWidth(2.0 * s)
+  win.lineCap(1)  # Round
+  win.lineJoin(0)  # Round
+  
+  win.beginPath()
+  win.moveTo(x + 6*s, y + 9*s)
+  win.lineTo(x + 12*s, y + 15*s)
+  win.lineTo(x + 18*s, y + 9*s)
+  win.stroke()
 
 proc initTasks(ui: UI) =
   ## Initialize tasks from config file
@@ -273,9 +346,38 @@ proc drawAppList(ui: UI) =
     # Draw app name
     win.drawText(margin + 15.0 * s, currentY + currentItemHeight / 2 + 4.0 * s, app.name, 13.0 * s, "default", ui.theme.textPrimary)
 
-    # Draw status
-    if app.status.len > 0:
-      win.drawText(margin + 150.0 * s, currentY + currentItemHeight / 2 + 3.0 * s, app.status, 12.0 * s, "default", ui.theme.textMuted)
+    # Draw status based on state
+    let statusX = margin + 120.0 * s
+    let statusY = currentY + currentItemHeight / 2
+    
+    if app.task != nil and app.task.isScanning:
+      # Show "scanning..." with spinner
+      win.drawText(statusX, statusY + 3.0 * s, "scanning...", 12.0 * s, "default", ui.theme.textMuted)
+      # Draw spinner
+      let spinnerX = statusX + 70.0 * s
+      let spinnerY = statusY - 6.0 * s
+      let progress = (epochTime() mod 1.0).float32
+      win.drawSpinner(spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
+    elif app.status == "Nothing found":
+      # Show "Nothing found" in muted color
+      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, "default", ui.theme.textMuted)
+    elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
+      # Show cache size - calculate total from cache entries
+      var totalSize: int64 = 0
+      for entry in app.task.cache:
+        totalSize += entry.size
+      let sizeText = fileSizeHumanReadable(totalSize)
+      win.drawText(statusX, statusY + 3.0 * s, sizeText, 12.0 * s, "default", ui.theme.textPrimary)
+      
+      # Draw trash icon and chevron on the right
+      let iconY = currentY + currentItemHeight / 2 - 10.0 * s
+      let trashX = w - margin - 60.0 * s
+      let chevronX = w - margin - 30.0 * s
+      
+      win.drawTrashIcon(trashX, iconY, 20.0 * s, ui.theme.textMuted)
+      win.drawChevronDown(chevronX, iconY, 20.0 * s, ui.theme.textMuted)
+    elif app.status.len > 0:
+      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, "default", ui.theme.textMuted)
 
     currentY += currentItemHeight
 
@@ -370,6 +472,8 @@ proc updateButtonState(ui: UI) =
   ## Update button hover/pressed state and handle clicks
   let s = ui.scale
   let w = ui.windowWidth.float32
+  let margin = 20.0 * s
+  
   let btnW = 120.0 * s
   let btnH = 36.0 * s
   let btnX = w / 2 - btnW / 2
@@ -378,8 +482,60 @@ proc updateButtonState(ui: UI) =
   let mx = ui.window.mouseX.float32
   let my = ui.window.mouseY.float32
 
-  # Check if mouse is over button
+  # Check if mouse is over main button
   let overButton = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
+  
+  # Check if mouse is over any list item buttons
+  var overListItem = false
+  let startY = 140.0 * s
+  let itemHeight = 34.0 * s
+  let containerWidth = w - margin * 2
+  
+  var currentY = startY + 8.0 * s
+  for i, app in ui.apps:
+    if app.fadeOutAnim >= 1.0:
+      continue
+    
+    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0:
+      1.0
+    else:
+      let t = 1.0 - app.fadeOutAnim
+      t * t
+    
+    let currentItemHeight = itemHeight * fadeScale
+    if currentItemHeight < 1.0:
+      continue
+    
+    # Check if this app has cache (has icons)
+    if app.task != nil and app.task.cache.len > 0:
+      let iconY = currentY + currentItemHeight / 2 - 10.0 * s
+      let trashX = w - margin - 60.0 * s
+      let chevronX = w - margin - 30.0 * s
+      
+      # Check trash icon (20x20)
+      if mx >= trashX and mx <= trashX + 20.0 * s and my >= iconY and my <= iconY + 20.0 * s:
+        overListItem = true
+        ui.hoverTrashIndex = i
+        ui.window.setCursor(csHand)
+        if ui.window.mouseReleased:
+          # Start clean for this app
+          if app.task != nil:
+            app.task.startCleanAsync()
+      # Check chevron icon (20x20)
+      elif mx >= chevronX and mx <= chevronX + 20.0 * s and my >= iconY and my <= iconY + 20.0 * s:
+        overListItem = true
+        ui.hoverArrowIndex = i
+        ui.window.setCursor(csHand)
+        if ui.window.mouseReleased:
+          # Toggle expanded state
+          ui.apps[i].expanded = not ui.apps[i].expanded
+    
+    currentY += currentItemHeight
+  
+  # Reset hover indices if not over list items
+  if not overListItem:
+    ui.hoverTrashIndex = -1
+    ui.hoverArrowIndex = -1
 
   if overButton:
     # Set hand cursor on hover
@@ -396,7 +552,7 @@ proc updateButtonState(ui: UI) =
         ui.scanAll()
       elif ui.appState == asClean:
         ui.cleanAll()
-  else:
+  elif not overListItem:
     ui.buttonState = bsNormal
     # Reset cursor
     ui.window.setCursor(csArrow)
