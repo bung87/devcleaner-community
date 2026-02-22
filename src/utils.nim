@@ -13,8 +13,7 @@ proc shouldShowDirective*(config: TaskConfig): bool =
     # Project directives: show if bin exists (when specified)
     if config.bin.len > 0:
       return findExe(config.bin).len > 0
-    # No bin - show if has search config (for cache scanning)
-    # return config.search.isSome
+    return false
 
 proc filesInDirectory*(dir: string): seq[string] =
   result = @[]

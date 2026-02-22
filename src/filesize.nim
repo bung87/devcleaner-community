@@ -18,9 +18,9 @@ proc fileSizeHumanReadable*(size: int64): string =
   
   var key = 1  # Start at KB (index 1)
   while key < units.len:
-    let currentThreshold = marketingDivider ^ key
-    let nextThreshold = marketingDivider ^ (key + 1)
-    
+    let currentThreshold = marketingDivider.float.pow(key.float).int64
+    let nextThreshold = marketingDivider.float.pow((key + 1).float).int64
+
     if size < nextThreshold:
       # Found the right unit
       let r = size.float / currentThreshold.float
@@ -30,7 +30,7 @@ proc fileSizeHumanReadable*(size: int64): string =
       else:
         return r.formatFloat(ffDecimal, precision=2) & " " & units[key]
     key += 1
-  
+
   # Fallback for extremely large sizes (YB+)
-  let r = size.float / (marketingDivider ^ (units.len - 1)).float
+  let r = size.float / marketingDivider.float.pow((units.len - 1).float)
   return r.formatFloat(ffDecimal, precision=2) & " " & units[^1]

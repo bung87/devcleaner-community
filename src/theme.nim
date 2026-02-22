@@ -22,6 +22,8 @@ proc isDarkMode*(): bool =
   if appearance.isNil:
     return false
   let name = appearance.name()
+  if name.isNil:
+    return false
   # Check if appearance name contains "Dark"
   let nameStr = $name
   return nameStr.contains("Dark")

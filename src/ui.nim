@@ -1,5 +1,6 @@
 import windy, pixie, chroma, std/[strutils, times]
-import task, disk_info, filesize, scanner, config_loader, types, utils, theme, screen, toolbar
+import task, disk_info, filesize, scanner, config_loader, types, utils, theme, screen
+import chronicles
 import opengl
 
 # Import SVG support from pixie
@@ -48,19 +49,6 @@ proc setupMacOSMenu*(appName: string, version: string) =
 
   # Set main menu
   app.setMainMenu(mainMenu)
-
-proc setupToolbar*(window: Window, scanCallback: proc() = nil) =
-  ## Setup NSToolbar with an icon button on the right side
-  ## Note: This requires access to the native NSWindow which Windy doesn't expose
-  toolbar.toolbarActionCallback = scanCallback
-  
-  # Note: Windy doesn't expose the native NSWindow handle
-  # We would need to either:
-  # 1. Modify Windy to expose the inner NSWindow field
-  # 2. Use a different approach like creating a custom title bar
-  #
-  # For now, we'll skip the NSToolbar and use a UI button instead
-  echo "NSToolbar setup skipped - Windy doesn't expose native window handle"
 
 proc setSystemPointingHandCursor() =
   let cursor = pointingHandCursor()

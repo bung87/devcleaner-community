@@ -51,7 +51,7 @@ proc findRecursiveTargets(
     let (currentPath, currentLevel) = stack.pop()
     let baseName = extractFilename(currentPath)
 
-    if normalizePath(currentPath ) in config.skipDirs:
+    if normalizePath(currentPath) in config.skipDirs:
       continue
 
     # Check if we should skip hidden directories
