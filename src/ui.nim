@@ -121,6 +121,7 @@ type
     windowHeight: int  # Current window height
     scale: float32  # Content scale factor for Retina displays
     iconSize: int  # Scaled icon size
+    lastCursorWasHand: bool  # Track last cursor state to avoid redundant cursor calls
 
 # Vertex shader - using OpenGL 3.2 Core Profile
 const vertexShaderSource = """
@@ -326,7 +327,7 @@ proc initTasks*(ui: UI) =
           for i, app in ui.apps:
             if app.name == state.app:
               if state.total == 0:
-                ui.apps[i].status = "No cache found"
+                ui.apps[i].status = "Nothing found"
               else:
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
               break
@@ -1067,11 +1068,15 @@ proc updateButtonState(ui: UI, isPressed: bool = false) =
   else:
     ui.buttonState = bsNormal
   
-  # Change cursor based on hover state
+  # Change cursor based on hover state (only when state changes to avoid redundant calls)
   if isOverInteractive:
-    setSystemPointingHandCursor()
+    if not ui.lastCursorWasHand:
+      setSystemPointingHandCursor()
+      ui.lastCursorWasHand = true
   else:
-    setSystemArrowCursor()
+    if ui.lastCursorWasHand:
+      setSystemArrowCursor()
+      ui.lastCursorWasHand = false
 
 proc setupCallbacks*(ui: UI) =
   ui.window.onMouseMove = proc() =
