@@ -413,8 +413,8 @@ proc drawDiskInfo(ui: UI) =
   let s = ui.scale
   let margin = 40.0 * s
 
-  # Draw "Storage" header
-  win.drawText(margin + 50.0 * s, 35.0 * s, "Storage", 18.0 * s, "default", ui.theme.textPrimary)
+  # Draw "Storage" header (aligned with disk icon left edge)
+  win.drawText(margin, 35.0 * s, "Storage", 18.0 * s, "default", ui.theme.textSecondary)
 
   # Draw disk icon if loaded
   if not ui.diskIcon.isNil:
