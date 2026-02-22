@@ -374,9 +374,9 @@ proc initTasks*(ui: UI) =
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
               break
           
-          # Assign staggered delays (100ms = 0.1s per item)
+          # Assign staggered delays (300ms = 0.3s per item)
           for j, idx in needFadeOut:
-            ui.apps[idx].fadeOutAnim = -0.1 * j.float32  # Negative = delay in seconds
+            ui.apps[idx].fadeOutAnim = -0.3 * j.float32  # Negative = delay in seconds
           
           ui.diskInfo = getDiskSpaceInfo()
         of ttClean:
