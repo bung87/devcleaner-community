@@ -1,7 +1,6 @@
-import  std/[strutils, times, os, options, tables]
+import  std/[ times]
 import ./[task, disk_info, filesize, scanner, config_loader, types, utils, theme]
 import chronicles
-import nregex
 import pixie except Color
 import nanovg
 import ./glfw_nanovg
@@ -35,6 +34,11 @@ type
     task: Task
     expanded: bool
     fadeOutAnim: float32  # -999.0 = inactive, -N = delay N seconds, 0.0-1.0 = fading, > 1.0 = done
+    # Cached display data for details (to avoid measuring text every frame)
+    cachedDisplayPaths: seq[string]
+    cachedSizeTexts: seq[string]
+    cachedMaxPathWidth: float32
+    cacheVersion: int  # Incremented when cache changes to trigger recalculation
 
   ButtonState = enum
     bsNormal
@@ -387,27 +391,31 @@ proc drawAppList(ui: UI) =
         let pathStartX = margin + 30.0 * s
         let sizePadding = 20.0 * s
         
-        # First pass: find the longest path text and prepare display paths
-        var maxPathWidth: float32 = 0.0
-        var displayPaths: seq[string] = @[]
-        var sizeTexts: seq[string] = @[]
-        
-        for entry in app.task.cache:
-          let sizeText = fileSizeHumanReadable(entry.size)
-          sizeTexts.add(sizeText)
+        # Check if cache has changed and needs recalculation
+        let currentCacheVersion = app.task.cache.len
+        if currentCacheVersion != ui.apps[i].cacheVersion:
+          # Recalculate display data and cache it
+          ui.apps[i].cacheVersion = currentCacheVersion
+          ui.apps[i].cachedDisplayPaths.setLen(0)
+          ui.apps[i].cachedSizeTexts.setLen(0)
+          ui.apps[i].cachedMaxPathWidth = 0.0
           
-          # Truncate path if too long
-          var displayPath = entry.dir
-          if displayPath.len > 50:
-            displayPath = "..." & displayPath[^47..^1]
-          displayPaths.add(displayPath)
-          
-          let pathWidth = win.measureText(displayPath, detailFontSize, "default")
-          if pathWidth > maxPathWidth:
-            maxPathWidth = pathWidth
+          for entry in app.task.cache:
+            let sizeText = fileSizeHumanReadable(entry.size)
+            ui.apps[i].cachedSizeTexts.add(sizeText)
+            
+            # Truncate path if too long
+            var displayPath = entry.dir
+            if displayPath.len > 50:
+              displayPath = "..." & displayPath[^47..^1]
+            ui.apps[i].cachedDisplayPaths.add(displayPath)
+            
+            let pathWidth = win.measureText(displayPath, detailFontSize, "default")
+            if pathWidth > ui.apps[i].cachedMaxPathWidth:
+              ui.apps[i].cachedMaxPathWidth = pathWidth
         
         # Calculate size column X position (aligned after longest path)
-        let sizeColumnX = pathStartX + maxPathWidth + sizePadding
+        let sizeColumnX = pathStartX + ui.apps[i].cachedMaxPathWidth + sizePadding
         
         # Draw separator line
         win.strokeColor(ui.theme.separator)
@@ -417,11 +425,11 @@ proc drawAppList(ui: UI) =
         win.lineTo(w - margin - 15.0 * s, expandedY)
         win.stroke()
         
-        # Second pass: draw paths and sizes with alignment
+        # Draw paths and sizes with alignment using cached values
         var detailY = expandedY + 4.0 * s
-        for i in 0 ..< app.task.cache.len:
-          win.drawText(pathStartX, detailY + expandedItemHeight / 2, displayPaths[i], detailFontSize, "default", ui.theme.textSecondary)
-          win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, sizeTexts[i], detailFontSize, "default", ui.theme.textMuted)
+        for j in 0 ..< ui.apps[i].cachedDisplayPaths.len:
+          win.drawText(pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, "default", ui.theme.textSecondary)
+          win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, "default", ui.theme.textMuted)
           
           detailY += expandedItemHeight
         
@@ -512,7 +520,7 @@ proc drawMainButton(ui: UI) =
     of asScanning: "Scanning..."
     of asClean: "Clean"
 
-  win.drawText(btnX + btnW / 2, btnY + btnH / 2, btnText, 14.0 * s, "default", ui.theme.textInverse, alignCenter = true)
+  win.drawText(btnX + btnW / 2, btnY + btnH / 2, btnText, 14.0 * s, "default", ui.theme.textPrimary, alignCenter = true)
 
 proc drawAboutDialog(ui: UI) =
   ## Draw the About dialog
