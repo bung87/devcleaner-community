@@ -60,8 +60,8 @@ type
     theme: ThemeColors
     isDarkMode: bool
     lastThemeCheck: float64
-    windowWidth: int32
-    windowHeight: int32
+    fbWidth: int32       # Framebuffer width (actual pixels for Retina)
+    fbHeight: int32      # Framebuffer height (actual pixels for Retina)
     scale: float32
     iconSize: int32
     diskIcon: GNVGImage  # Disk icon image
@@ -196,8 +196,8 @@ proc initTasks(ui: UI) =
 proc newUI*(width, height: int32): UI =
   ## Create a new UI instance with GLFW window and NanoVG context
   result = UI(
-    windowWidth: width,
-    windowHeight: height,
+    fbWidth: width,
+    fbHeight: height,
     scale: 1.0,
     iconSize: BaseIconSize,
     hoverTrashIndex: -1,
@@ -279,8 +279,8 @@ proc updateFadeOutAnimations(ui: UI) =
 proc drawAppList(ui: UI) =
   ## Draw the application list using NanoVG
   let win = ui.window
-  let w = ui.windowWidth.float32
-  let h = ui.windowHeight.float32
+  let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
   let s = ui.scale
   let startY = 140.0 * s
   let itemHeight = 34.0 * s
@@ -406,7 +406,7 @@ proc drawAppList(ui: UI) =
 proc drawDiskInfo(ui: UI) =
   ## Draw disk space information with Storage header
   let win = ui.window
-  let w = ui.windowWidth.float32
+  let w = ui.fbWidth.float32
   let s = ui.scale
   let margin = 40.0 * s
 
@@ -430,7 +430,7 @@ proc drawDiskInfo(ui: UI) =
 proc drawMainButton(ui: UI) =
   ## Draw the main scan/clean button (centered horizontally)
   let win = ui.window
-  let w = ui.windowWidth.float32
+  let w = ui.fbWidth.float32
   let s = ui.scale
 
   let btnW = 120.0 * s
@@ -482,8 +482,8 @@ proc drawAboutDialog(ui: UI) =
     return
 
   let win = ui.window
-  let w = ui.windowWidth.float32
-  let h = ui.windowHeight.float32
+  let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
   let s = ui.scale
 
   # Dialog dimensions
@@ -598,8 +598,8 @@ proc handleAboutDialogClick(ui: UI, x, y: float32): bool =
     return false
 
   let s = ui.scale
-  let w = ui.windowWidth.float32
-  let h = ui.windowHeight.float32
+  let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
   let dialogW = 320.0 * s
   let dialogH = 200.0 * s
   let dialogX = (w - dialogW) / 2
@@ -624,8 +624,8 @@ proc handleAboutDialogClick(ui: UI, x, y: float32): bool =
 proc draw*(ui: UI) =
   ## Main draw function called every frame
   let win = ui.window
-  let w = ui.windowWidth.float32
-  let h = ui.windowHeight.float32
+  let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
 
   # Check for theme changes
   let now = epochTime()
@@ -661,7 +661,7 @@ proc draw*(ui: UI) =
 proc updateButtonState(ui: UI) =
   ## Update button hover/pressed state and handle clicks
   let s = ui.scale
-  let w = ui.windowWidth.float32
+  let w = ui.fbWidth.float32
   let margin = 20.0 * s
   
   let btnW = 120.0 * s
@@ -669,8 +669,8 @@ proc updateButtonState(ui: UI) =
   let btnX = w / 2 - btnW / 2
   let btnY = 70.0 * s
 
-  let mx = ui.window.mouseX.float32
-  let my = ui.window.mouseY.float32
+  let mx = ui.window.mouseXScaled
+  let my = ui.window.mouseYScaled
 
   # Check if mouse is over main button
   # Check About dialog first
@@ -768,9 +768,9 @@ proc updateButtonState(ui: UI) =
 
 proc updateWindowSize(ui: UI) =
   ## Update window dimensions from framebuffer
-  let (ww, wh) = ui.window.getSize()
-  ui.windowWidth = ww.int32
-  ui.windowHeight = wh.int32
+  let (fbw, fbh) = ui.window.getFramebufferSize()
+  ui.fbWidth = fbw.int32
+  ui.fbHeight = fbh.int32
   ui.scale = ui.window.pixelRatio
 
 proc run*(ui: UI) =

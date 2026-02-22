@@ -34,6 +34,14 @@ type GNVGWindow* = ref object
   filesDropped*: bool
   droppedFiles*: seq[string]
 
+proc mouseXScaled*(win: GNVGWindow): float32 =
+  ## Get mouse X coordinate scaled for Retina displays
+  return win.mouseX.float32 * win.pixelRatio
+
+proc mouseYScaled*(win: GNVGWindow): float32 =
+  ## Get mouse Y coordinate scaled for Retina displays
+  return win.mouseY.float32 * win.pixelRatio
+
 proc createWindow*(width, height: int, title: string, resizable: bool = true): GNVGWindow =
   result = GNVGWindow()
   result.width = width
