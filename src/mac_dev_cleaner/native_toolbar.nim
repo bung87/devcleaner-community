@@ -1,0 +1,258 @@
+## Native NSToolbar integration for macOS
+## This module provides a native macOS toolbar for the GLFW window
+
+import darwin/objc/runtime
+import darwin/[app_kit, foundation]
+import ./disk_info
+import ./nsstackview
+import ./nsimagesymbolconfiguration
+import std/strformat
+
+# Additional NSToolbarItem methods not in darwin package
+proc setMinSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMinSize:".}
+proc setMaxSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMaxSize:".}
+proc setView*(self: NSToolbarItem, view: NSView) {.objc: "setView:".}
+
+# Additional NSButton methods not in darwin package
+proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePosition:".}
+proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScaling:".}
+
+var
+  gScanCallback: pointer = nil
+  gCleanCallback: pointer = nil
+  gDelegateClass: ObjcClass = nil
+  gDelegateInstance: NSObject = nil
+
+# Toolbar action handlers
+proc mdcScanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
+  if gScanCallback != nil:
+    let cb = cast[proc() {.cdecl.}](gScanCallback)
+    cb()
+
+proc mdcCleanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
+  if gCleanCallback != nil:
+    let cb = cast[proc() {.cdecl.}](gCleanCallback)
+    cb()
+
+# Toolbar delegate methods
+proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
+  # Return array of item identifiers: DiskInfo, FlexibleSpace, Scan, Clean
+  let arr = mutableArrayWithCapacity[NSString](4)
+  arr.add(@"DiskInfo")
+  arr.add(@"NSToolbarFlexibleSpaceItem")
+  arr.add(@"ScanButton")
+  arr.add(@"CleanButton")
+  result = cast[ID](arr)
+
+proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
+  let arr = mutableArrayWithCapacity[NSString](4)
+  arr.add(@"DiskInfo")
+  arr.add(@"NSToolbarFlexibleSpaceItem")
+  arr.add(@"ScanButton")
+  arr.add(@"CleanButton")
+  result = cast[ID](arr)
+
+proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
+                                   itemIdentifier: NSString,
+                                   willBeInsertedIntoToolbar: BOOL): ID {.cdecl.} =
+  let identifier = itemIdentifier.UTF8String
+
+  if identifier == "ScanButton":
+    let item = NSToolbarItem.alloc()
+    discard item.initWithItemIdentifier(itemIdentifier)
+
+    # Create a button with system symbol icon
+    let button = NSButton.alloc()
+    discard button.initWithFrame(NSMakeRect(0, 0, 80, 32))
+
+    # Set button style to rounded (NSBezelStyleRounded = 1)
+    button.setBezelStyle(1)
+    # Set button type to momentary push in
+    button.setButtonType(NSButtonType.NSButtonTypeMomentaryLight)
+
+    # Set system symbol image
+    let image = NSImage.imageWithSystemSymbolName(@"magnifyingglass", @"magnifyingglass")
+    if not image.isNil:
+      image.setTemplate(YES)
+      button.setImage(image)
+
+    # Set button title
+    button.setTitle(@"Scan")
+    
+    # Set image position to left (image left, text right) - NSImageLeft = 2
+    button.setImagePosition(2.NSInteger)
+    
+    # Set image scaling - NSImageScaleProportionallyDown = 0
+    button.setImageScaling(0.NSInteger)
+
+    # Set target and action
+    button.setTarget(gDelegateInstance)
+    button.setAction(selector("mdcScanActionHandler:"))
+
+    # Set the button as the toolbar item's view
+    item.setView(button)
+
+    # Set min/max size for the toolbar item
+    item.setMinSize(NSSize(width: 80, height: 32))
+    item.setMaxSize(NSSize(width: 100, height: 32))
+
+    # Set tooltip and palette label
+    item.setToolTip(@"Scan all projects for cache files")
+    item.setPaletteLabel(@"Scan")
+
+    result = cast[ID](item)
+
+  elif identifier == "CleanButton":
+    let item = NSToolbarItem.alloc()
+    discard item.initWithItemIdentifier(itemIdentifier)
+
+    # Set image (trash symbol)
+    let image = NSImage.imageWithSystemSymbolName(@"trash", itemIdentifier)
+    if not image.isNil:
+      image.setTemplate(YES)
+      item.setImage(image)
+
+    # Set label and tooltip
+    item.setLabel(@"Clean")
+    item.setPaletteLabel(@"Clean All")
+    item.setToolTip(@"Clean all detected cache files")
+
+    # Set target and action
+    item.setTarget(gDelegateInstance)
+    item.setAction(selector("mdcCleanActionHandler:"))
+
+    result = cast[ID](item)
+
+  elif identifier == "DiskInfo":
+    # Create a custom view item for disk info with icon and stacked labels using NSStackView
+    let item = NSToolbarItem.alloc()
+    discard item.initWithItemIdentifier(itemIdentifier)
+
+    # Get disk info
+    let diskInfo = getDiskSpaceInfo()
+    let formatted = formatDiskInfo(diskInfo)
+    let totalText = &"Total: {formatted.total}"
+    let freeText = &"Free: {formatted.free}"
+
+    # Layout constants
+    const toolbarHeight = 44
+    const imageSize = 32
+    const gap = 4
+
+    # Get label color for dark/light mode
+    let colorClass = getClass("NSColor")
+    let labelColor = objc_msgSend(colorClass, selector("labelColor"))
+
+    # Create disk image view
+    let imageView = NSImageView.alloc()
+    discard imageView.initWithFrame(NSMakeRect(0, 0, imageSize, imageSize))
+
+    let diskImage = NSImage.imageWithSystemSymbolName(@"internaldrive", itemIdentifier)
+    if not diskImage.isNil:
+      # Create symbol configuration for larger icon (32pt with large scale)
+      let symbolConfig = NSImageSymbolConfiguration.configurationWithPointSize(32.0, NSImageSymbolWeightRegular)
+      let configuredImage = diskImage.withSymbolConfiguration(symbolConfig)
+      imageView.setImage(configuredImage)
+      # imageView.setImageScaling(NSImageScaling.NSImageScaleProportionallyUpOrDown)
+
+    # Create Total label
+    let totalLabel = NSTextField.alloc()
+    discard totalLabel.initWithFrame(NSMakeRect(0, 0, 150, 14))
+    totalLabel.setStringValue(@totalText)
+    totalLabel.setFont(NSFont.systemFontOfSize(11))
+    totalLabel.setTextColor(cast[NSColor](labelColor))
+    totalLabel.setEditable(NO)
+    totalLabel.setBezeled(NO)
+    totalLabel.setDrawsBackground(NO)
+
+    # Create Free label
+    let freeLabel = NSTextField.alloc()
+    discard freeLabel.initWithFrame(NSMakeRect(0, 0, 150, 14))
+    freeLabel.setStringValue(@freeText)
+    freeLabel.setFont(NSFont.systemFontOfSize(11))
+    freeLabel.setTextColor(cast[NSColor](labelColor))
+    freeLabel.setEditable(NO)
+    freeLabel.setBezeled(NO)
+    freeLabel.setDrawsBackground(NO)
+
+    # Create vertical stack for labels (Total above Free)
+    let labelStack = NSStackView.alloc()
+    discard labelStack.initWithFrame(NSMakeRect(0, 0, 150, 30))
+    labelStack.setOrientation(NSUserInterfaceLayoutOrientationVertical)
+    labelStack.setSpacing(2)
+    labelStack.setDistribution(NSStackViewDistributionFillEqually)
+    labelStack.addView(totalLabel, NSStackViewGravityLeading)
+    labelStack.addView(freeLabel, NSStackViewGravityLeading)
+
+    # Create horizontal stack: ImageView + LabelStack
+    let contentStack = NSStackView.alloc()
+    discard contentStack.initWithFrame(NSMakeRect(0, 0, 200, toolbarHeight))
+    contentStack.setOrientation(NSUserInterfaceLayoutOrientationHorizontal)
+    contentStack.setSpacing(gap)
+    contentStack.setDistribution(NSStackViewDistributionFill)
+    contentStack.setAlignment(NSLayoutAttributeCenterY)
+    contentStack.addView(imageView, NSStackViewGravityLeading)
+    contentStack.addView(labelStack, NSStackViewGravityLeading)
+
+    # Set the stack view on the toolbar item
+    item.setView(contentStack)
+
+    # Set label (visible in customization palette)
+    item.setPaletteLabel(@"Disk Info")
+
+    result = cast[ID](item)
+
+  else:
+    result = cast[ID](nil)
+
+proc initToolbarDelegate() =
+  if gDelegateClass.isNil:
+    gDelegateClass = allocateClassPair(getClass("NSObject"), "MacDevCleanerToolbarDelegate", 0)
+
+    # Add delegate methods
+    discard addMethod(gDelegateClass, selector("toolbarDefaultItemIdentifiers:"),
+      cast[IMP](mdcToolbarDefaultItemIdentifiers), "@@:@")
+    discard addMethod(gDelegateClass, selector("toolbarAllowedItemIdentifiers:"),
+      cast[IMP](mdcToolbarAllowedItemIdentifiers), "@@:@")
+    discard addMethod(gDelegateClass, selector("toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:"),
+      cast[IMP](mdcToolbarItemForItemIdentifier), "@@:@@B")
+    discard addMethod(gDelegateClass, selector("mdcScanActionHandler:"),
+      cast[IMP](mdcScanActionHandler), "v@:@")
+    discard addMethod(gDelegateClass, selector("mdcCleanActionHandler:"),
+      cast[IMP](mdcCleanActionHandler), "v@:@")
+
+    registerClassPair(gDelegateClass)
+    gDelegateInstance = cast[NSObject](objc_msgSend(objc_msgSend(gDelegateClass, selector("alloc")), selector("init")))
+
+proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer) =
+  ## Setup native NSToolbar for the GLFW window
+
+  gScanCallback = onScan
+  gCleanCallback = onClean
+
+  # Initialize the delegate class
+  initToolbarDelegate()
+
+  # Get the native NSWindow from GLFW
+  let nsWindow = cast[NSObject](glfwWindowHandle)
+  if nsWindow.isNil:
+    echo "Failed to get native window handle"
+    return
+
+  # Create toolbar using darwin NSToolbar type
+  let toolbar = NSToolbar.alloc()
+  discard toolbar.initWithIdentifier(@"MacDevCleanerToolbar")
+
+  # Configure display mode and size mode using darwin constants
+  toolbar.setDisplayMode(NSToolbarDisplayModeIconOnly)
+  toolbar.setSizeMode(NSToolbarSizeModeRegular)
+
+  # Set delegate
+  toolbar.setDelegate(gDelegateInstance)
+
+  # Set the toolbar on the window
+  type SetToolbarProc = proc(self: NSObject, cmd: SEL, toolbar: NSToolbar) {.cdecl.}
+  let setToolbarP = cast[SetToolbarProc](objc_msgSend)
+  setToolbarP(nsWindow, selector("setToolbar:"), toolbar)
+
+  echo "Native toolbar setup complete with Scan, Clean buttons and Disk Info"

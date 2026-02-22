@@ -9,6 +9,9 @@ import ./fonts
 export glfwWrapper
 export Color
 
+# GLFW native access for macOS (statically linked)
+proc glfwGetCocoaWindow(window: pointer): pointer {.cdecl, importc.}
+
 type
   GNVGPaint* = nanovg.Paint
   GNVGFontHandle* = cint
@@ -101,6 +104,10 @@ proc setShouldClose*(win: GNVGWindow, value: bool) =
 
 proc setTitle*(win: GNVGWindow, title: string) =
   glfwWrapper.setWindowTitle(win.glfwWindow.getHandle(), title.cstring)
+
+proc getNativeHandle*(win: GNVGWindow): pointer =
+  ## Get the native window handle (NSWindow on macOS)
+  result = glfwGetCocoaWindow(win.glfwWindow.getHandle())
 
 proc swapBuffers*(win: GNVGWindow) =
   win.glfwWindow.swapBuffers()

@@ -1,5 +1,5 @@
 import  std/[ times]
-import ./[task, disk_info, filesize, scanner, config_loader, types, utils, theme]
+import ./[task, disk_info, filesize, scanner, config_loader, types, utils, theme, native_toolbar]
 import chronicles
 import pixie except Color
 import nanovg
@@ -212,6 +212,18 @@ proc initTasks(ui: UI) =
 
     ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task, fadeOutAnim: -999.0))
 
+# Global UI reference for macOS native toolbar callbacks
+when defined(macosx):
+  var gUIInstance: UI = nil
+  
+  proc toolbarScanCallback() {.cdecl.} =
+    if gUIInstance != nil and gUIInstance.appState == asScan:
+      gUIInstance.scanAll()
+  
+  proc toolbarCleanCallback() {.cdecl.} =
+    if gUIInstance != nil and gUIInstance.appState == asClean:
+      gUIInstance.cleanAll()
+
 proc newUI*(width, height: int32): UI =
   ## Create a new UI instance with GLFW window and NanoVG context
   result = UI(
@@ -238,6 +250,16 @@ proc newUI*(width, height: int32): UI =
   # Create window using glfw_nanovg wrapper
   result.window = glfw_nanovg.createWindow(width, height, "MacDevCleaner", resizable = true)
   result.window.setupCallbacks()
+
+  # Setup native macOS toolbar
+  when defined(macosx):
+    gUIInstance = result
+    let nativeHandle = result.window.getNativeHandle()
+    if nativeHandle != nil:
+      setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback))
+      info "Native toolbar setup complete"
+    else:
+      warn "Failed to get native window handle for toolbar"
 
   # Initialize tasks
   result.initTasks()
