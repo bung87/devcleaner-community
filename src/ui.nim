@@ -102,6 +102,7 @@ type
     detected: bool
     task: Task
     expanded: bool
+    fadeOutAnim: float32  # 0.0 = visible, 1.0 = fully faded, -1.0 = not fading
 
   ButtonState = enum
     bsNormal
@@ -367,6 +368,7 @@ proc initTasks*(ui: UI) =
             if app.name == state.app:
               if state.total == 0:
                 ui.apps[i].status = "Nothing found"
+                ui.apps[i].fadeOutAnim = 0.0  # Start fade-out animation
               else:
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
               break
@@ -378,7 +380,19 @@ proc initTasks*(ui: UI) =
               break
           ui.diskInfo = getDiskSpaceInfo()
 
-    ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task))
+    ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task, fadeOutAnim: -1.0))
+
+proc updateFadeOutAnimations(ui: UI) =
+  ## Update fade-out animations and remove completed ones
+  var i = 0
+  while i < ui.apps.len:
+    if ui.apps[i].fadeOutAnim >= 0.0:
+      ui.apps[i].fadeOutAnim += 0.05  # Fade speed
+      if ui.apps[i].fadeOutAnim >= 1.0:
+        # Remove from list when fully faded
+        ui.apps.delete(i)
+        continue
+    i += 1
 
 proc scanAll*(ui: UI) =
   ui.appState = asScanning
@@ -534,13 +548,25 @@ proc drawAppList(ui: UI) =
   let statusX = nameX + maxNameWidth + 20.0 * s  # 20px gap after longest name
 
   for i, app in ui.apps:
+    # Skip rendering if fully faded out
+    if app.fadeOutAnim >= 1.0:
+      continue
+    
+    # Calculate fade-out scale (1.0 -> 0.0)
+    let fadeScale = if app.fadeOutAnim >= 0.0: 1.0 - app.fadeOutAnim else: 1.0
+    
     let y = currentY
     let rowCenterY = y + itemHeight / 2  # Center of the row
+    
+    # Apply fade-out to row height
+    let currentItemHeight = itemHeight * fadeScale
+    if currentItemHeight < 1.0:
+      continue  # Too small to render
 
     # Draw alternating row background for macOS-style - full height, no gaps
     if i mod 2 == 0:
       ctx.fillStyle = ui.theme.rowBackgroundAlt
-      ctx.fillRect(margin + 2.0 * s, y, containerWidth - 4.0 * s, itemHeight)
+      ctx.fillRect(margin + 2.0 * s, y, containerWidth - 4.0 * s, currentItemHeight)
 
     # Draw arrow toggle (only show if scan is done and has cache items)
     # Icon is ui.iconSize x ui.iconSize, so center it vertically: rowCenterY - ui.iconSize/2
@@ -580,14 +606,14 @@ proc drawAppList(ui: UI) =
       drawTrashIcon(ui, margin + containerWidth - 62.0 * s, rowCenterY - ui.iconSize.float32 / 2, isTrashHovered)
 
     # Draw subtle separator line - macOS style (very light)
-    # Draw at the bottom of the current row (at y + itemHeight)
-    if i < ui.apps.len - 1:
+    # Draw at the bottom of the current row (at y + currentItemHeight)
+    if i < ui.apps.len - 1 and fadeScale > 0.5:  # Only draw separator if not fading out too much
       ctx.strokeStyle = ui.theme.separator
       ctx.lineWidth = 0.5 * s
-      ctx.strokeSegment(segment(vec2(margin + 15.0 * s, y + itemHeight), vec2(margin + containerWidth - 15.0 * s, y + itemHeight)))
+      ctx.strokeSegment(segment(vec2(margin + 15.0 * s, y + currentItemHeight), vec2(margin + containerWidth - 15.0 * s, y + currentItemHeight)))
 
     # Move to next row position
-    currentY += itemHeight
+    currentY += currentItemHeight
 
     # Draw expanded details if expanded
     # Apple HIG: Footnote 10pt for detailed info
@@ -958,6 +984,9 @@ proc draw*(ui: UI) =
 
   # Update about dialog animation
   ui.updateAboutDialogAnimation()
+
+  # Update fade-out animations for apps with "Nothing found" status
+  ui.updateFadeOutAnimations()
 
   ui.drawBackground()
   ui.drawDiskInfo()
