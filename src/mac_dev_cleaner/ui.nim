@@ -231,6 +231,9 @@ proc newUI*(width, height: int32): UI =
   else:
     info "Disk icon loaded", path = iconPath, width = result.diskIcon.width, height = result.diskIcon.height
 
+  # Initialize disk info (no scan needed)
+  result.diskInfo = getDiskSpaceInfo()
+
   info "UI initialized", width = width, height = height
 
 proc destroyUI*(ui: UI) =
