@@ -147,6 +147,21 @@ proc drawChevronDown*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) 
   win.lineTo(x + 18*s, y + 9*s)
   win.stroke()
 
+proc drawChevronRight*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+  ## Draw a chevron right icon at position (x, y)
+  let s = size / 24.0
+  
+  win.strokeColor(col)
+  win.strokeWidth(2.0 * s)
+  win.lineCap(1)  # Round
+  win.lineJoin(0)  # Round
+  
+  win.beginPath()
+  win.moveTo(x + 9*s, y + 6*s)
+  win.lineTo(x + 15*s, y + 12*s)
+  win.lineTo(x + 9*s, y + 18*s)
+  win.stroke()
+
 proc initTasks(ui: UI) =
   ## Initialize tasks from config file
   let configs = loadConfigFile(ConfigPath)
@@ -358,12 +373,41 @@ proc drawAppList(ui: UI) =
       let chevronColor = if ui.hoverArrowIndex == i: ui.theme.accent else: ui.theme.textMuted
       
       win.drawTrashIcon(trashX, iconY, 20.0 * s, trashColor)
-      win.drawChevronDown(chevronX, iconY, 20.0 * s, chevronColor)
+      # Show different chevron based on expanded state
+      if app.expanded:
+        win.drawChevronDown(chevronX, iconY, 20.0 * s, chevronColor)
+      else:
+        win.drawChevronRight(chevronX, iconY, 20.0 * s, chevronColor)
       
       # Draw expanded details if expanded
       if app.expanded and app.task.cache.len > 0:
         let expandedY = currentY + currentItemHeight
         let expandedItemHeight = 22.0 * s
+        let detailFontSize = 11.0 * s
+        let pathStartX = margin + 30.0 * s
+        let sizePadding = 20.0 * s
+        
+        # First pass: find the longest path text and prepare display paths
+        var maxPathWidth: float32 = 0.0
+        var displayPaths: seq[string] = @[]
+        var sizeTexts: seq[string] = @[]
+        
+        for entry in app.task.cache:
+          let sizeText = fileSizeHumanReadable(entry.size)
+          sizeTexts.add(sizeText)
+          
+          # Truncate path if too long
+          var displayPath = entry.dir
+          if displayPath.len > 50:
+            displayPath = "..." & displayPath[^47..^1]
+          displayPaths.add(displayPath)
+          
+          let pathWidth = win.measureText(displayPath, detailFontSize, "default")
+          if pathWidth > maxPathWidth:
+            maxPathWidth = pathWidth
+        
+        # Calculate size column X position (aligned after longest path)
+        let sizeColumnX = pathStartX + maxPathWidth + sizePadding
         
         # Draw separator line
         win.strokeColor(ui.theme.separator)
@@ -373,20 +417,11 @@ proc drawAppList(ui: UI) =
         win.lineTo(w - margin - 15.0 * s, expandedY)
         win.stroke()
         
+        # Second pass: draw paths and sizes with alignment
         var detailY = expandedY + 4.0 * s
-        for entry in app.task.cache:
-          # Draw cache entry path and size
-          let entryText = entry.dir
-          let sizeText = fileSizeHumanReadable(entry.size)
-          
-          # Truncate path if too long
-          let maxPathWidth = containerWidth - 150.0 * s
-          var displayPath = entryText
-          if displayPath.len > 50:
-            displayPath = "..." & displayPath[^47..^1]
-          
-          win.drawText(margin + 30.0 * s, detailY + expandedItemHeight / 2, displayPath, 11.0 * s, "default", ui.theme.textSecondary)
-          win.drawText(w - margin - 80.0 * s, detailY + expandedItemHeight / 2, sizeText, 11.0 * s, "default", ui.theme.textMuted)
+        for i in 0 ..< app.task.cache.len:
+          win.drawText(pathStartX, detailY + expandedItemHeight / 2, displayPaths[i], detailFontSize, "default", ui.theme.textSecondary)
+          win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, sizeTexts[i], detailFontSize, "default", ui.theme.textMuted)
           
           detailY += expandedItemHeight
         
@@ -738,7 +773,11 @@ proc updateButtonState(ui: UI) =
           # Toggle expanded state
           ui.apps[i].expanded = not ui.apps[i].expanded
     
+    # Calculate next item Y position, accounting for expanded state
     currentY += currentItemHeight
+    if app.expanded and app.task != nil and app.task.cache.len > 0:
+      let expandedItemHeight = 22.0 * s
+      currentY += (app.task.cache.len.float32 * expandedItemHeight) + 8.0 * s
   
   # Reset hover indices if not over list items
   if not overListItem:
