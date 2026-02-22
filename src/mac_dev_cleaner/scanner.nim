@@ -1,6 +1,6 @@
 import std/[os, strutils, options, times, pathnorm]
 import nregex, chronicles
-import types, config_loader, task, utils, constants
+import ./[types, config_loader, task, utils, constants]
 
 # Thread-local scan timing tracking
 type

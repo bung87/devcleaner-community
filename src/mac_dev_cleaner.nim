@@ -1,4 +1,4 @@
-import src/ui
+import mac_dev_cleaner/ui
 import std/[times, os, monotimes]
 
 proc main() =

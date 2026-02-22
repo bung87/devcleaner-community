@@ -107,7 +107,7 @@ proc ofYaml(n: YNode; t: typedesc[ThemeConfig]): ThemeConfig =
   if darkNode.kind != ynNil:
     result.darkTheme = ofYaml(darkNode, ThemeColors)
 
-const ColorsYamlContent = staticRead(os.parentDir(os.parentDir(currentSourcePath())) / "config" / "colors.yaml")
+const ColorsYamlContent = staticRead(os.parentDir(os.parentDir(os.parentDir(currentSourcePath()))) / "config" / "colors.yaml")
 
 var themeConfig*: ThemeConfig
 var currentThemeColors*: ptr ThemeColors

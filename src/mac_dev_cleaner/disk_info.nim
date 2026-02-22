@@ -1,5 +1,5 @@
 import psutil
-import filesize
+import ./filesize
 import chronicles
 
 type

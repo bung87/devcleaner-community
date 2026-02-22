@@ -4,7 +4,7 @@ import glfw/wrapper as glfwWrapper
 import nanovg
 import nanovg/wrapper as nvgWrapper
 import pixie except Color
-import fonts
+import ./fonts
 
 export glfwWrapper
 export Color
@@ -277,6 +277,14 @@ proc drawRoundedRect*(win: GNVGWindow, x, y, w, h, r: float32, color: Color) =
   win.vg.beginPath()
   win.vg.roundedRect(x, y, w, h, r)
   win.vg.fillColor(color)
+  win.vg.fill()
+
+proc drawRoundedRectGradient*(win: GNVGWindow, x, y, w, h, r: float32, colorTop, colorBottom: Color) =
+  ## Draw a rounded rectangle with vertical gradient fill
+  win.vg.beginPath()
+  win.vg.roundedRect(x, y, w, h, r)
+  let paint = win.vg.linearGradient(x, y, x, y + h, colorTop, colorBottom)
+  win.vg.fillPaint(paint)
   win.vg.fill()
 
 proc drawRoundedRectVarying*(win: GNVGWindow, x, y, w, h: float32,

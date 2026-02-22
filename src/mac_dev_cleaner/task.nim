@@ -1,5 +1,5 @@
 import std/os
-import filesize, types
+import ./[filesize, types]
 import chronicles
 
 # -----------------------------------------------------------------------------

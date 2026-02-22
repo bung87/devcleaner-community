@@ -1,7 +1,7 @@
 import os
 import options
-import types
-import getattrlistbulk
+import ./types
+import ./getattrlistbulk
 
 let userHome* = getHomeDir()
 
@@ -14,8 +14,15 @@ proc shouldShowDirective*(config: TaskConfig): bool =
     # Project directives: show if bin exists (when specified)
     if config.bin.len > 0:
       return findExe(config.bin).len > 0
-    # No bin specified - show if has search config (for cache scanning)
-    return config.search.isSome
+    
+    # No bin specified - check if search base directory exists
+    if config.search.isSome:
+      let searchConfig = config.search.get()
+      # Expand tilde to home directory
+      let basePath = expandTilde(searchConfig.base)
+      return dirExists(basePath)
+    
+    return false
 
 proc filesInDirectory*(dir: string): seq[string] =
   result = @[]

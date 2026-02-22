@@ -1,13 +1,13 @@
 import std/[os, options]
 import scfg
-import types
+import ./types
 
 ## Compile-time embedded config for distribution
 ## Falls back to filesystem path for development
-const BuiltinConfigContent* = staticRead("../config/builtin.scfg")
+const BuiltinConfigContent* = staticRead("../../config/builtin.scfg")
 
 ## Path for development/testing (may not exist in release builds)
-const ConfigPath* = currentSourcePath.parentDir / ".." / "config" / "builtin.scfg"
+const ConfigPath* = currentSourcePath.parentDir / ".." / ".." / "config" / "builtin.scfg"
 
 proc parseSearchType(s: string): SearchType =
   case s
