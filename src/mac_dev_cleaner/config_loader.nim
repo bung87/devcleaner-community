@@ -1,4 +1,4 @@
-import std/[os, options]
+import std/[os, options, streams]
 import scfg
 import ./types
 
@@ -8,6 +8,13 @@ const BuiltinConfigContent* = staticRead("../../config/builtin.scfg")
 
 ## Path for development/testing (may not exist in release builds)
 const ConfigPath* = currentSourcePath.parentDir / ".." / ".." / "config" / "builtin.scfg"
+
+## Custom Directive type to represent parsed scfg structure
+type
+  Directive* = ref object
+    name*: string
+    params*: seq[string]
+    children*: seq[Directive]
 
 proc parseSearchType(s: string): SearchType =
   case s
@@ -176,15 +183,40 @@ proc parseTaskConfig(directive: Directive, configType: ConfigType = ctProject): 
       result.search = some(parseSearchConfig(child))
     else: discard
 
+## Parse scfg content using the new event-based API
+proc readScfg*(content: string): seq[Directive] =
+  ## Parse scfg string and return a sequence of Directive objects
+  result = @[]
+  var stack: seq[Directive] = @[]
+  let stream = newStringStream(content)
+  defer: stream.close()
+
+  for event in parse_scfg(stream):
+    case event.kind
+    of evt_start:
+      let directive = Directive(
+        name: event.name,
+        params: event.params,
+        children: @[]
+      )
+      if stack.len == 0:
+        result.add(directive)
+      else:
+        stack[^1].children.add(directive)
+      if event.has_block:
+        stack.add(directive)
+    of evt_end:
+      if event.has_block:
+        discard stack.pop()
+
 proc loadConfigFile*(path: string): seq[TaskConfig] =
   ## Load config from filesystem path (for development/testing)
   result = @[]
   let content = readFile(path)
-  let directives = read_scfg(content)
+  let directives = readScfg(content)
   for directive in directives:
     case directive.name
     of "project":
       result.add(parseTaskConfig(directive, ctProject))
     of "system":
       result.add(parseTaskConfig(directive, ctSystem))
-
