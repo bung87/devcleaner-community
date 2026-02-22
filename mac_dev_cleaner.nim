@@ -1,5 +1,5 @@
 import src/ui
-import std/[times, os]
+import std/[times, os, monotimes]
 import windy
 
 proc main() =
@@ -20,31 +20,26 @@ proc main() =
   # Main loop with frame rate limiting to reduce CPU usage
   const targetFPS = 30  # Lower FPS when idle to save CPU
   const activeFPS = 60  # Higher FPS during animations
-  const frameTime = 1.0 / targetFPS
-  const activeFrameTime = 1.0 / activeFPS
-
-  var lastFrameTime = epochTime()
+  const frameTimeMs = 1000 / targetFPS  # 33.33ms for 30 FPS
+  const activeFrameTimeMs = 1000 / activeFPS  # 16.67ms for 60 FPS
 
   while not ui.window.closeRequested():
-    let frameStart = epochTime()
-    
+    let frameStart = getMonoTime()
+
     windy.pollEvents()
     ui.draw()
 
     # Frame rate limiting to prevent high CPU usage
-    let currentTime = epochTime()
-    let elapsed = currentTime - frameStart
-    
+    let elapsedMs = (getMonoTime() - frameStart).inMilliseconds.float
+
     # Use shorter frame time if about dialog is animating or scanning
     let isActive = ui.isAboutDialogAnimating() or ui.isScanning()
-    let targetFrameTime = if isActive: activeFrameTime else: frameTime
-    
-    if elapsed < targetFrameTime:
-      let sleepMs = int((targetFrameTime - elapsed) * 1000)
+    let targetMs = if isActive: activeFrameTimeMs else: frameTimeMs
+
+    if elapsedMs < targetMs:
+      let sleepMs = int(targetMs - elapsedMs)
       if sleepMs > 1:
         sleep(sleepMs)
-    
-    lastFrameTime = epochTime()
 
 when isMainModule:
   main()
