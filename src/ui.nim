@@ -374,9 +374,10 @@ proc initTasks*(ui: UI) =
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
               break
           
-          # Assign staggered delays (300ms = 0.3s per item)
+          # Assign sequential delays: each item starts after previous one finishes
+          # Animation duration: 400ms, so delay = 0.4s * index
           for j, idx in needFadeOut:
-            ui.apps[idx].fadeOutAnim = -0.3 * j.float32  # Negative = delay in seconds
+            ui.apps[idx].fadeOutAnim = -0.4 * j.float32  # 400ms apart for sequential effect
           
           ui.diskInfo = getDiskSpaceInfo()
         of ttClean:
@@ -406,8 +407,9 @@ proc updateFadeOutAnimations(ui: UI) =
       if ui.apps[i].fadeOutAnim >= 0.0:
         ui.apps[i].fadeOutAnim = 0.0  # Start fade
     elif anim >= 0.0 and anim < 1.0:
-      # Active fading
-      ui.apps[i].fadeOutAnim += 0.05  # Fade speed
+      # Active fading - 400ms duration at 60fps = ~24 frames
+      # 1.0 / 24 = 0.042, using 0.04 for smooth 400ms fade
+      ui.apps[i].fadeOutAnim += 0.04
       if ui.apps[i].fadeOutAnim >= 1.0:
         # Remove from list when fully faded
         ui.apps.delete(i)
@@ -572,9 +574,14 @@ proc drawAppList(ui: UI) =
     if app.fadeOutAnim >= 1.0:
       continue
     
-    # Calculate fade-out scale (1.0 -> 0.0)
+    # Calculate fade-out scale (1.0 -> 0.0) with ease-out curve
     # -999.0 = inactive (no fade), negative = delay, 0.0-1.0 = fading
-    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0: 1.0 else: 1.0 - app.fadeOutAnim
+    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0:
+      1.0
+    else:
+      # Ease-out: fast start, slow end. Formula: 1 - (1 - t)^2
+      let t = app.fadeOutAnim
+      1.0 - (1.0 - t) * (1.0 - t)
     
     let y = currentY
     let rowCenterY = y + itemHeight / 2  # Center of the row
