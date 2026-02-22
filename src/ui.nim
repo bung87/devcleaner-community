@@ -34,7 +34,7 @@ proc checkJetBrainsCacheExists(name, pattern: string): bool =
   # Check each directory against the regex
   for kind, path in walkDir(baseDir):
     if kind == pcDir:
-      let dirName = extractFilename(path)
+      let dirName = lastPathPart(path)
       var m: RegexMatch
       if nregex.find(dirName, re, m):
         return true
