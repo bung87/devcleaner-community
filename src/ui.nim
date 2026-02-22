@@ -579,9 +579,10 @@ proc drawAppList(ui: UI) =
     let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0:
       1.0
     else:
-      # Ease-out: fast start, slow end. Formula: 1 - (1 - t)^2
-      let t = app.fadeOutAnim
-      1.0 - (1.0 - t) * (1.0 - t)
+      # Ease-out: fast start, slow end. Formula: (1 - t) * (1 - t)
+      # When t=0, scale=1 (full height); when t=1, scale=0 (gone)
+      let t = 1.0 - app.fadeOutAnim  # Invert: t goes from 1 to 0
+      t * t
     
     let y = currentY
     let rowCenterY = y + itemHeight / 2  # Center of the row
