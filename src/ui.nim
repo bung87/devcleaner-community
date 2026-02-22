@@ -18,17 +18,25 @@ const JetBrainsIDENames = [
 ]
 
 proc checkJetBrainsCacheExists(name, pattern: string): bool =
-  ## Check if any directory matching the pattern exists in JetBrains cache
-  ## Pattern comes from builtin.scfg (e.g., "IntelliJIdea.*")
+  ## Check if any directory matching the regex pattern exists in JetBrains cache
+  ## Uses same regex matching as scanner.nim for consistency
   let baseDir = expandTilde("~/Library/Caches/JetBrains")
   if not dirExists(baseDir):
     return false
-  # Convert regex pattern to prefix for simple matching (e.g., "IntelliJIdea.*" -> "IntelliJIdea")
-  let prefix = pattern.split(".")[0]
+  
+  # Compile regex pattern (same as scanner.nim)
+  var re: Regex
+  try:
+    re = nregex.re(pattern)
+  except CatchableError:
+    return false
+  
+  # Check each directory against the regex
   for kind, path in walkDir(baseDir):
     if kind == pcDir:
       let dirName = extractFilename(path)
-      if dirName.startsWith(prefix):
+      var m: RegexMatch
+      if nregex.find(dirName, re, m):
         return true
   return false
 
