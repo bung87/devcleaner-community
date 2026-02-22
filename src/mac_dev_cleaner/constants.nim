@@ -9,6 +9,7 @@ const Version* = NimbleContent.newStringStream.loadConfig.getSectionValue("", "v
 const MetaFile = ProjectDir / "nimpacker" / "meta.nims"
 const MetaContent = staticRead(MetaFile)
 const Copyright* = MetaContent.newStringStream.loadConfig.getSectionValue("", "copyright")
+const AppName* = MetaContent.newStringStream.loadConfig.getSectionValue("", "productName")
 
 const SkipDirs* = [
   "~/Downloads",
