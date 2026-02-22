@@ -11,17 +11,39 @@ proc shouldShowDirective*(config: TaskConfig): bool =
     # System directives always show
     return true
   of ctProject:
-    # Project directives: show if bin exists (when specified)
+    # Project directives: show if any bin exists (when specified)
     if config.bin.len > 0:
       return findExe(config.bin).len > 0
-    
-    # No bin specified - check if search base directory exists
+
+    # Check multiple bins - show if any exists
+    if config.bins.len > 0:
+      for bin in config.bins:
+        if findExe(bin).len > 0:
+          return true
+      return false
+
+    # No bin specified - check search configuration
     if config.search.isSome:
       let searchConfig = config.search.get()
-      # Expand tilde to home directory
+
+      # For static searches, check if any static directory exists
+      if searchConfig.searchType == stStatic:
+        # Check static dirs
+        for dir in searchConfig.staticDirs:
+          let expanded = expandTilde(dir)
+          if dirExists(expanded):
+            return true
+        # Check dynamic dirs
+        for dyn in searchConfig.dynamicDirs:
+          let base = expandTilde(dyn.base)
+          if dirExists(base):
+            return true
+        return false
+
+      # For other search types, check if base directory exists
       let basePath = expandTilde(searchConfig.base)
       return dirExists(basePath)
-    
+
     return false
 
 proc filesInDirectory*(dir: string): seq[string] =
@@ -41,8 +63,4 @@ proc directorySize*(dir: string): int64 =
   # Use getattrlistbulk for high-performance bulk metadata retrieval on macOS
   # This reduces syscalls from ~20,000 to ~12 for a directory with 10,000 files
   result = directorySizeBulk(dir)
-
-proc directorySizeSync*(dir: string): int64 =
-  result = directorySize(dir)
-
 

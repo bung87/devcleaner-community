@@ -179,6 +179,9 @@ proc parseTaskConfig(directive: Directive, configType: ConfigType = ctProject): 
     of "bin":
       if child.params.len > 0:
         result.bin = child.params[0]
+    of "bins":
+      # Multiple binaries - any match will show the app
+      result.bins = child.params
     of "search":
       result.search = some(parseSearchConfig(child))
     else: discard

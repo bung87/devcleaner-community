@@ -38,6 +38,7 @@ type
     icon*: string
     tool*: string
     bin*: string
+    bins*: seq[string]  # Multiple binaries to check (any match will show the app)
     search*: Option[SearchConfig]
 
 proc newTaskConfig*(name: string, configType: ConfigType = ctProject): TaskConfig =
