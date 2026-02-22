@@ -4,15 +4,14 @@ version       = "0.1.0"
 author        = "Your Name"
 description   = "MacDevCleaner rewritten in Nim with GLFW and NanoVG"
 license       = "MIT"
-
+bin           = @["mac_dev_cleaner"]
 # Dependencies
 
 requires "nim >= 2.0.0"
-requires "glfw"
-requires "nanovg"
+requires "glfw" # glfw ─── nimterop ─── tree-sitter (for parsing C headers)
+requires "nanovg" # nanovg ─── nimterop ─── tree-sitter (for parsing C headers)
 requires "pixie"
 requires "chroma"
-requires "opengl"
 requires "nregex"
 requires "https://github.com/heuer/scfg-nim"
 requires "https://github.com/juancarlospaco/psutil-nim"

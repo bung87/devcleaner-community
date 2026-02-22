@@ -17,3 +17,5 @@ htmldocs/
 *.bck
 * - Copy.*
 * - Copy (?).*
+
+*.out
