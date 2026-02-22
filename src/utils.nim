@@ -1,4 +1,5 @@
 import os
+import options
 import types
 import getattrlistbulk
 
@@ -13,7 +14,8 @@ proc shouldShowDirective*(config: TaskConfig): bool =
     # Project directives: show if bin exists (when specified)
     if config.bin.len > 0:
       return findExe(config.bin).len > 0
-    return false
+    # No bin specified - show if has search config (for cache scanning)
+    return config.search.isSome
 
 proc filesInDirectory*(dir: string): seq[string] =
   result = @[]
