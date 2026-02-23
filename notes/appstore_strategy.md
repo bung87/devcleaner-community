@@ -1,4 +1,4 @@
-# MacDevCleaner - App Store Strategy Notes
+# Mac Dev Cleaner - App Store Strategy Notes
 
 ## App Store Viability: ✅ Good Candidate
 

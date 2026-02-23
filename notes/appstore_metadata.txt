@@ -1,17 +1,17 @@
 TITLE (30 characters max):
-MacDevCleaner: Disk Clean
+Mac Dev Cleaner: Disk Clean
 
 SUBTITLE (30 characters max):
 Clean Deps & Caches, Free Space
 
 APP NAME (50 characters max):
-MacDevCleaner - Developer Disk Cleaner
+Mac Dev Cleaner - Developer Disk Cleaner
 
 PROMOTIONAL TEXT (170 characters max):
-Reclaim gigabytes of disk space instantly! MacDevCleaner scans and safely removes build artifacts, dependencies, and system caches from your development projects.
+Reclaim gigabytes of disk space instantly! Mac Dev Cleaner scans and safely removes build artifacts, dependencies, and system caches from your development projects.
 
 DESCRIPTION (4000 characters max):
-MacDevCleaner is the essential disk cleaning tool for macOS developers. Automatically detect and remove build artifacts, dependency directories, and cache files that consume valuable disk space.
+Mac Dev Cleaner is the essential disk cleaning tool for macOS developers. Automatically detect and remove build artifacts, dependency directories, and cache files that consume valuable disk space.
 
 FEATURES:
 
@@ -54,7 +54,7 @@ Safely clean system-wide caches:
 - Fast scanning with native performance
 - Real-time size calculation
 
-WHY MACDEVCLEANER?
+WHY Mac Dev Cleaner?
 
 Development projects accumulate gigabytes of files over time:
 - A single `node_modules` directory can exceed 1GB
@@ -62,13 +62,13 @@ Development projects accumulate gigabytes of files over time:
 - Python virtual environments multiply across projects
 - Rust `target` directories grow to several GB per project
 
-MacDevCleaner intelligently identifies these files and helps you reclaim disk space safely. With support for 15+ development environments, it's the one tool every developer needs.
+Mac Dev Cleaner intelligently identifies these files and helps you reclaim disk space safely. With support for 15+ development environments, it's the one tool every developer needs.
 
 REQUIREMENTS:
 macOS 10.14 or later
 
 PRIVACY:
-MacDevCleaner operates entirely on your device. No data is collected or transmitted. Your files remain private and secure.
+Mac Dev Cleaner operates entirely on your device. No data is collected or transmitted. Your files remain private and secure.
 
 KEYWORDS (100 characters max):
 disk cleaner, developer tools, cache cleaner, free space, Xcode cleanup, node cleaner, mac cleanup
@@ -78,10 +78,10 @@ Primary: Developer Tools
 Secondary: Utilities
 
 COPYRIGHT:
-© 2024 MacDevCleaner
+© 2024 Mac Dev Cleaner
 
 CONTACT:
-support@macdevcleaner.app
+support@Mac Dev Cleaner.app
 
 WEBSITE:
-https://macdevcleaner.app
+https://Mac Dev Cleaner.app
