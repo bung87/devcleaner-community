@@ -1,5 +1,5 @@
-import std/[times, sets]
-import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar]
+import std/[times, sets,os]
+import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts]
 import chronicles
 import pixie except Color
 import nanovg
@@ -169,6 +169,7 @@ proc drawChevronRight*(win: Window, x, y, size: float32, col: glfw_nanovg.Color)
 proc initTasks(ui: UI) =
   ## Initialize tasks from pre-parsed builtin configs
   let builtinConfigs = parseConfig(BuiltinConfigContent)
+
   for config in builtinConfigs:
     if not shouldShowDirective(config):
       continue
@@ -254,7 +255,7 @@ proc newUI*(width, height: int32): UI =
   result.theme = getCurrentTheme()
 
   # Create window using glfw_nanovg wrapper
-  result.window = glfw_nanovg.createWindow(width, height, "MacDevCleaner", resizable = true)
+  result.window = glfw_nanovg.createWindow(width, height, AppName, resizable = true)
   result.window.setupCallbacks()
 
   # Setup native macOS toolbar
@@ -270,13 +271,11 @@ proc newUI*(width, height: int32): UI =
   # Initialize tasks
   result.initTasks()
 
+
   # Load disk icon
-  let iconPath = "assets/icons/Disk-HD-Apple-icon.png"
+  let iconPath = getAppAssetsDir() / "/icons/Disk-HD-Apple-icon.png"
   result.diskIcon = result.window.loadImage(iconPath)
-  if result.diskIcon.isNil:
-    warn "Failed to load disk icon"
-  else:
-    info "Disk icon loaded"
+  assert not result.diskIcon.isNil
 
   # Initialize disk info (no scan needed)
   result.diskInfo = getDiskSpaceInfo()
@@ -380,7 +379,7 @@ proc drawAppList(ui: UI) =
       win.fill()
 
     # Draw app name
-    win.drawText(margin + 15.0 * s, currentY + currentItemHeight / 2 + 4.0 * s, app.name, 13.0 * s, "default", ui.theme.textPrimary)
+    win.drawText(margin + 15.0 * s, currentY + currentItemHeight / 2 + 4.0 * s, app.name, 13.0 * s, ifRegular, ui.theme.textPrimary)
 
     # Draw status based on state
     let statusX = margin + 120.0 * s
@@ -388,7 +387,7 @@ proc drawAppList(ui: UI) =
     
     if app.task != nil and app.task.isScanning:
       # Show "scanning..." with spinner
-      win.drawText(statusX, statusY + 3.0 * s, "scanning...", 12.0 * s, "default", ui.theme.textMuted)
+      win.drawText(statusX, statusY + 3.0 * s, "scanning...", 12.0 * s, ifRegular, ui.theme.textMuted)
       # Draw spinner
       let spinnerX = statusX + 70.0 * s
       let spinnerY = statusY - 6.0 * s
@@ -396,14 +395,14 @@ proc drawAppList(ui: UI) =
       win.drawSpinner(spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
     elif app.status == "Nothing found":
       # Show "Nothing found" in muted color
-      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, "default", ui.theme.textMuted)
+      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, ifRegular, ui.theme.textMuted)
     elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
       # Show cache size - calculate total from cache entries
       var totalSize: int64 = 0
       for entry in app.task.cache:
         totalSize += entry.size
       let sizeText = fileSizeHumanReadable(totalSize)
-      win.drawText(statusX, statusY + 3.0 * s, sizeText, 12.0 * s, "default", ui.theme.textPrimary)
+      win.drawText(statusX, statusY + 3.0 * s, sizeText, 12.0 * s, ifRegular, ui.theme.textPrimary)
       
       # Draw trash icon and chevron on the right
       let iconY = currentY + currentItemHeight / 2 - 10.0 * s
@@ -448,7 +447,7 @@ proc drawAppList(ui: UI) =
               displayPath = "..." & displayPath[^47..^1]
             ui.apps[i].cachedDisplayPaths.add(displayPath)
             
-            let pathWidth = win.measureText(displayPath, detailFontSize, "default")
+            let pathWidth = win.measureText(displayPath, detailFontSize, ifRegular)
             if pathWidth > ui.apps[i].cachedMaxPathWidth:
               ui.apps[i].cachedMaxPathWidth = pathWidth
         
@@ -466,14 +465,14 @@ proc drawAppList(ui: UI) =
         # Draw paths and sizes with alignment using cached values
         var detailY = expandedY + 4.0 * s
         for j in 0 ..< ui.apps[i].cachedDisplayPaths.len:
-          win.drawText(pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, "default", ui.theme.textSecondary)
-          win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, "default", ui.theme.textMuted)
+          win.drawText(pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, ifRegular, ui.theme.textSecondary)
+          win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, ifRegular, ui.theme.textMuted)
           
           detailY += expandedItemHeight
         
         currentY += (app.task.cache.len.float32 * expandedItemHeight) + 8.0 * s
     elif app.status.len > 0:
-      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, "default", ui.theme.textMuted)
+      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, ifRegular, ui.theme.textMuted)
 
     # Draw separator line between items (except for last)
     if i < ui.apps.len - 1 and app.fadeOutAnim < 1.0:
@@ -486,224 +485,6 @@ proc drawAppList(ui: UI) =
       win.stroke()
 
     currentY += currentItemHeight
-
-proc drawDiskInfo(ui: UI) =
-  ## Draw disk space information with Storage header
-  let win = ui.window
-  let w = ui.fbWidth.float32
-  let s = ui.scale
-  let margin = 40.0 * s
-
-  # Draw "Storage" header (aligned with disk icon left edge)
-  win.drawText(margin, 35.0 * s, "Storage", 18.0 * s, "default", ui.theme.textSecondary)
-
-  # Draw disk icon if loaded
-  if not ui.diskIcon.isNil:
-    let iconSize = 48.0 * s
-    let iconX = margin
-    let iconY = 55.0 * s
-    win.drawImage(ui.diskIcon, iconX, iconY, iconSize, iconSize)
-
-  # Draw disk info text (to the right of icon)
-  let textX = margin + 60.0 * s
-  let totalText = "Total: " & fileSizeHumanReadable(ui.diskInfo.total)
-  let freeText = "Free: " & fileSizeHumanReadable(ui.diskInfo.free)
-  win.drawText(textX, 70.0 * s, totalText, 14.0 * s, "default", ui.theme.textSecondary)
-  win.drawText(textX, 90.0 * s, freeText, 14.0 * s, "default", ui.theme.textSecondary)
-
-proc drawMainButton(ui: UI) =
-  ## Draw the main scan/clean button (centered horizontally)
-  let win = ui.window
-  let w = ui.fbWidth.float32
-  let s = ui.scale
-
-  let btnW = 120.0 * s
-  let btnH = 36.0 * s
-  let btnX = w / 2 - btnW / 2
-  let btnY = 70.0 * s
-
-  # Draw button background with gradient
-  let (btnColorTop, btnColorBottom) = case ui.buttonState
-    of bsNormal:
-      # Create lighter top color for gradient effect
-      let top = glfw_nanovg.Color(
-        r: min(1.0, ui.theme.buttonBackground.r + 0.1),
-        g: min(1.0, ui.theme.buttonBackground.g + 0.1),
-        b: min(1.0, ui.theme.buttonBackground.b + 0.1),
-        a: ui.theme.buttonBackground.a
-      )
-      (top, ui.theme.buttonBackground)
-    of bsHover:
-      let top = glfw_nanovg.Color(
-        r: min(1.0, ui.theme.buttonBackgroundHover.r + 0.1),
-        g: min(1.0, ui.theme.buttonBackgroundHover.g + 0.1),
-        b: min(1.0, ui.theme.buttonBackgroundHover.b + 0.1),
-        a: ui.theme.buttonBackgroundHover.a
-      )
-      (top, ui.theme.buttonBackgroundHover)
-    of bsPressed:
-      let top = glfw_nanovg.Color(
-        r: min(1.0, ui.theme.buttonBackgroundPressed.r + 0.1),
-        g: min(1.0, ui.theme.buttonBackgroundPressed.g + 0.1),
-        b: min(1.0, ui.theme.buttonBackgroundPressed.b + 0.1),
-        a: ui.theme.buttonBackgroundPressed.a
-      )
-      (top, ui.theme.buttonBackgroundPressed)
-
-  win.drawRoundedRectGradient(btnX, btnY, btnW, btnH, 6.0 * s, btnColorTop, btnColorBottom)
-
-  # Draw button text
-  let btnText = case ui.appState
-    of asScan: "Scan"
-    of asScanning: "Scanning..."
-    of asClean: "Clean"
-
-  win.drawText(btnX + btnW / 2, btnY + btnH / 2, btnText, 14.0 * s, "default", ui.theme.textPrimary, alignCenter = true)
-
-proc drawAboutDialog(ui: UI) =
-  ## Draw the About dialog
-  if ui.aboutDialog == adsHidden:
-    return
-
-  let win = ui.window
-  let w = ui.fbWidth.float32
-  let h = ui.fbHeight.float32
-  let s = ui.scale
-
-  # Dialog dimensions
-  let dialogW = 320.0 * s
-  let dialogH = 200.0 * s
-  let dialogX = (w - dialogW) / 2
-  let dialogY = (h - dialogH) / 2
-  let cornerRadius = 12.0 * s
-
-  # Draw semi-transparent overlay
-  let alpha = ui.aboutDialogAnim * ui.theme.overlay.a
-  let overlayColor = glfw_nanovg.Color(r: ui.theme.overlay.r, g: ui.theme.overlay.g, b: ui.theme.overlay.b, a: alpha)
-  win.fillColor(overlayColor)
-  win.beginPath()
-  win.rect(0, 0, w, h)
-  win.fill()
-
-  # Draw dialog background with shadow
-  let shadowOffset = 4.0 * s * ui.aboutDialogAnim
-  win.fillColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * ui.aboutDialogAnim))
-  win.beginPath()
-  win.roundedRect(dialogX + shadowOffset, dialogY + shadowOffset, dialogW, dialogH, cornerRadius)
-  win.fill()
-
-  # Draw dialog background
-  win.fillColor(ui.theme.dialogBackground)
-  win.beginPath()
-  win.roundedRect(dialogX, dialogY, dialogW, dialogH, cornerRadius)
-  win.fill()
-
-  # Draw border
-  win.strokeColor(ui.theme.border)
-  win.strokeWidth(1.0 * s)
-  win.beginPath()
-  win.roundedRect(dialogX, dialogY, dialogW, dialogH, cornerRadius)
-  win.stroke()
-
-  # Draw app icon placeholder (circle)
-  win.fillColor(ui.theme.rowBackgroundAlt)
-  win.beginPath()
-  win.circle(dialogX + dialogW/2, dialogY + 55.0 * s, 32.0 * s)
-  win.fill()
-
-  # Draw emoji icon
-  win.fillColor(ui.theme.textPrimary)
-  win.drawText(dialogX + dialogW/2 - 12.0 * s, dialogY + 65.0 * s, "🧹", 28.0 * s, "default", ui.theme.textPrimary)
-
-  # Draw app name
-  win.fillColor(ui.theme.textPrimary)
-  let appName = "MacDevCleaner"
-  win.drawText(dialogX + dialogW/2, dialogY + 105.0 * s, appName, 20.0 * s, "default", ui.theme.textPrimary, alignCenter = true)
-
-  # Draw version
-  win.fillColor(ui.theme.textMuted)
-  let versionText = "Version " & ui.appVersion
-  win.drawText(dialogX + dialogW/2, dialogY + 125.0 * s, versionText, 13.0 * s, "default", ui.theme.textMuted, alignCenter = true)
-
-  # Draw copyright
-  win.fillColor(ui.theme.textMuted)
-  let copyrightText = "© 2024 MacDevCleaner"
-  win.drawText(dialogX + dialogW/2, dialogY + 150.0 * s, copyrightText, 10.0 * s, "default", ui.theme.textMuted, alignCenter = true)
-
-  # Draw OK button
-  let btnW = 100.0 * s
-  let btnH = 32.0 * s
-  let btnX = dialogX + (dialogW - btnW) / 2
-  let btnY = dialogY + dialogH - 48.0 * s
-
-  # Button background
-  win.fillColor(ui.theme.buttonBackground)
-  win.beginPath()
-  win.roundedRect(btnX, btnY, btnW, btnH, 6.0 * s)
-  win.fill()
-  win.strokeColor(ui.theme.border)
-  win.strokeWidth(0.5 * s)
-  win.beginPath()
-  win.roundedRect(btnX, btnY, btnW, btnH, 6.0 * s)
-  win.stroke()
-
-  # Button text
-  win.fillColor(ui.theme.textPrimary)
-  win.drawText(btnX + btnW/2, btnY + 16.0 * s, "OK", 13.0 * s, "default", ui.theme.textPrimary, alignCenter = true)
-
-proc updateAboutDialogAnimation(ui: UI) =
-  ## Update About dialog animation
-  case ui.aboutDialog
-  of adsVisible:
-    if ui.aboutDialogAnim < 1.0:
-      ui.aboutDialogAnim += 0.15
-      if ui.aboutDialogAnim > 1.0:
-        ui.aboutDialogAnim = 1.0
-  of adsClosing:
-    ui.aboutDialogAnim -= 0.15
-    if ui.aboutDialogAnim <= 0.0:
-      ui.aboutDialogAnim = 0.0
-      ui.aboutDialog = adsHidden
-  of adsHidden:
-    discard
-
-proc showAboutDialog*(ui: UI) =
-  ## Show the About dialog
-  ui.aboutDialog = adsVisible
-  ui.aboutDialogAnim = 0.0
-
-proc closeAboutDialog(ui: UI) =
-  ## Close the About dialog
-  ui.aboutDialog = adsClosing
-
-proc handleAboutDialogClick(ui: UI, x, y: float32): bool =
-  ## Handle clicks on About dialog
-  if ui.aboutDialog != adsVisible:
-    return false
-
-  let s = ui.scale
-  let w = ui.fbWidth.float32
-  let h = ui.fbHeight.float32
-  let dialogW = 320.0 * s
-  let dialogH = 200.0 * s
-  let dialogX = (w - dialogW) / 2
-  let dialogY = (h - dialogH) / 2
-  let btnW = 100.0 * s
-  let btnH = 32.0 * s
-  let btnX = dialogX + (dialogW - btnW) / 2
-  let btnY = dialogY + dialogH - 48.0 * s
-
-  # Check if click is on OK button
-  if x >= btnX and x <= btnX + btnW and y >= btnY and y <= btnY + btnH:
-    ui.closeAboutDialog()
-    return true
-
-  # Check if click is outside dialog (close it)
-  if x < dialogX or x > dialogX + dialogW or y < dialogY or y > dialogY + dialogH:
-    ui.closeAboutDialog()
-    return true
-
-  return true
 
 proc draw*(ui: UI) =
   ## Main draw function called every frame
@@ -761,9 +542,9 @@ proc updateButtonState(ui: UI) =
   # Check if mouse is over main button
   # Check About dialog first
   if ui.aboutDialog == adsVisible:
-    if ui.window.mouseReleased:
-      if ui.handleAboutDialogClick(mx, my):
-        return
+    # if ui.window.mouseReleased:
+    #   if ui.handleAboutDialogClick(mx, my):
+    #     return
     # Don't process other clicks when dialog is open
     ui.buttonState = bsNormal
     ui.hoverTrashIndex = -1
@@ -882,7 +663,7 @@ proc run*(ui: UI) =
 
     # Update animations
     ui.updateFadeOutAnimations()
-    ui.updateAboutDialogAnimation()
+    # ui.updateAboutDialogAnimation()
 
     # Draw frame
     ui.draw()
