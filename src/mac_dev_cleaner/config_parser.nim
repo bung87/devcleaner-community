@@ -205,7 +205,7 @@ proc readScfg*(content: string): seq[Directive] =
 
 proc parseConfig*(content: string): seq[TaskConfig] =
   ## Parse config content into seq[TaskConfig]
-  result = @[]
+
   let directives = readScfg(content)
   for directive in directives:
     case directive.name
