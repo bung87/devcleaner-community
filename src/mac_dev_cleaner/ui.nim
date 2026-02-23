@@ -28,7 +28,6 @@ type
 
   AppEntry = object
     name: string
-    icon: string
     status: string
     detected: bool
     task: Task
@@ -218,7 +217,7 @@ proc initTasks(ui: UI) =
               break
           ui.diskInfo = getDiskSpaceInfo()
 
-    ui.apps.add(AppEntry(name: config.name, icon: config.icon, status: "", detected: true, task: task, fadeOutAnim: -999.0))
+    ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, fadeOutAnim: -999.0))
 
 # Global UI reference for macOS native toolbar callbacks
 when defined(macosx):

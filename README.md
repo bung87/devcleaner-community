@@ -61,36 +61,27 @@ Cleaning rules are defined in `config/builtin.scfg`. The format supports:
 
 ```scfg
 project node {
-    icon 📦
+    bin npm
     search {
         type recursive
         base "~"
-        max_depth 3
+        markers package.json
         target node_modules
-        skip_dirs Applications Desktop Movies Music Pictures Public
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden true
     }
 }
 
 project python {
-    icon 🐍
+    bins python python3
     search {
         type recursive
         base "~"
-        max_depth 3
         markers bin/python bin/python3 Scripts/python.exe pyvenv.cfg
-        skip_dirs Applications Desktop Movies Music Pictures Library
+        targets bin lib include share
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         allow_hidden .venv .env
         skip_hidden true
-    }
-}
-
-system mac {
-    icon 🖥️
-    search {
-        type static
-        dirs "~/Library/Caches/" "~/Library/Developer/Xcode/DerivedData"
-        skip_dirs "/Library/Caches/"
     }
 }
 ```

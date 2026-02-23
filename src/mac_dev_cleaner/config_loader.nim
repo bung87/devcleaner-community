@@ -170,9 +170,6 @@ proc parseTaskConfig(directive: Directive, configType: ConfigType = ctProject): 
 
   for child in directive.children:
     case child.name
-    of "icon":
-      if child.params.len > 0:
-        result.icon = child.params[0]
     of "tool":
       if child.params.len > 0:
         result.tool = child.params[0]

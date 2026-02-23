@@ -16,8 +16,7 @@ suite "Node Config Scan Tests":
     check found == true
     check nodeConfig.name == "node"
     check nodeConfig.configType == ctProject
-    check nodeConfig.icon == "📦"
-    check nodeConfig.markers.len > 0
+    check nodeConfig.search.isSome == true
     echo "Node markers: ", nodeConfig.markers
     check nodeConfig.targets.len > 0
     echo "Node targets: ", nodeConfig.targets

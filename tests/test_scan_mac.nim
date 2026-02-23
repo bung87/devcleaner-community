@@ -16,10 +16,8 @@ suite "Mac Config Scan Tests":
     check found == true
     check macConfig.name == "mac"
     check macConfig.configType == ctSystem
-    check macConfig.icon == "🖥️"
     echo "Mac config found:"
     echo "  name: ", macConfig.name
-    echo "  icon: ", macConfig.icon
     echo "  has search: ", macConfig.search.isSome
 
   test "Mac config has search configuration":

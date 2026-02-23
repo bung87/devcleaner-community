@@ -75,7 +75,6 @@ suite "Nim Config Scan Tests":
     check found == true
     check nimConfig.name == "nim"
     check nimConfig.configType == ctProject
-    check nimConfig.icon == "👑"
     check nimConfig.bin == "nimble"
     check nimConfig.search.isSome == true
     echo "Nim search config present: ", nimConfig.search.isSome

@@ -35,7 +35,6 @@ type
   TaskConfig* = object
     configType*: ConfigType
     name*: string
-    icon*: string
     tool*: string
     bin*: string
     bins*: seq[string]  # Multiple binaries to check (any match will show the app)

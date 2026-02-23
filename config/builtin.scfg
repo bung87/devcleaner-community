@@ -2,7 +2,6 @@
 
 # ── Project Rules (use search block) ──
 project rust {
-    icon 🦀
     bin cargo
     search {
         type recursive
@@ -15,7 +14,6 @@ project rust {
 }
 
 project zig {
-    icon ⚡
     bin zig
     search {
         type recursive
@@ -28,7 +26,6 @@ project zig {
 }
 
 project swift {
-    icon 🐦
     bin swift
     search {
         type recursive
@@ -41,7 +38,6 @@ project swift {
 }
 
 project gradle {
-    icon 🐘
     bin gradle
     search {
         type recursive
@@ -54,7 +50,6 @@ project gradle {
 }
 
 project maven {
-    icon 🪶
     bin mvn
     search {
         type recursive
@@ -67,7 +62,6 @@ project maven {
 }
 
 project node {
-    icon 📦
     bin npm
     search {
         type recursive
@@ -80,7 +74,6 @@ project node {
 }
 
 project composer {
-    icon 🎵
     bin composer
     search {
         type recursive
@@ -93,7 +86,6 @@ project composer {
 }
 
 project flutter {
-    icon 🦋
     bin flutter
     search {
         type recursive
@@ -106,7 +98,6 @@ project flutter {
 }
 
 project haskell {
-    icon λ
     bin stack
     search {
         type recursive
@@ -119,7 +110,6 @@ project haskell {
 }
 
 project elixir {
-    icon 💧
     bin mix
     search {
         type recursive
@@ -132,7 +122,6 @@ project elixir {
 }
 
 project nim {
-    icon 👑
     bin nimble
     search {
         type recursive
@@ -145,7 +134,6 @@ project nim {
 }
 
 project nimble {
-    icon 📦
     bin nimble
     search {
         type static
@@ -154,7 +142,6 @@ project nimble {
 }
 
 project choosenim {
-    icon 🔧
     bin choosenim
     search {
         type static
@@ -163,7 +150,6 @@ project choosenim {
 }
 
 project yarn {
-    icon 🔧
     bin yarn
     search {
         type static
@@ -173,7 +159,6 @@ project yarn {
 
 
 project python {
-    icon 🐍
     bins python python3
     search {
         type recursive
@@ -187,7 +172,6 @@ project python {
 }
 
 project ruby {
-    icon 💎
     bin ruby
     search {
         type regex
@@ -195,226 +179,5 @@ project ruby {
         pattern "(gems|ruby)/[^/]+/cache"
         skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
         skip_hidden_except .rvm .rbenv .gem .rubies
-    }
-}
-
-project bundler {
-    icon 💎
-    bin bundle
-    search {
-        type static
-        dirs "~/.bundle/cache"
-    }
-}
-
-project go {
-    icon 🐹
-    bin go
-    search {
-        type recursive
-        base "~"
-        markers go.mod
-        target vendor
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-        skip_hidden true
-    }
-}
-
-project cargo-cache {
-    icon 🦀
-    bin cargo
-    search {
-        type static
-        dirs "~/.cargo/registry/cache" "~/.cargo/git/checkouts"
-    }
-}
-
-project docker {
-    icon 🐳
-    bin docker
-    search {
-        type static
-        dirs "~/.docker/buildx"
-    }
-}
-
-project homebrew {
-    icon 🍺
-    bin brew
-    search {
-        type static
-        dirs "~/Library/Caches/Homebrew"
-    }
-}
-
-project npm {
-    icon 📦
-    bin npm
-    search {
-        type static
-        dirs "~/.npm"
-    }
-}
-
-project pip {
-    icon 🐍
-    bin pip
-    search {
-        type static
-        dirs "~/Library/Caches/pip" "~/.cache/pip"
-    }
-}
-
-project cmake {
-    icon 🔨
-    bin cmake
-    search {
-        type recursive
-        base "~"
-        markers CMakeLists.txt
-        targets build cmake-build-*
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-        skip_hidden true
-    }
-}
-
-project xcode {
-    icon 🛠️
-    bin xcodebuild
-    search {
-        type static
-        dirs "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
-    }
-}
-
-project nvm {
-    icon ⬡
-    bin nvm
-    search {
-        type static
-        dirs "~/.nvm/.cache"
-    }
-}
-
-project pyenv {
-    icon 🐍
-    bin pyenv
-    search {
-        type static
-        dirs "~/.pyenv/cache"
-    }
-}
-
-project vscode {
-    icon 📝
-    bin code
-    search {
-        type static
-        dirs "~/Library/Application Support/Code/Cache" "~/Library/Application Support/Code/CachedData"
-    }
-}
-
-project intellij {
-    icon 💡
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "IntelliJIdea.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-project pycharm {
-    icon �
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "PyCharm.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-project webstorm {
-    icon 🌐
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "WebStorm.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-project goland {
-    icon 🐹
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "GoLand.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-project phpstorm {
-    icon 🐘
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "PhpStorm.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-project rider {
-    icon 🔷
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "Rider.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-project clion {
-    icon 🔧
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "CLion.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-project rubymine {
-    icon 💎
-    search {
-        type regex
-        base "~/Library/Caches/JetBrains"
-        pattern "RubyMine.*"
-        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-    }
-}
-
-# ── System Cache (use search block) ──
-system ios {
-    icon 📱
-    search {
-        type static
-        dirs "~/Library/Developer/Xcode/iOS DeviceSupport" "~/Library/Developer/Xcode/DerivedData"
-        dynamic {
-            base "~/Library/Application Support/iPhone Simulator/"
-            subdir tmp
-        }
-    }
-}
-
-system macos {
-    icon 🖥️
-    search {
-        type static
-        dirs "~/Library/Developer/CoreSimulator/Caches" "~/Library/Caches/com.apple.dt.Xcode"
-        dynamic {
-            base "~/Library/Containers/"
-            pattern "*/Data/Library/Caches"
-        }
     }
 }

@@ -17,8 +17,7 @@ suite "Python Config Scan Tests":
     check found == true
     check pythonConfig.name == "python"
     check pythonConfig.configType == ctProject
-    check pythonConfig.icon == "🐍"
-    check pythonConfig.toolBin == "pip"
+    check pythonConfig.bin == "python"
     check pythonConfig.markers.len > 0
     echo "Python markers: ", pythonConfig.markers
     check pythonConfig.targets.len > 0

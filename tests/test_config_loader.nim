@@ -13,9 +13,8 @@ proc main() =
       continue
 
     taskCount += 1
-    let appName = config.icon & " " & config.name
     let typeStr = if config.configType == ctSystem: "system" else: "project"
-    echo taskCount, ". ", appName, " (", typeStr, ")"
+    echo taskCount, ". ", config.name, " (", typeStr, ")"
 
   echo ""
   echo "Total: ", taskCount, " tasks will be created"

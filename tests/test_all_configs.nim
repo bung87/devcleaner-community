@@ -9,7 +9,7 @@ suite "All Configs Scan Test":
     for c in configs:
       let hasSearch = if c.search.isSome: "YES" else: "NO"
       let searchType = if c.search.isSome: $c.search.get().searchType else: "N/A"
-      echo "  - ", c.icon, " ", c.name, " (", c.configType, ") - search: ", hasSearch, " type: ", searchType
+      echo "  - ", c.name, " (", c.configType, ") - search: ", hasSearch, " type: ", searchType
   
   test "Scan all configs with search":
     let configs = loadConfigFile(builtinConfigPath)
