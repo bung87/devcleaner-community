@@ -1,6 +1,7 @@
 import std/[os, osproc]
 import ./[filesize, types]
 import chronicles
+import ./nsfilemanager
 
 method scan*(task: Task) {.base.} =
   if task.scanProc != nil:
@@ -110,13 +111,16 @@ proc cleanWorker(channel: ptr Channel[Message]) {.thread.} =
       # Clean the directory by moving to Trash
       try:
         if dirExists(msg.dir):
-          # Use macOS osascript to move to Trash
-          let cmd = "osascript -e 'tell application \"Finder\" to delete (POSIX file \"" & msg.dir & "\" as alias)'"
-          let exitCode = execCmd(cmd)
-          if exitCode == 0:
-            total += msg.size
+          when defined(macosx):
+            # Use native NSFileManager binding to move to Trash
+            if moveToTrash(msg.dir):
+              total += msg.size
+            else:
+              debug "Failed to move to Trash", path = msg.dir
           else:
-            debug "Failed to move to Trash", path = msg.dir
+            # Fallback for non-macOS platforms
+            removeDir(msg.dir)
+            total += msg.size
       except CatchableError:
         debug "Failed to remove directory"
     of mkCleanDone:
