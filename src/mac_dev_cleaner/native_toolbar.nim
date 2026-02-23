@@ -14,6 +14,8 @@ proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScali
 # NSView methods for display updates
 proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
 
+
+
 var
   gScanCallback: pointer = nil
   gCleanCallback: pointer = nil

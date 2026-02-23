@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils]
-import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts]
+import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, sound]
 import chronicles
 import pixie except Color
 import nanovg
@@ -213,6 +213,9 @@ proc initTasks(ui: UI) =
           for i, app in ui.apps:
             if app.name == state.app:
               ui.apps[i].status = "cleaned"
+              # Clear the cache so trash icon disappears
+              if ui.apps[i].task != nil:
+                ui.apps[i].task.cache.setLen(0)
               break
           ui.diskInfo = getDiskSpaceInfo()
 
@@ -441,7 +444,10 @@ proc drawAppList(ui: UI) =
       let trashColor = if ui.hoverTrashIndex == i: ui.theme.accent else: ui.theme.textMuted
       let chevronColor = if ui.hoverArrowIndex == i: ui.theme.accent else: ui.theme.textMuted
       
-      win.drawTrashIcon(trashX, iconY, 20.0 * s, trashColor)
+      # Only show trash icon if there's something to clean
+      if app.task != nil and app.task.cache.len > 0:
+        win.drawTrashIcon(trashX, iconY, 20.0 * s, trashColor)
+      
       # Show different chevron based on expanded state
       if app.expanded:
         win.drawChevronDown(chevronX, iconY, 20.0 * s, chevronColor)
@@ -629,7 +635,9 @@ proc updateButtonState(ui: UI) =
           ui.window.setCursor(csHand)
           ui.lastCursorWasHand = true
         if ui.window.mouseReleased:
-          # Start clean for this app
+          # Play trash sound and start clean for this app
+          when defined(macosx):
+            playTrashSound()
           if app.task != nil:
             app.task.startCleanAsync()
       # Check chevron icon (20x20)
