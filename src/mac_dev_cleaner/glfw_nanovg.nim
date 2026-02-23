@@ -76,7 +76,7 @@ proc createWindow*(width, height: int, title: string, resizable: bool = true): G
   if result.vg == nil:
     raise newException(OSError, "Failed to create NanoVG context")
 
-  discard loadFonts(result.vg, "default")
+  discard loadFonts(result.vg)
 
   let (fbw, fbh) = result.glfwWindow.framebufferSize
   result.framebufferWidth = fbw.int
@@ -202,9 +202,9 @@ proc textBounds*(win: GNVGWindow, x, y: float32, text: string): (float32, float3
   let (bounds, _) = win.vg.textBounds(x, y, text)
   result = (bounds.x1.float32, bounds.y1.float32, bounds.x2.float32, bounds.y2.float32)
 
-proc measureText*(win: GNVGWindow, text: string, fontSize: float32, fontName: string): float32 =
+proc measureText*(win: GNVGWindow, text: string, fontSize: float32, font: InterFont): float32 =
   win.vg.fontSize(fontSize)
-  win.vg.fontFace(fontName)
+  win.vg.fontFace(InterFontNames[font])
   let (bounds, _) = win.vg.textBounds(0, 0, text)
   return bounds.x2.float32 - bounds.x1.float32
 
@@ -340,9 +340,9 @@ proc drawLine*(win: GNVGWindow, x1, y1, x2, y2, width: float32, color: Color) =
   win.vg.strokeWidth(width)
   win.vg.stroke()
 
-proc drawText*(win: GNVGWindow, x, y: float32, text: string, fontSize: float32, fontName: string, color: Color, alignCenter: bool = false) =
+proc drawText*(win: GNVGWindow, x, y: float32, text: string, fontSize: float32, font: InterFont, color: Color, alignCenter: bool = false) =
   win.vg.fontSize(fontSize)
-  win.vg.fontFace(fontName)
+  win.vg.fontFace(InterFontNames[font])
   win.vg.fillColor(color)
   if alignCenter:
     win.vg.textAlign(haCenter, vaMiddle)
