@@ -7,10 +7,10 @@ proc main() =
   let logDir = getHomeDir() / "Library" / "Logs" / AppName
   createDir(logDir)
   let logFile = logDir / "mac_dev_cleaner.log"
-  discard defaultChroniclesStream.output.open(logFile, fmAppend)
+  assert defaultChroniclesStream.output.open(logFile, fmAppend)
   # Create UI with GLFW window
   let ui = newUI(800, 600)
-  
+
   # Set up callbacks
   ui.onScan = proc() =
     ui.scanAll()
