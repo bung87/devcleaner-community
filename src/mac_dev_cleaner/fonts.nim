@@ -2,40 +2,7 @@
 
 import nanovg, std/os
 import nanovg/wrapper as nvgWrapper
-import darwin/core_foundation
-import darwin/core_text
 import ./utils
-
-type
-  CFURLRef* = ptr object of CFObject
-
-proc CFURLGetFileSystemRepresentation*(url: CFURLRef, resolveAgainstBase: bool, buffer: ptr uint8, maxBufLen: CFIndex): bool {.importc.}
-
-# CTFont attribute keys
-var kCTFontURLAttribute* {.importc.}: CFString
-
-proc CTFontCopyAttribute*(font: CTFont, attribute: CFString): CFObject {.importc.}
-
-proc getFontPath*(fontName: string): string =
-  let cfName = CFStringCreateWithCString(nil, fontName.cstring, kCFStringEncodingUTF8)
-  if cfName.isNil: return ""
-
-  let font = CTFontCreateWithName(cfName, 0.0, nil)
-  release(cfName)
-  if font.isNil: return ""
-
-  let url = cast[CFURLRef](CTFontCopyAttribute(font, kCTFontURLAttribute))
-  release(font)
-  if url.isNil: return ""
-
-  var buffer: array[1024, uint8]
-
-  if CFURLGetFileSystemRepresentation(url, true, buffer[0].addr, buffer.len.cint):
-    release(url)
-    return $ cast[cstring](buffer[0].addr)
-  else:
-    release(url)
-    return ""
 
 
 type
@@ -130,7 +97,7 @@ proc loadFonts*(vg: NVGContext): int =
     let fontIndex = font.ord
     let fontName = InterFontNames[font]
     # Use wrapper directly to avoid nanovg.nim createFontAtIndex recursion bug
-    LoadedFonts[font] = nvgWrapper.createFontAtIndex(vg, fontName, fontPath, fontIndex.cint).int
+    LoadedFonts[font] = nvgWrapper.createFontAtIndex(vg, fontName.cstring, fontPath.cstring, fontIndex.cint).int
 
   result = LoadedFonts[ifRegular]
 
@@ -145,4 +112,4 @@ proc getFontId*(font: InterFont): int =
 
 proc setFont*(vg: NVGContext, font: InterFont) =
   ## Set the current font face to the specified Inter variant
-  vg.fontFace(InterFontNames[font])
+  vg.fontFace(InterFontNames[font].cstring)
