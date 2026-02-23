@@ -29,3 +29,7 @@ switch("define", "chronicles_sinks=textlines[file]")
 # Disable thread ID in log output
 switch("define", "chronicles_thread_ids=no")
 switch("define", "glfwStaticLib")
+# begin Nimble config (version 2)
+when withDir(thisDir(), system.fileExists("nimble.paths")):
+  include "nimble.paths"
+# end Nimble config

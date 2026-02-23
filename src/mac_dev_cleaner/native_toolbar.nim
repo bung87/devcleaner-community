@@ -1,23 +1,11 @@
 ## Native NSToolbar integration for macOS
 ## @TODO: button has no hover effect https://stackoverflow.com/questions/62882972/macos-big-sur-new-toolbar-button-style
-## https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Toolbars/Tasks/SettingTBItemSize.html#//apple_ref/doc/uid/20000754
-## https://developer.apple.com/documentation/appkit/nstoolbaritem/maxsize?language=objc
-## Note: minSize/maxSize are deprecated in macOS 10.0–12.0
-##
-## 
+#
 import darwin/objc/runtime
 import darwin/[app_kit, foundation]
 import darwin/core_graphics/cggeometry
 import ./disk_info
-import ./nsstackview
-# import ./nsimagesymbolconfiguration
 import std/strformat
-
-# Additional NSToolbarItem methods not in darwin package
-# Deprecated in macOS 10.0–12.0
-proc setMinSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMinSize:", deprecated: "Deprecated in macOS 10.0–12.0".}
-proc setMaxSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMaxSize:", deprecated: "Deprecated in macOS 10.0–12.0".}
-proc setView*(self: NSToolbarItem, view: NSView) {.objc: "setView:".}
 
 # Additional NSButton methods not in darwin package
 proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePosition:".}
@@ -25,12 +13,6 @@ proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScali
 
 # NSView methods for display updates
 proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
-
-# NSView setCursor method for hover effects
-# proc setCursor*(self: NSView, cursor: NSCursor) {.objc: "setCursor:".}
-
-# NSCursor class methods for predefined cursors
-# proc pointingHandCursor*(self: typedesc[NSCursor]): NSCursor {.objc: "pointingHandCursor".}
 
 var
   gScanCallback: pointer = nil

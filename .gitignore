@@ -19,3 +19,6 @@ htmldocs/
 * - Copy (?).*
 
 *.out
+nimble.develop
+nimble.paths
+nimbledeps
