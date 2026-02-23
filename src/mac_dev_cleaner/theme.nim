@@ -8,18 +8,9 @@ import chroma except Color
 import darwin/objc/runtime
 import darwin/[app_kit, foundation]
 import darwin/app_kit/nsappearance
-# Dark mode detection types and procedures
-# type
-#   NSAppearance* = ptr object of NSObject
-#   NSAppearanceName* = NSString
-
-# proc currentAppearance*(self: NSApplication): NSAppearance {.objc: "effectiveAppearance".}
-# proc name*(self: NSAppearance): NSAppearanceName {.objc: "name".}
-# proc isEqualToString*(s1, s2: NSString): bool {.objc: "isEqualToString:".}
 
 proc isDarkMode*(): bool =
   ## Detect if macOS dark mode is enabled
-  # let app = NSApplication.sharedApplication()
   let appearance = NSAppearance.currentAppearance()
   if appearance.isNil:
     return false
@@ -33,7 +24,6 @@ proc isDarkMode*(): bool =
 # Theme color definitions
 type
   ThemeColors* = object
-    ## Complete color theme for the application
     # Background colors
     background*: Color
     listBackground*: Color
