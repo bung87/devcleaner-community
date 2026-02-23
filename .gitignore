@@ -22,3 +22,4 @@ htmldocs/
 nimble.develop
 nimble.paths
 nimbledeps
+.nimpacker_cache
