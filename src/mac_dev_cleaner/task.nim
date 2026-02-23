@@ -2,17 +2,6 @@ import std/os
 import ./[filesize, types]
 import chronicles
 
-# -----------------------------------------------------------------------------
-# Helper Procedures
-# -----------------------------------------------------------------------------
-
-proc toString*(info: DirInfo): string =
-  result = info.name & " " & fileSizeHumanReadable(info.size)
-
-# -----------------------------------------------------------------------------
-# Task Base Methods
-# -----------------------------------------------------------------------------
-
 method scan*(task: Task) {.base.} =
   if task.scanProc != nil:
     task.scanProc(task)
@@ -31,10 +20,6 @@ method recalculate*(task: Task) {.base.} =
       task.onTaskData(TaskData(app: task.app, info: fileSizeHumanReadable(total)))
 
   task.cache.setLen(0)
-
-# -----------------------------------------------------------------------------
-# Channel Management
-# -----------------------------------------------------------------------------
 
 proc initChannel*(task: Task) =
   if task.channel == nil:
@@ -88,9 +73,6 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
       if task.onDirInfo != nil:
         task.onDirInfo(DirInfo(name: msg.dir, size: msg.size))
 
-# -----------------------------------------------------------------------------
-# Threading Support
-# -----------------------------------------------------------------------------
 
 type
   ThreadProc* = proc(channel: ptr Channel[Message]) {.thread.}

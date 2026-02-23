@@ -5,15 +5,13 @@ import pixie except Color
 import nanovg
 import ./glfw_nanovg
 
-# macOS menu support
-# Note: About menu is handled via in-app dialog, not system menu
 type
   AboutDialogState = enum
     adsHidden
     adsVisible
     adsClosing
 
-# Re-export types for backward compatibility
+
 type
   Window* = glfw_nanovg.GNVGWindow
 
