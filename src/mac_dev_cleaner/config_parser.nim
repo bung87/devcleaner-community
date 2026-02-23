@@ -180,7 +180,7 @@ proc parseTaskConfig(directive: Directive, configType: ConfigType = ctProject): 
 ## Parse scfg content using the new event-based API
 proc readScfg*(content: string): seq[Directive] =
   ## Parse scfg string and return a sequence of Directive objects
-  result = @[]
+  ## 
   var stack: seq[Directive] = @[]
   let stream = newStringStream(content)
   defer: stream.close()
