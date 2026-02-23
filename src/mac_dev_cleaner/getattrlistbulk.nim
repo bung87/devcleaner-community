@@ -178,9 +178,7 @@ iterator walkDirBulk*(path: string, bufferSize: int = 64 * 1024): DirectoryEntry
 proc directorySizeBulk*(path: string, bufferSize: int = 64 * 1024): int64 =
   ## Calculate total size of directory using getattrlistbulk
   ## Much faster than traditional walkDirRec for large directories
-  
-  result = 0
-  
+
   if not dirExists(path):
     return 0
   
