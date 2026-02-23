@@ -22,6 +22,7 @@ lightTheme:
   textMuted: "#8E8E93"            # Tertiary/muted text - medium gray
   textInverse: "#FFFFFF"          # Text on colored backgrounds
   textDisabled: "#C7C7CC"         # Disabled text
+  subtitle: "#6C6C70"             # Subtitle/label text - medium gray
 
   # Border and separator colors
   border: "#C6C6C8"               # Borders
@@ -59,6 +60,7 @@ darkTheme:
   textMuted: "#8E8E93"            # Tertiary/muted text
   textInverse: "#000000"          # Text on light backgrounds
   textDisabled: "#48484A"         # Disabled text
+  subtitle: "#A0A0A5"             # Subtitle/label text - medium gray for dark mode
 
   # Border and separator colors
   border: "#38383A"               # Borders

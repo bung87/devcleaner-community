@@ -1,4 +1,4 @@
-import std/os
+import std/[os, osproc]
 import ./[filesize, types]
 import chronicles
 
@@ -52,7 +52,8 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
           app: task.app,
           status: tsDone,
           taskType: taskType,
-          total: msg.total
+          total: msg.total,
+          duration: msg.duration
         ))
       return true
     elif msg.kind == mkCleanDone:
@@ -62,16 +63,17 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
           app: task.app,
           status: tsDone,
           taskType: ttClean,
-          total: msg.total
+          total: msg.total,
+          duration: msg.duration
         ))
       return true
     elif msg.kind == mkScanResult:
       if taskType == ttScan:
-        task.cache.add((dir: msg.dir, size: msg.size))
+        task.cache.add(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed))
       if task.onTaskData != nil:
         task.onTaskData(TaskData(app: task.app, info: msg.dir & " " & fileSizeHumanReadable(msg.size)))
       if task.onDirInfo != nil:
-        task.onDirInfo(DirInfo(name: msg.dir, size: msg.size))
+        task.onDirInfo(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed))
 
 
 type
@@ -105,11 +107,16 @@ proc cleanWorker(channel: ptr Channel[Message]) {.thread.} =
       appName = msg.app
       continue
     of mkScanResult:
-      # Clean the directory
+      # Clean the directory by moving to Trash
       try:
         if dirExists(msg.dir):
-          removeDir(msg.dir)
-          total += msg.size
+          # Use macOS osascript to move to Trash
+          let cmd = "osascript -e 'tell application \"Finder\" to delete (POSIX file \"" & msg.dir & "\" as alias)'"
+          let exitCode = execCmd(cmd)
+          if exitCode == 0:
+            total += msg.size
+          else:
+            debug "Failed to move to Trash", path = msg.dir
       except CatchableError:
         debug "Failed to remove directory"
     of mkCleanDone:
@@ -135,7 +142,7 @@ proc startCleanAsync*(task: Task) =
   
   # Send all directories to clean
   for item in task.cache:
-    var msg = Message(kind: mkScanResult, app: task.app, dir: item.dir, size: item.size)
+    var msg = Message(kind: mkScanResult, app: task.app, dir: item.name, size: item.size)
     task.channel[].send(msg)
     
     # Small delay to prevent channel overflow

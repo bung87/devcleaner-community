@@ -67,10 +67,12 @@ type
     status*: TaskStatus
     taskType*: TaskType
     total*: int64
+    duration*: float32  # Scanning/cleaning duration in seconds
 
   DirInfo* = object
     name*: string
     size*: int64
+    lastAccessed*: string  # Formatted last accessed time
 
   TaskCallback* = proc(data: TaskData)
   StateCallback* = proc(state: TaskState)
@@ -91,10 +93,12 @@ type
       
       dir*: string
       size*: int64
+      lastAccessed*: string
       
     of mkScanDone, mkCleanDone:
 
       total*: int64
+      duration*: float32
     of mkScan:
       discard
 
@@ -107,7 +111,7 @@ type
   CleanProc* = proc(task: Task)
   Task* = ref object of RootObj
     app*: string
-    cache*: seq[tuple[dir: string, size: int64]]
+    cache*: seq[DirInfo]
     onTaskData*: TaskCallback
     onTaskState*: StateCallback
     onDirInfo*: proc(info: DirInfo)

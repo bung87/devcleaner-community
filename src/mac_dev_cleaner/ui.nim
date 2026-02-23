@@ -1,4 +1,4 @@
-import std/[times, sets,os]
+import std/[times, sets, os, strutils]
 import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts]
 import chronicles
 import pixie except Color
@@ -31,9 +31,11 @@ type
     task: Task
     expanded: bool
     fadeOutAnim: float32  # -999.0 = inactive, -N = delay N seconds, 0.0-1.0 = fading, > 1.0 = done
+    duration: float32  # Scan duration in seconds
     # Cached display data for details (to avoid measuring text every frame)
     cachedDisplayPaths: seq[string]
     cachedSizeTexts: seq[string]
+    cachedLastAccessed: seq[string]
     cachedMaxPathWidth: float32
     cacheVersion: int  # Incremented when cache changes to trigger recalculation
 
@@ -57,8 +59,6 @@ type
     aboutDialog: AboutDialogState
     aboutDialogAnim: float32  # Animation progress 0.0-1.0
     appVersion: string
-    scanProgress: float32
-    scanStartTime: float64
     theme: ThemeColors
     isDarkMode: bool
     lastThemeCheck: float64
@@ -188,6 +188,7 @@ proc initTasks(ui: UI) =
           var needFadeOut: seq[int] = @[]  # Collect indices of apps to fade out
           for i, app in ui.apps:
             if app.name == state.app:
+              ui.apps[i].duration = state.duration
               if state.total == 0:
                 ui.apps[i].status = "Nothing found"
                 needFadeOut.add(i)
@@ -241,8 +242,6 @@ proc newUI*(width, height: int32): UI =
     aboutDialog: adsHidden,
     aboutDialogAnim: 0.0,
     appVersion: "1.0.0",
-    scanProgress: 0.0,
-    scanStartTime: 0.0,
     isDarkMode: true,  # Default to dark mode
     lastThemeCheck: epochTime(),
     appState: asScan,
@@ -348,8 +347,27 @@ proc drawAppList(ui: UI) =
   # Draw list background
   win.drawRoundedRect(margin, startY, containerWidth, containerHeight, 10.0 * s, ui.theme.listBackground)
 
+  # Draw list header
+  let headerHeight = 24.0 * s
+  let headerY = startY + headerHeight / 2 + 6.0 * s
+
+  # Draw header text
+  win.drawText(margin + 15.0 * s, headerY, "App", 12.0 * s, ifBold, ui.theme.subtitle)
+  win.drawText(margin + 120.0 * s, headerY, "Status", 12.0 * s, ifBold, ui.theme.subtitle)
+  let durationHeaderWidth = win.measureText("Duration", 12.0 * s, ifBold)
+  let durationHeaderX = w - margin - 90.0 * s - durationHeaderWidth
+  win.drawText(durationHeaderX, headerY, "Duration", 12.0 * s, ifBold, ui.theme.subtitle)
+
+  # Draw underline
+  win.strokeColor(ui.theme.separator)
+  win.strokeWidth(1.0 * s)
+  win.beginPath()
+  win.moveTo(margin + 10.0 * s, startY + headerHeight + 4.0 * s)
+  win.lineTo(w - margin - 10.0 * s, startY + headerHeight + 4.0 * s)
+  win.stroke()
+
   # Draw list items
-  var currentY = startY + 8.0 * s
+  var currentY = startY + headerHeight + 8.0 * s
 
   for i, app in ui.apps:
     # Skip rendering if fully faded out
@@ -385,15 +403,21 @@ proc drawAppList(ui: UI) =
     
     if app.task != nil and app.task.isScanning:
       # Show "scanning..." with spinner
-      win.drawText(statusX, statusY + 3.0 * s, "scanning...", 12.0 * s, ifRegular, ui.theme.textMuted)
+      win.drawText(statusX, statusY + 3.0 * s, "scanning...", 12.0 * s, ifRegular, ui.theme.textPrimary)
       # Draw spinner
       let spinnerX = statusX + 70.0 * s
       let spinnerY = statusY - 6.0 * s
       let progress = (epochTime() mod 1.0).float32
       win.drawSpinner(spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
     elif app.status == "Nothing found":
-      # Show "Nothing found" in muted color
-      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, ifRegular, ui.theme.textMuted)
+      # Show "Nothing found"
+      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, ifRegular, ui.theme.textPrimary)
+      # Draw duration if available
+      if app.duration > 0:
+        let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
+        let durationWidth = win.measureText(durationStr, 12.0 * s, ifRegular)
+        let durationX = w - margin - 90.0 * s - durationWidth
+        win.drawText(durationX, statusY + 3.0 * s, durationStr, 12.0 * s, ifRegular, ui.theme.textMuted)
     elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
       # Show cache size - calculate total from cache entries
       var totalSize: int64 = 0
@@ -401,6 +425,12 @@ proc drawAppList(ui: UI) =
         totalSize += entry.size
       let sizeText = fileSizeHumanReadable(totalSize)
       win.drawText(statusX, statusY + 3.0 * s, sizeText, 12.0 * s, ifRegular, ui.theme.textPrimary)
+      # Draw duration if available
+      if app.duration > 0:
+        let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
+        let durationWidth = win.measureText(durationStr, 12.0 * s, ifRegular)
+        let durationX = w - margin - 90.0 * s - durationWidth
+        win.drawText(durationX, statusY + 3.0 * s, durationStr, 12.0 * s, ifRegular, ui.theme.textMuted)
       
       # Draw trash icon and chevron on the right
       let iconY = currentY + currentItemHeight / 2 - 10.0 * s
@@ -434,16 +464,23 @@ proc drawAppList(ui: UI) =
           ui.apps[i].cachedDisplayPaths.setLen(0)
           ui.apps[i].cachedSizeTexts.setLen(0)
           ui.apps[i].cachedMaxPathWidth = 0.0
+          ui.apps[i].cachedLastAccessed.setLen(0)
           
           for entry in app.task.cache:
             let sizeText = fileSizeHumanReadable(entry.size)
             ui.apps[i].cachedSizeTexts.add(sizeText)
             
             # Truncate path if too long
-            var displayPath = entry.dir
+            var displayPath = entry.name
             if displayPath.len > 50:
               displayPath = "..." & displayPath[^47..^1]
             ui.apps[i].cachedDisplayPaths.add(displayPath)
+            
+            # Format last accessed time with label
+            var lastAccessedText = entry.lastAccessed
+            if lastAccessedText != "Unknown" and lastAccessedText.len > 16:
+              lastAccessedText = lastAccessedText[0..15]
+            ui.apps[i].cachedLastAccessed.add("Last access: " & lastAccessedText)
             
             let pathWidth = win.measureText(displayPath, detailFontSize, ifRegular)
             if pathWidth > ui.apps[i].cachedMaxPathWidth:
@@ -451,6 +488,7 @@ proc drawAppList(ui: UI) =
         
         # Calculate size column X position (aligned after longest path)
         let sizeColumnX = pathStartX + ui.apps[i].cachedMaxPathWidth + sizePadding
+        let lastAccessedColumnX = sizeColumnX + 80.0 * s
         
         # Draw separator line
         win.strokeColor(ui.theme.separator)
@@ -460,11 +498,12 @@ proc drawAppList(ui: UI) =
         win.lineTo(w - margin - 15.0 * s, expandedY)
         win.stroke()
         
-        # Draw paths and sizes with alignment using cached values
+        # Draw paths, sizes, and last accessed times with alignment using cached values
         var detailY = expandedY + 4.0 * s
         for j in 0 ..< ui.apps[i].cachedDisplayPaths.len:
           win.drawText(pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, ifRegular, ui.theme.textSecondary)
           win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, ifRegular, ui.theme.textMuted)
+          win.drawText(lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, ifRegular, ui.theme.textMuted)
           
           detailY += expandedItemHeight
         
@@ -559,8 +598,9 @@ proc updateButtonState(ui: UI) =
     let startY = 140.0 * s
   let itemHeight = 34.0 * s
   let containerWidth = w - margin * 2
+  let headerHeight = 24.0 * s
   
-  var currentY = startY + 8.0 * s
+  var currentY = startY + headerHeight + 8.0 * s
   for i, app in ui.apps:
     if app.fadeOutAnim >= 1.0:
       continue
@@ -679,8 +719,6 @@ proc scanAll*(ui: UI) =
   ui.appState = asScanning
   when defined(macosx):
     updateToolbarButton(tbsScanning)
-  ui.scanStartTime = epochTime()
-  ui.scanProgress = 0.0
   ui.pendingScans.clear()
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:

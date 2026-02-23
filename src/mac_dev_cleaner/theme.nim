@@ -41,6 +41,7 @@ type
     textMuted*: Color
     textInverse*: Color
     textDisabled*: Color
+    subtitle*: Color
     # Border and separator colors
     border*: Color
     separator*: Color

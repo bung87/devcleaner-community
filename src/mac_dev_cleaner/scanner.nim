@@ -2,6 +2,16 @@ import std/[os, strutils, options, times, pathnorm]
 import nregex, chronicles
 import ./[types, config_parser, task, utils, constants]
 
+proc getLastAccessedTime(dir: string): string =
+  ## Get formatted last accessed time for a directory
+  try:
+    let statInfo = getFileInfo(dir)
+    let lastAccess = statInfo.lastAccessTime
+    result = $lastAccess
+  except CatchableError:
+    result = "Unknown"
+
+
 # Thread-local scan timing tracking
 type
   ScanTiming = object
@@ -170,11 +180,13 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
 
   if size > 0:
     ctx.total += size
+    let lastAccessed = getLastAccessedTime(expandedDir)
     ctx.channel[].send(Message(
       kind: mkScanResult,
       app: ctx.config.name,
       dir: expandedDir,
       size: size,
+      lastAccessed: lastAccessed,
     ))
 
 proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
@@ -223,6 +235,7 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   let configType = arg.configType
   var total: int64 = 0
   var appName = configName
+  var timing = startTiming()
 
   try:
     let configs = parseConfig(BuiltinConfigContent)
@@ -251,10 +264,13 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   except CatchableError:
     debug "Scan failed"
   finally:
+    stopTiming(timing)
+    let duration = (timing.durationMs / 1000.0).float32  # Convert to seconds
     resultChannel[].send(Message(
       kind: mkScanDone,
       app: appName,
-      total: total
+      total: total,
+      duration: duration
     ))
     sleep(100)
 
