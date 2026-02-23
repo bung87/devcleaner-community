@@ -3,8 +3,6 @@ import options
 import ./types
 import ./getattrlistbulk
 
-let userHome* = getHomeDir()
-
 proc shouldShowDirective*(config: TaskConfig): bool =
   case config.configType
   of ctSystem:
