@@ -41,31 +41,6 @@ proc getFontPath*(fontName: string): string =
     return ""
 
 
-
-#[
-# Old loadFonts - only used system fonts
-proc loadFonts*(vg: NVGContext, defaultFont: string): int =
-  let fontNames = @[
-    ".AppleSystemUIFont",
-    "SF Pro Display",
-    "Helvetica Neue",
-    "Helvetica",
-    "Arial",
-  ]
-
-  for fontName in fontNames:
-    let fontPath = getFontPath(fontName)
-    if fontPath.len > 0 and fileExists(fontPath):
-      try:
-        let fontId = vg.createFont("default", fontPath)
-        if fontId != NoFont:
-          return fontId.int
-      except NVGError:
-        discard
-
-  result = 0
-]#
-
 proc loadFonts*(vg: NVGContext, defaultFont: string): int =
   ## Load bundled Inter font
   let fontPath = getAppAssetsDir() / "fonts" / "Inter.ttc"

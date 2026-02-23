@@ -1,5 +1,5 @@
 import std/[times, sets]
-import ./[task, disk_info, filesize, scanner, config_loader, types, utils, theme, native_toolbar]
+import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar]
 import chronicles
 import pixie except Color
 import nanovg
@@ -167,10 +167,9 @@ proc drawChevronRight*(win: Window, x, y, size: float32, col: glfw_nanovg.Color)
   win.stroke()
 
 proc initTasks(ui: UI) =
-  ## Initialize tasks from config file
-  let configs = loadConfigFile(ConfigPath)
-
-  for config in configs:
+  ## Initialize tasks from pre-parsed builtin configs
+  let builtinConfigs = parseConfig(BuiltinConfigContent)
+  for config in builtinConfigs:
     if not shouldShowDirective(config):
       continue
 

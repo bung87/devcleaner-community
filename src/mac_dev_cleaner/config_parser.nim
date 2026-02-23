@@ -2,12 +2,6 @@ import std/[os, options, streams]
 import scfg
 import ./types
 
-## Compile-time embedded config for distribution
-## Falls back to filesystem path for development
-const BuiltinConfigContent* = staticRead("../../config/builtin.scfg")
-
-## Path for development/testing (may not exist in release builds)
-const ConfigPath* = currentSourcePath.parentDir / ".." / ".." / "config" / "builtin.scfg"
 
 ## Custom Directive type to represent parsed scfg structure
 type
@@ -209,10 +203,9 @@ proc readScfg*(content: string): seq[Directive] =
       if event.has_block:
         discard stack.pop()
 
-proc loadConfigFile*(path: string): seq[TaskConfig] =
-  ## Load config from filesystem path (for development/testing)
+proc parseConfig*(content: string): seq[TaskConfig] =
+  ## Parse config content into seq[TaskConfig]
   result = @[]
-  let content = readFile(path)
   let directives = readScfg(content)
   for directive in directives:
     case directive.name

@@ -11,6 +11,10 @@ const MetaContent = staticRead(MetaFile)
 const Copyright* = MetaContent.newStringStream.loadConfig.getSectionValue("", "copyright")
 const AppName* = MetaContent.newStringStream.loadConfig.getSectionValue("", "productName")
 
+# Builtin config content - embedded at compile time
+const BuiltinConfigFile* = ProjectDir / "config" / "builtin.scfg"
+const BuiltinConfigContent* = staticRead(BuiltinConfigFile)
+
 const SkipDirs* = [
   "~/Downloads",
   # System cache - System-wide cache shared by all users (avoid)

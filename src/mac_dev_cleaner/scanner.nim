@@ -1,6 +1,6 @@
 import std/[os, strutils, options, times, pathnorm]
 import nregex, chronicles
-import ./[types, config_loader, task, utils, constants]
+import ./[types, config_parser, task, utils, constants]
 
 # Thread-local scan timing tracking
 type
@@ -225,8 +225,8 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
   var appName = configName
 
   try:
-    let configs = loadConfigFile(ConfigPath)
-
+    let configs = parseConfig(BuiltinConfigContent)
+  
     var config: TaskConfig
     var found = false
     for c in configs:
