@@ -181,3 +181,225 @@ project ruby {
         skip_hidden_except .rvm .rbenv .gem .rubies
     }
 }
+
+project bundler {
+    bin bundle
+    search {
+        type static
+        dirs "~/.bundle/cache"
+    }
+}
+
+project go {
+    bin go
+    search {
+        type recursive
+        base "~"
+        markers go.mod
+        target vendor
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+        skip_hidden true
+    }
+}
+
+project cargo-cache {
+    bin cargo
+    search {
+        type static
+        dirs "~/.cargo/registry/cache" "~/.cargo/git/checkouts"
+    }
+}
+
+project docker {
+    bin docker
+    search {
+        type static
+        dirs "~/.docker/buildx"
+    }
+}
+
+project homebrew {
+    bin brew
+    search {
+        type static
+        dirs "~/Library/Caches/Homebrew"
+    }
+}
+
+project npm {
+    bin npm
+    search {
+        type static
+        dirs "~/.npm"
+    }
+}
+
+project pip {
+    bin pip
+    search {
+        type static
+        dirs "~/Library/Caches/pip" "~/.cache/pip"
+    }
+}
+
+project cmake {
+    bin cmake
+    search {
+        type recursive
+        base "~"
+        markers CMakeLists.txt
+        targets build cmake-build-*
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+        skip_hidden true
+    }
+}
+
+project xcode {
+    bin xcodebuild
+    search {
+        type static
+        dirs "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
+    }
+}
+
+project nvm {
+    bin nvm
+    search {
+        type static
+        dirs "~/.nvm/.cache"
+    }
+}
+
+project pyenv {
+    bin pyenv
+    search {
+        type static
+        dirs "~/.pyenv/cache"
+    }
+}
+
+project vscode {
+    bin code
+    search {
+        type static
+        dirs "~/Library/Application Support/Code/Cache" "~/Library/Application Support/Code/CachedData"
+    }
+}
+
+project intellij {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "IntelliJIdea.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project pycharm {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "PyCharm.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project webstorm {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "WebStorm.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project goland {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "GoLand.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project phpstorm {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "PhpStorm.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project rider {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "Rider.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project clion {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "CLion.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+project rubymine {
+    search {
+        type regex
+        base "~/Library/Caches/JetBrains"
+        pattern "RubyMine.*"
+        skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
+    }
+}
+
+# ── System Cache (use search block) ──
+system ios {
+    search {
+        type static
+        dirs "~/Library/Developer/Xcode/iOS DeviceSupport" "~/Library/Developer/Xcode/DerivedData"
+        dynamic {
+            base "~/Library/Application Support/iPhone Simulator/"
+            subdir tmp
+        }
+    }
+}
+
+system macos {
+    search {
+        type static
+        dirs "~/Library/Developer/CoreSimulator/Caches" "~/Library/Caches/com.apple.dt.Xcode"
+        dynamic {
+            base "~/Library/Containers/"
+            pattern "*/Data/Library/Caches"
+        }
+    }
+}
+
+project deno {
+    bin deno
+    search {
+        type static
+        dirs "~/Library/Caches/deno"
+    }
+}
+
+project pnpm {
+    bin pnpm
+    search {
+        type static
+        dirs "~/.pnpm-store"
+    }
+}
+
+project unity {
+    search {
+        type static
+        dirs "~/Library/Caches/Unity" "~/Library/Logs/Unity"
+    }
+}
