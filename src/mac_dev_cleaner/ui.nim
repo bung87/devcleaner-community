@@ -1,4 +1,4 @@
-import  std/[ times]
+import std/[times, sets]
 import ./[task, disk_info, filesize, scanner, config_loader, types, utils, theme, native_toolbar]
 import chronicles
 import pixie except Color
@@ -49,6 +49,7 @@ type
     window*: Window
     appState: AppState
     apps: seq[AppEntry]
+    pendingScans: HashSet[string]  # Track apps currently being scanned
     diskInfo: DiskInfo
     scrollOffset: float32
     onScan*, onClean*: proc()
@@ -196,13 +197,20 @@ proc initTasks(ui: UI) =
               else:
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
               break
-          
+
           # Assign sequential delays: each item starts after previous one finishes
           # Animation duration: 400ms, so delay = 0.4s * index
           for j, idx in needFadeOut:
             ui.apps[idx].fadeOutAnim = -0.4 * j.float32  # 400ms apart for sequential effect
-          
+
           ui.diskInfo = getDiskSpaceInfo()
+
+          # Remove from pending scans and update button if all done
+          ui.pendingScans.excl(state.app)
+          if ui.pendingScans.len == 0 and ui.appState == asScanning:
+            ui.appState = asClean
+            when defined(macosx):
+              updateToolbarButton(tbsClean)
         of ttClean:
           for i, app in ui.apps:
             if app.name == state.app:
@@ -283,6 +291,9 @@ proc newUI*(width, height: int32): UI =
 
 proc destroyUI*(ui: UI) =
   ## Clean up UI resources
+  for app in ui.apps:
+    if app.task != nil:
+      app.task.closeChannel()
   if not ui.diskIcon.isNil:
     ui.window.deleteImage(ui.diskIcon)
     ui.diskIcon = nil
@@ -879,20 +890,12 @@ proc run*(ui: UI) =
     ui.draw()
 
     # Poll for task progress
-    var anyScanning = false
     for app in ui.apps.mitems:
       if app.detected and app.task != nil:
         if app.task.isScanning:
-          anyScanning = true
           discard app.task.pollMessages(ttScan)
         if app.task.isCleaning:
           discard app.task.pollMessages(ttClean)
-
-    # Check if all scans completed
-    if ui.appState == asScanning and not anyScanning:
-      ui.appState = asClean
-      when defined(macosx):
-        updateToolbarButton(tbsClean)
 
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
@@ -901,9 +904,11 @@ proc scanAll*(ui: UI) =
     updateToolbarButton(tbsScanning)
   ui.scanStartTime = epochTime()
   ui.scanProgress = 0.0
+  ui.pendingScans.clear()
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:
       app.status = "scanning..."
+      ui.pendingScans.incl(app.name)
       app.task.scan()
 
 proc cleanAll*(ui: UI) =

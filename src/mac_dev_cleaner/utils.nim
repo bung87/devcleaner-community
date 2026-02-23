@@ -64,3 +64,16 @@ proc directorySize*(dir: string): int64 =
   # This reduces syscalls from ~20,000 to ~12 for a directory with 10,000 files
   result = directorySizeBulk(dir)
 
+proc getAppAssetsDir*():string =
+  when defined(release):
+    when defined(linux):
+      if existsEnv("APPDIR"):
+        result = getEnv("APPDIR") / "/usr/share/initium/assets/"
+      else:
+        result = "/usr/share/initium/assets/"
+    elif defined(macosx):
+      result = getAppDir() / ".." / "Resources" / "assets"
+    else:
+      result = getCurrentDir() / "assets"
+  else:
+    result = getCurrentDir() / "assets"

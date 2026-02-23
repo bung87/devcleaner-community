@@ -1,27 +1,36 @@
 ## Native NSToolbar integration for macOS
 ## @TODO: button has no hover effect https://stackoverflow.com/questions/62882972/macos-big-sur-new-toolbar-button-style
-
+## https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Toolbars/Tasks/SettingTBItemSize.html#//apple_ref/doc/uid/20000754
+## https://developer.apple.com/documentation/appkit/nstoolbaritem/maxsize?language=objc
+## Note: minSize/maxSize are deprecated in macOS 10.0–12.0
+##
+## 
 import darwin/objc/runtime
 import darwin/[app_kit, foundation]
+import darwin/core_graphics/cggeometry
 import ./disk_info
 import ./nsstackview
-import ./nsimagesymbolconfiguration
+# import ./nsimagesymbolconfiguration
 import std/strformat
 
 # Additional NSToolbarItem methods not in darwin package
-proc setMinSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMinSize:".}
-proc setMaxSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMaxSize:".}
+# Deprecated in macOS 10.0–12.0
+proc setMinSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMinSize:", deprecated: "Deprecated in macOS 10.0–12.0".}
+proc setMaxSize*(self: NSToolbarItem, size: NSSize) {.objc: "setMaxSize:", deprecated: "Deprecated in macOS 10.0–12.0".}
 proc setView*(self: NSToolbarItem, view: NSView) {.objc: "setView:".}
 
 # Additional NSButton methods not in darwin package
 proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePosition:".}
 proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScaling:".}
 
+# NSView methods for display updates
+proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
+
 # NSView setCursor method for hover effects
-proc setCursor*(self: NSView, cursor: NSCursor) {.objc: "setCursor:".}
+# proc setCursor*(self: NSView, cursor: NSCursor) {.objc: "setCursor:".}
 
 # NSCursor class methods for predefined cursors
-proc pointingHandCursor*(self: typedesc[NSCursor]): NSCursor {.objc: "pointingHandCursor".}
+# proc pointingHandCursor*(self: typedesc[NSCursor]): NSCursor {.objc: "pointingHandCursor".}
 
 var
   gScanCallback: pointer = nil
@@ -29,6 +38,8 @@ var
   gDelegateClass: ObjcClass = nil
   gDelegateInstance: NSObject = nil
   gScanButton: NSButton = nil  # Reference to scan button for dynamic updates
+  gScanToolbarItem: NSToolbarItem = nil  # Keep toolbar item alive
+  gToolbar: NSToolbar = nil  # Keep toolbar alive
   gTotalLabel: NSTextField = nil  # Reference to total disk space label
   gFreeLabel: NSTextField = nil   # Reference to free disk space label
 
@@ -109,6 +120,7 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
 
     # Store reference to button for dynamic updates
     gScanButton = button
+    gScanToolbarItem = item
 
     # Set the button as the toolbar item's view
     item.setView(button)
@@ -148,7 +160,7 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
     let diskImage = NSImage.imageWithSystemSymbolName(@"internaldrive", itemIdentifier)
     if not diskImage.isNil:
       # Create symbol configuration for larger icon (32pt with large scale)
-      let symbolConfig = NSImageSymbolConfiguration.configurationWithPointSize(28.0, NSImageSymbolWeightUnspecified)
+      let symbolConfig = NSImageSymbolConfiguration.configurationWithPointSize(CGFloat(28.0), NSImageSymbolWeightUnspecified)
       let configuredImage = diskImage.withSymbolConfiguration(symbolConfig)
       imageView.setImage(configuredImage)
 
@@ -250,6 +262,9 @@ proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: po
   # Set delegate
   toolbar.setDelegate(gDelegateInstance)
 
+  # Store toolbar reference
+  gToolbar = toolbar
+
   # Set the toolbar on the window
   type SetToolbarProc = proc(self: NSObject, cmd: SEL, toolbar: NSToolbar) {.cdecl.}
   let setToolbarP = cast[SetToolbarProc](objc_msgSend)
@@ -278,10 +293,11 @@ proc updateToolbarButton*(state: ToolbarButtonState) =
       gScanButton.setImage(image)
     gScanButton.setTitle(@"Scanning...")
   of tbsClean:
-    let image = NSImage.imageWithSystemSymbolName(@"broom", @"broom")
+    let image = NSImage.imageWithSystemSymbolName(@"xmark.bin", @"xmark.bin")
     if not image.isNil:
       gScanButton.setImage(image)
     gScanButton.setTitle(@"Clean")
+    gScanButton.setNeedsDisplay(YES)
 
 proc updateDiskInfoLabels*() =
   ## Update the disk info labels with actual disk space information
