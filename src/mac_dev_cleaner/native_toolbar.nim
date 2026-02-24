@@ -50,6 +50,8 @@ proc showCleanConfirmation*(totalSize: string): bool =
   
   let response = alert.runModal()
   result = (response == NSAlertFirstButtonReturn.int)
+  
+  alert.release()
 
 proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer) =
   ## Setup native NSToolbar for the GLFW window
@@ -86,17 +88,27 @@ proc updateToolbarButton*(state: ToolbarButtonState) =
     if not image.isNil:
       gScanButton.setImage(image)
     gScanButton.setTitle(@"Scan")
+    gScanButton.setAction(selector("mdcScanActionHandler:"))
+    if not gScanToolbarItem.isNil:
+      gScanToolbarItem.setToolTip(@"Scan for dependencies and build caches")
   of tbsScanning:
     let image = NSImage.imageWithSystemSymbolName(@"rays", @"rays")
     if not image.isNil:
       gScanButton.setImage(image)
     gScanButton.setTitle(@"Scanning...")
+    gScanButton.setEnabled(NO)
+    return  # Don't re-enable at the end for scanning state
   of tbsClean:
     let image = NSImage.imageWithSystemSymbolName(@"xmark.bin", @"xmark.bin")
     if not image.isNil:
       gScanButton.setImage(image)
     gScanButton.setTitle(@"Clean")
+    gScanButton.setAction(selector("mdcCleanActionHandler:"))
+    if not gScanToolbarItem.isNil:
+      gScanToolbarItem.setToolTip(@"Clean all detected caches")
     gScanButton.setNeedsDisplay(YES)
+  
+  gScanButton.setEnabled(YES)
 
 proc updateDiskInfoLabels*() =
   ## Update the disk info labels with actual disk space information

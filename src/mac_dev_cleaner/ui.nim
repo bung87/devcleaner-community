@@ -274,18 +274,35 @@ when defined(macosx):
       gUIInstance.scanAll()
   
   proc toolbarCleanCallback() {.cdecl.} =
-    if gUIInstance != nil and gUIInstance.appState == asClean:
-      # Calculate total size to clean
-      var totalSize: int64 = 0
-      for app in gUIInstance.apps:
-        if app.detected and app.task != nil:
-          for item in app.task.cache:
-            totalSize += item.size
-      
-      if totalSize > 0:
-        let totalSizeStr = fileSizeHumanReadable(totalSize)
-        if showCleanConfirmation(totalSizeStr):
-          gUIInstance.cleanAll()
+    info "Toolbar clean callback triggered", appState = gUIInstance.appState
+    if gUIInstance == nil:
+      info "gUIInstance is nil"
+      return
+    if gUIInstance.appState != asClean:
+      info "Clean callback ignored - not in clean state", state = gUIInstance.appState
+      return
+    
+    # Calculate total size to clean
+    var totalSize: int64 = 0
+    for app in gUIInstance.apps:
+      if app.detected and app.task != nil:
+        for item in app.task.cache:
+          totalSize += item.size
+    
+    info "Total size to clean", totalSize = totalSize
+    if totalSize == 0:
+      info "No cache to clean"
+      return
+    
+    let totalSizeStr = fileSizeHumanReadable(totalSize)
+    info "Showing clean confirmation dialog", size = totalSizeStr
+    let confirmed = showCleanConfirmation(totalSizeStr)
+    info "Clean confirmation result", confirmed = confirmed
+    if confirmed:
+      info "Calling cleanAll"
+      gUIInstance.cleanAll()
+    else:
+      info "Clean cancelled by user"
 
 proc newUI*(width, height: int32): UI =
   ## Create a new UI instance with GLFW window and NanoVG context
