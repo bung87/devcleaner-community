@@ -36,6 +36,14 @@ const SkipDirs* = [
   "/Applications",
   # App containers - Reminders (avoid)
   "~/Library/Containers/com.apple.reminders",
+  "~/Library/Containers/com.apple.calendar",
+  "~/Library/Containers/com.apple.photolibrary",
+  "~/Library/Containers",
+  "~/Library/Group Containers",
+  "~/Library/Calendars",
+  "~/Library/Reminders",
+  "~/Pictures",
+  "~/Pictures/Photos Library.photoslibrary",
   # System directories - avoid touching entirely
   "/var/log",  # Unix-level system logs (kernel, system services)
   "/private/var/folders",  # macOS temp/sandbox cache (auto-managed)

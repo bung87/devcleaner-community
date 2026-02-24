@@ -61,7 +61,7 @@ proc findRecursiveTargets(
     let (currentPath, currentLevel) = stack.pop()
     let baseName = extractFilename(currentPath)
 
-    if normalizePath(currentPath) in config.skipDirs:
+    if normalizePath(expandTilde(currentPath)) in config.skipDirs:
       continue
 
     # Check if we should skip hidden directories
@@ -91,7 +91,7 @@ proc findRecursiveTargets(
         if name.startswith(".") and config.recursiveSkipHidden:
           if name notin config.recursiveAllowHidden:
             continue
-        if normalizePath(path) in config.skipDirs:
+        if normalizePath(expandTilde(path)) in config.skipDirs:
           continue
         stack.add((path, currentLevel + 1))
 
@@ -114,7 +114,7 @@ proc findRegexMatches(
       if baseName notin config.regexSkipHiddenExcept:
         continue
 
-    if normalizePath(currentPath) in config.skipDirs:
+    if normalizePath(expandTilde(currentPath)) in config.skipDirs:
       continue
 
     var m: RegexMatch
@@ -125,6 +125,8 @@ proc findRegexMatches(
     try:
       for kind, path in walkDir(currentPath):
         if kind == pcDir:
+          if normalizePath(expandTilde(path)) in config.skipDirs:
+            continue
           stack.add((path, currentLevel + 1))
     except CatchableError:
       debug "Failed to walk directory", path = currentPath
@@ -137,24 +139,29 @@ proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) 
       onFound(expanded)
 
   for dyn in config.dynamicDirs:
-    let base = expandTilde(dyn.base)
+    let base = normalizePath(expandTilde(dyn.base))
+    if base in config.skipDirs:
+      continue
     if not dirExists(base):
       continue
 
     try:
       for kind, path in walkDir(base):
         if kind == pcDir:
+          let normalizedPath = normalizePath(expandTilde(path))
+          if normalizedPath in config.skipDirs:
+            continue
           if dyn.subdir.isSome:
-            let subdirPath = path / dyn.subdir.get()
+            let subdirPath = normalizedPath / dyn.subdir.get()
             if dirExists(subdirPath):
               onFound(subdirPath)
           elif dyn.pattern.isSome:
             let pattern = re(dyn.pattern.get())
             var m: RegexMatch
-            if nregex.find(path, pattern, m):
-              onFound(path)
+            if nregex.find(normalizedPath, pattern, m):
+              onFound(normalizedPath)
           else:
-            onFound(path)
+            onFound(normalizedPath)
     except CatchableError:
       discard
 
@@ -167,7 +174,7 @@ type
 
 proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
   ## Process a found directory - check skip list, calculate size, and send result
-  let expandedDir = expandTilde(dir)
+  let expandedDir = normalizePath(expandTilde(dir))
   if not dirExists(expandedDir):
     return
   if expandedDir in ctx.searchConfig.skipDirs:
@@ -255,6 +262,12 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
     appName = config.name
     if config.search.isSome:
       var searchConfig = config.search.get()
+      # Normalize existing skipDirs from config file
+      var normalizedSkipDirs: seq[string] = @[]
+      for d in searchConfig.skipDirs:
+        normalizedSkipDirs.add(normalizePath expandTilde(d))
+      searchConfig.skipDirs = normalizedSkipDirs
+      # Add SkipDirs from constants
       for d in SkipDirs:
         searchConfig.skipDirs.add(normalizePath expandTilde(d))
       config.search = some(searchConfig)

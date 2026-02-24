@@ -1,5 +1,6 @@
 import os
 import options
+import chronicles
 import ./types
 import ./getattrlistbulk
 
@@ -11,13 +12,17 @@ proc shouldShowDirective*(config: TaskConfig): bool =
   of ctProject:
     # Project directives: show if any bin exists (when specified)
     if config.bin.len > 0:
-      return findExe(config.bin).len > 0
+      let exePath = findExe(config.bin)
+      if exePath.len == 0:
+        info "Binary not found", bin = config.bin, path = getEnv("PATH")
+      return exePath.len > 0
 
     # Check multiple bins - show if any exists
     if config.bins.len > 0:
       for bin in config.bins:
         if findExe(bin).len > 0:
           return true
+      info "No binaries found", bins = config.bins, path = getEnv("PATH")
       return false
 
     # No bin specified - check search configuration
@@ -44,14 +49,7 @@ proc shouldShowDirective*(config: TaskConfig): bool =
 
     return false
 
-proc filesInDirectory*(dir: string): seq[string] =
-  result = @[]
-  if dir.len == 0 or not dirExists(dir):
-    return
 
-  for kind, path in walkDir(dir):
-    if kind == pcDir:
-      result.add(path)
 
 proc directorySize*(dir: string): int64 =
   result = 0
