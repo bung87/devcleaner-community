@@ -33,31 +33,31 @@ proc closeChannel*(task: Task) =
     dealloc(task.channel)
     task.channel = nil
 
-proc pollMessages*(task: Task, taskType: TaskType): bool =
+proc pollMessages*(task: Task): bool =
   ## Polls for messages. Returns true if task is complete.
   result = false
   if task.channel == nil:
     return true
 
-  var msg: Message
   while true:
     let recvResult = task.channel[].tryRecv()
     if not recvResult.dataAvailable:
       break
-    msg = recvResult.msg
-    if msg.kind == mkScanDone:
-      if taskType == ttScan:
-        task.isScanning = false
+
+    let msg = recvResult.msg
+    case msg.kind
+    of mkScanDone:
+      task.isScanning = false
       if task.onTaskState != nil:
         task.onTaskState(TaskState(
           name: task.app,
           status: tsDone,
-          taskType: taskType,
+          taskType: ttScan,
           total: msg.total,
           duration: msg.duration
         ))
       return true
-    elif msg.kind == mkCleanDone:
+    of mkCleanDone:
       task.isCleaning = false
       if task.onTaskState != nil:
         task.onTaskState(TaskState(
@@ -68,13 +68,15 @@ proc pollMessages*(task: Task, taskType: TaskType): bool =
           duration: msg.duration
         ))
       return true
-    elif msg.kind == mkScanResult:
-      if taskType == ttScan:
+    of mkScanResult:
+      if task.isScanning:
         task.cache.add(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed))
       if task.onTaskData != nil:
         task.onTaskData(TaskData(name: task.app, info: msg.dir & " " & fileSizeHumanReadable(msg.size)))
       if task.onDirInfo != nil:
         task.onDirInfo(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed))
+    of mkScan:
+      discard
 
 
 type

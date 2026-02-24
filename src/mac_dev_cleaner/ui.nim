@@ -727,10 +727,8 @@ proc run*(ui: UI) =
     # Poll for task progress
     for app in ui.apps.mitems:
       if app.detected and app.task != nil:
-        if app.task.isScanning:
-          discard app.task.pollMessages(ttScan)
-        if app.task.isCleaning:
-          discard app.task.pollMessages(ttClean)
+        if app.task.isScanning or app.task.isCleaning:
+          discard app.task.pollMessages()
 
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
