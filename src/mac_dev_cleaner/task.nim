@@ -1,7 +1,8 @@
 import std/[os, osproc]
-import ./[filesize, types]
 import chronicles
-import ./nsfilemanager
+import darwin/foundation
+import ./[filesize, types, macos_utils]
+
 
 method scan*(task: Task) {.base.} =
   if task.scanProc != nil:

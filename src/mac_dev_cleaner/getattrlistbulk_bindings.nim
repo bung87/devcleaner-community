@@ -27,6 +27,13 @@ type
     fileattr*: uint32
     forkattr*: uint32
 
+type
+  DirectoryEntry* = object
+    name*: string
+    size*: int64
+    isFile*: bool
+    isDir*: bool
+
 const
   ATTR_BIT_MAP_COUNT* = 5'u16
 
