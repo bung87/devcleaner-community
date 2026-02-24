@@ -59,11 +59,11 @@ type
     tsProcessing
 
   TaskData* = object
-    app*: string
+    name*: string
     info*: string
 
   TaskState* = object
-    app*: string
+    name*: string
     status*: TaskStatus
     taskType*: TaskType
     total*: int64
@@ -87,7 +87,7 @@ type
   # Unified message type for async communication
   # All fields are always present, use 'kind' to determine which are valid
   Message* = object
-    app*: string
+    name*: string
     case kind*: MessageKind
     of mkScanResult:      
       

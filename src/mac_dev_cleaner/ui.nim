@@ -177,7 +177,7 @@ proc initTasks(ui: UI) =
 
     task.onTaskData = proc(data: TaskData) =
       for i, app in ui.apps:
-        if app.name == data.app:
+        if app.name == data.name:
           ui.apps[i].status = data.info
           break
 
@@ -187,7 +187,7 @@ proc initTasks(ui: UI) =
         of ttScan:
           var needFadeOut: seq[int] = @[]  # Collect indices of apps to fade out
           for i, app in ui.apps:
-            if app.name == state.app:
+            if app.name == state.name:
               ui.apps[i].duration = state.duration
               if state.total == 0:
                 ui.apps[i].status = "Nothing found"
@@ -204,14 +204,14 @@ proc initTasks(ui: UI) =
           ui.diskInfo = getDiskSpaceInfo()
 
           # Remove from pending scans and update button if all done
-          ui.pendingScans.excl(state.app)
+          ui.pendingScans.excl(state.name)
           if ui.pendingScans.len == 0 and ui.appState == asScanning:
             ui.appState = asClean
             when defined(macosx):
               updateToolbarButton(tbsClean)
         of ttClean:
           for i, app in ui.apps:
-            if app.name == state.app:
+            if app.name == state.name:
               ui.apps[i].status = "cleaned"
               # Clear the cache so trash icon disappears
               if ui.apps[i].task != nil:
@@ -254,7 +254,7 @@ proc newUI*(width, height: int32): UI =
     hoverArrowIndex: -1,
     aboutDialog: adsHidden,
     aboutDialogAnim: 0.0,
-    appVersion: "1.0.0",
+    appVersion: Version,
     isDarkMode: true,  # Default to dark mode
     lastThemeCheck: epochTime(),
     appState: asScan,

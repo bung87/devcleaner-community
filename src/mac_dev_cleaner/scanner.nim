@@ -127,7 +127,7 @@ proc findRegexMatches(
         if kind == pcDir:
           stack.add((path, currentLevel + 1))
     except CatchableError:
-      discard
+      debug "Failed to walk directory", path = currentPath
 
 proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) =
   ## Get static directories and call onFound for each match immediately
@@ -183,7 +183,7 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
     let lastAccessed = getLastAccessedTime(expandedDir)
     ctx.channel[].send(Message(
       kind: mkScanResult,
-      app: ctx.config.name,
+      name: ctx.config.name,
       dir: expandedDir,
       size: size,
       lastAccessed: lastAccessed,
@@ -268,7 +268,7 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
     let duration = (timing.durationMs / 1000.0).float32  # Convert to seconds
     resultChannel[].send(Message(
       kind: mkScanDone,
-      app: appName,
+      name: appName,
       total: total,
       duration: duration
     ))

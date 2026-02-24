@@ -66,9 +66,9 @@ proc getAppAssetsDir*():string =
   when defined(release):
     when defined(linux):
       if existsEnv("APPDIR"):
-        result = getEnv("APPDIR") / "/usr/share/initium/assets/"
+        result = getEnv("APPDIR") / "/usr/share/mac_dev_cleaner/assets/"
       else:
-        result = "/usr/share/initium/assets/"
+        result = "/usr/share/mac_dev_cleaner/assets/"
     elif defined(macosx):
       result = getAppDir() / ".." / "Resources" / "assets"
     else:
