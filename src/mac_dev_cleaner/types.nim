@@ -73,6 +73,7 @@ type
     name*: string
     size*: int64
     lastAccessed*: string  # Formatted last accessed time
+    projectDescription*: string  # AI-generated or extracted project description
 
   TaskCallback* = proc(data: TaskData)
   StateCallback* = proc(state: TaskState)
@@ -90,10 +91,10 @@ type
     name*: string
     case kind*: MessageKind
     of mkScanResult:      
-      
       dir*: string
       size*: int64
       lastAccessed*: string
+      projectDescription*: string  # AI-generated or extracted project description
       
     of mkScanDone, mkCleanDone:
 

@@ -122,7 +122,7 @@ project elixir {
 }
 
 project nim {
-    bin nimble
+    bin nim
     search {
         type recursive
         base "~"

@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils]
-import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, sound]
+import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, sound, readme_summarizer]
 import chronicles
 import pixie except Color
 import nanovg
@@ -36,8 +36,21 @@ type
     cachedDisplayPaths: seq[string]
     cachedSizeTexts: seq[string]
     cachedLastAccessed: seq[string]
+    cachedProjectDir: seq[string]  # Project directories for description lookup
     cachedMaxPathWidth: float32
     cacheVersion: int  # Incremented when cache changes to trigger recalculation
+
+  # Info dialog for showing project description
+  InfoDialogState = enum
+    idsHidden
+    idsVisible
+    idsClosing
+
+  InfoDialog = object
+    state: InfoDialogState
+    anim: float32  # Animation progress 0.0-1.0
+    projectPath: string
+    description: string
 
   ButtonState = enum
     bsNormal
@@ -56,8 +69,13 @@ type
     mouseX, mouseY: float32
     hoverTrashIndex: int  # -1 means no hover, otherwise index of app
     hoverArrowIndex: int  # -1 means no hover
+    hoverInfoPathIndex: int  # Index of the path item being hovered for info (-1 if none)
+    hoverInfoAppIndex: int  # Index of the app being hovered for info (-1 if none)
+    hoverTrashPathIndex: int  # Index of the path item for trash (-1 if none)
+    hoverTrashAppIndex: int  # Index of the app for trash (-1 if none)
     aboutDialog: AboutDialogState
     aboutDialogAnim: float32  # Animation progress 0.0-1.0
+    infoDialog: InfoDialog  # Dialog for showing project description
     appVersion: string
     theme: ThemeColors
     isDarkMode: bool
@@ -133,6 +151,32 @@ proc drawTrashIcon*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
   win.moveTo(x + 14*s, y + 10*s)
   win.lineTo(x + 14*s, y + 16*s)
   win.stroke()
+
+proc drawInfoIcon*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+  ## Draw an info icon (circle with 'i') at position (x, y)
+  let s = size / 24.0  # Scale factor based on 24x24 viewBox
+  let centerX = x + 12*s
+  let centerY = y + 12*s
+  let radius = 10*s
+  
+  # Draw circle
+  win.strokeColor(col)
+  win.strokeWidth(1.5 * s)
+  win.beginPath()
+  win.circle(centerX, centerY, radius)
+  win.stroke()
+  
+  # Draw 'i' dot
+  win.fillColor(col)
+  win.beginPath()
+  win.circle(centerX, centerY - 4*s, 1.5*s)
+  win.fill()
+  
+  # Draw 'i' stem
+  win.fillColor(col)
+  win.beginPath()
+  win.rect(centerX - 1*s, centerY - 1*s, 2*s, 6*s)
+  win.fill()
 
 proc drawChevronDown*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
   ## Draw a chevron down icon at position (x, y)
@@ -252,8 +296,13 @@ proc newUI*(width, height: int32): UI =
     iconSize: BaseIconSize,
     hoverTrashIndex: -1,
     hoverArrowIndex: -1,
+    hoverInfoPathIndex: -1,
+    hoverInfoAppIndex: -1,
+    hoverTrashPathIndex: -1,
+    hoverTrashAppIndex: -1,
     aboutDialog: adsHidden,
     aboutDialogAnim: 0.0,
+    infoDialog: InfoDialog(state: idsHidden, anim: 0.0, projectPath: "", description: ""),
     appVersion: Version,
     isDarkMode: true,  # Default to dark mode
     lastThemeCheck: epochTime(),
@@ -481,6 +530,7 @@ proc drawAppList(ui: UI) =
           ui.apps[i].cachedSizeTexts.setLen(0)
           ui.apps[i].cachedMaxPathWidth = 0.0
           ui.apps[i].cachedLastAccessed.setLen(0)
+          ui.apps[i].cachedProjectDir.setLen(0)
           
           for entry in app.task.cache:
             let sizeText = fileSizeHumanReadable(entry.size)
@@ -498,6 +548,10 @@ proc drawAppList(ui: UI) =
               lastAccessedText = lastAccessedText[0..15]
             ui.apps[i].cachedLastAccessed.add("Last access: " & lastAccessedText)
             
+            # Cache project directory for description lookup
+            let projectDir = parentDir(entry.name)
+            ui.apps[i].cachedProjectDir.add(projectDir)
+            
             let pathWidth = win.measureText(displayPath, detailFontSize, ifRegular)
             if pathWidth > ui.apps[i].cachedMaxPathWidth:
               ui.apps[i].cachedMaxPathWidth = pathWidth
@@ -514,12 +568,35 @@ proc drawAppList(ui: UI) =
         win.lineTo(w - margin - 15.0 * s, expandedY)
         win.stroke()
         
-        # Draw paths, sizes, and last accessed times with alignment using cached values
+        # Draw paths, sizes, last accessed times, and action icons
         var detailY = expandedY + 4.0 * s
         for j in 0 ..< ui.apps[i].cachedDisplayPaths.len:
           win.drawText(pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, ifRegular, ui.theme.textSecondary)
           win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, ifRegular, ui.theme.textMuted)
           win.drawText(lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, ifRegular, ui.theme.textMuted)
+          
+          # Draw info and trash icons on the right
+          let iconY = detailY + expandedItemHeight / 2 - 8.0 * s
+          let infoX = w - margin - 60.0 * s
+          let trashX = w - margin - 30.0 * s
+          
+          # Info icon color (hover highlight)
+          let infoColor = if ui.hoverInfoAppIndex == i and ui.hoverInfoPathIndex == j: 
+                            ui.theme.accent 
+                          else: 
+                            ui.theme.textMuted
+          
+          # Trash icon color (hover highlight)
+          let trashColor = if ui.hoverTrashAppIndex == i and ui.hoverTrashPathIndex == j:
+                             ui.theme.accent
+                           else:
+                             ui.theme.textMuted
+          
+          # Draw info icon (circle with 'i')
+          win.drawInfoIcon(infoX, iconY, 16.0 * s, infoColor)
+          
+          # Draw trash icon
+          win.drawTrashIcon(trashX, iconY, 16.0 * s, trashColor)
           
           detailY += expandedItemHeight
         
@@ -538,6 +615,149 @@ proc drawAppList(ui: UI) =
       win.stroke()
 
     currentY += currentItemHeight
+
+proc drawInfoDialog(ui: UI) =
+  ## Draw the info dialog showing project description
+  if ui.infoDialog.state == idsHidden:
+    return
+  
+  let win = ui.window
+  let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
+  let s = ui.scale
+  
+  # Update animation
+  if ui.infoDialog.state == idsVisible:
+    ui.infoDialog.anim = min(1.0, ui.infoDialog.anim + 0.1)
+  else:  # idsClosing
+    ui.infoDialog.anim = max(0.0, ui.infoDialog.anim - 0.1)
+    if ui.infoDialog.anim <= 0.0:
+      ui.infoDialog.state = idsHidden
+      return
+  
+  let anim = ui.infoDialog.anim
+  
+  # Dialog dimensions - larger dialog
+  let dialogW = min(500.0 * s, w - 60.0 * s)
+  let dialogH = 200.0 * s
+  let dialogX = (w - dialogW) / 2
+  let dialogY = (h - dialogH) / 2
+  
+  # Background overlay - semi-transparent dark
+  let overlayAlpha = 0.4 * anim
+  let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
+  win.fillColor(overlayColor)
+  win.beginPath()
+  win.rect(0, 0, w, h)
+  win.fill()
+  
+  # Dialog background
+  let bgAlpha = anim
+  let dialogBg = glfw_nanovg.Color(
+    r: ui.theme.dialogBackground.r,
+    g: ui.theme.dialogBackground.g,
+    b: ui.theme.dialogBackground.b,
+    a: bgAlpha
+  )
+  win.fillColor(dialogBg)
+  win.beginPath()
+  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.fill()
+  
+  # Dialog border
+  let borderColor = glfw_nanovg.Color(
+    r: ui.theme.separator.r,
+    g: ui.theme.separator.g,
+    b: ui.theme.separator.b,
+    a: bgAlpha
+  )
+  win.strokeColor(borderColor)
+  win.strokeWidth(1.0 * s)
+  win.beginPath()
+  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.stroke()
+  
+  # Title
+  let title = "Project Info"
+  let titleColor = glfw_nanovg.Color(
+    r: ui.theme.textPrimary.r,
+    g: ui.theme.textPrimary.g,
+    b: ui.theme.textPrimary.b,
+    a: bgAlpha
+  )
+  win.drawText(dialogX + 20.0 * s, dialogY + 30.0 * s, title, 16.0 * s, ifBold, titleColor)
+  
+  # Project path (truncated if needed)
+  let pathColor = glfw_nanovg.Color(
+    r: ui.theme.textSecondary.r,
+    g: ui.theme.textSecondary.g,
+    b: ui.theme.textSecondary.b,
+    a: bgAlpha
+  )
+  var displayPath = ui.infoDialog.projectPath
+  let maxPathWidth = dialogW - 40.0 * s
+  let pathWidth = win.measureText(displayPath, 11.0 * s, ifRegular)
+  if pathWidth > maxPathWidth:
+    # Truncate from the beginning
+    let avgCharWidth = pathWidth / displayPath.len.float32
+    let maxChars = (maxPathWidth / avgCharWidth).int - 3
+    if maxChars > 10:
+      displayPath = "..." & displayPath[^maxChars..^1]
+  win.drawText(dialogX + 20.0 * s, dialogY + 55.0 * s, displayPath, 11.0 * s, ifRegular, pathColor)
+  
+  # Description
+  let descColor = glfw_nanovg.Color(
+    r: ui.theme.textPrimary.r,
+    g: ui.theme.textPrimary.g,
+    b: ui.theme.textPrimary.b,
+    a: bgAlpha
+  )
+  let descY = dialogY + 85.0 * s
+  let maxDescWidth = dialogW - 40.0 * s
+  
+  # Word wrap description
+  var desc = ui.infoDialog.description
+  var lineY = descY
+  var currentLine = ""
+  let words = desc.split(" ")
+  
+  for word in words:
+    let testLine = if currentLine.len > 0: currentLine & " " & word else: word
+    let lineWidth = win.measureText(testLine, 13.0 * s, ifRegular)
+    if lineWidth > maxDescWidth and currentLine.len > 0:
+      win.drawText(dialogX + 20.0 * s, lineY, currentLine, 13.0 * s, ifRegular, descColor)
+      lineY += 18.0 * s
+      currentLine = word
+      if lineY > dialogY + dialogH - 30.0 * s:
+        currentLine.add("...")
+        break
+    else:
+      currentLine = testLine
+  
+  if currentLine.len > 0:
+    win.drawText(dialogX + 20.0 * s, lineY, currentLine, 13.0 * s, ifRegular, descColor)
+  
+  # Close button
+  let btnW = 80.0 * s
+  let btnH = 28.0 * s
+  let btnX = dialogX + (dialogW - btnW) / 2
+  let btnY = dialogY + dialogH - btnH - 15.0 * s
+  
+  let btnColor = glfw_nanovg.Color(
+    r: ui.theme.accent.r,
+    g: ui.theme.accent.g,
+    b: ui.theme.accent.b,
+    a: bgAlpha
+  )
+  win.fillColor(btnColor)
+  win.beginPath()
+  win.roundedRect(btnX, btnY, btnW, btnH, 6.0 * s)
+  win.fill()
+  
+  let btnText = "Close"
+  let btnTextColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: bgAlpha)
+  let textWidth = win.measureText(btnText, 13.0 * s, ifRegular)
+  win.drawText(btnX + (btnW - textWidth) / 2, btnY + btnH / 2, btnText, 13.0 * s, ifRegular, btnTextColor)
 
 proc draw*(ui: UI) =
   ## Main draw function called every frame
@@ -570,6 +790,9 @@ proc draw*(ui: UI) =
     ui.drawMainButton()
   ui.drawAppList()
   
+  # Draw info dialog on top
+  ui.drawInfoDialog()
+  
   # ui.drawAboutDialog()
 
   # End NanoVG frame
@@ -582,6 +805,7 @@ proc updateButtonState(ui: UI) =
   ## Update button hover/pressed state and handle clicks
   let s = ui.scale
   let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
   let margin = 20.0 * s
   
   let btnW = 120.0 * s
@@ -593,7 +817,43 @@ proc updateButtonState(ui: UI) =
   let my = ui.window.mouseYScaled
 
   # Check if mouse is over main button
-  # Check About dialog first
+  
+  # Check Info dialog first
+  if ui.infoDialog.state == idsVisible:
+    let dialogW = min(500.0 * s, w - 60.0 * s)
+    let dialogH = 200.0 * s
+    let dialogX = (w - dialogW) / 2
+    let dialogY = (h - dialogH) / 2
+    let btnW = 80.0 * s
+    let btnH = 28.0 * s
+    let btnX = dialogX + (dialogW - btnW) / 2
+    let btnY = dialogY + dialogH - btnH - 15.0 * s
+    
+    # Check if mouse is over close button
+    let overCloseBtn = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
+    if overCloseBtn:
+      if not ui.lastCursorWasHand:
+        ui.window.setCursor(csHand)
+        ui.lastCursorWasHand = true
+      if ui.window.mouseReleased:
+        ui.infoDialog.state = idsClosing
+        return
+    else:
+      # Check overlay click (outside dialog)
+      let overDialog = mx >= dialogX and mx <= dialogX + dialogW and my >= dialogY and my <= dialogY + dialogH
+      if not overDialog and ui.window.mouseReleased:
+        ui.infoDialog.state = idsClosing
+        return
+      # Reset cursor if not over close button
+      if ui.lastCursorWasHand:
+        ui.window.setCursor(csArrow)
+        ui.lastCursorWasHand = false
+    
+    # Don't process other clicks when dialog is open
+    ui.buttonState = bsNormal
+    return
+  
+  # Check About dialog
   if ui.aboutDialog == adsVisible:
     # if ui.window.mouseReleased:
     #   if ui.handleAboutDialogClick(mx, my):
@@ -663,14 +923,59 @@ proc updateButtonState(ui: UI) =
     
     # Calculate next item Y position, accounting for expanded state
     currentY += currentItemHeight
+    
+    # Check for expanded row icons (info and trash for each path)
     if app.expanded and app.task != nil and app.task.cache.len > 0:
       let expandedItemHeight = 22.0 * s
+      let expandedY = currentY - currentItemHeight + currentItemHeight  # Start of expanded area
+      
+      for j in 0 ..< app.task.cache.len:
+        let rowY = expandedY + 4.0 * s + j.float32 * expandedItemHeight
+        let iconY = rowY + expandedItemHeight / 2 - 8.0 * s
+        let infoX = w - margin - 60.0 * s
+        let trashX = w - margin - 30.0 * s
+        
+        # Check info icon (16x16)
+        if mx >= infoX and mx <= infoX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
+          overListItem = true
+          ui.hoverInfoAppIndex = i
+          ui.hoverInfoPathIndex = j
+          if not ui.lastCursorWasHand:
+            ui.window.setCursor(csHand)
+            ui.lastCursorWasHand = true
+          if ui.window.mouseReleased:
+            # Show info dialog with project description
+            let projectDir = parentDir(app.task.cache[j].name)
+            let description = getProjectDescription(projectDir)
+            ui.infoDialog.projectPath = app.task.cache[j].name
+            ui.infoDialog.description = if description.len > 0: description else: "No description available"
+            ui.infoDialog.state = idsVisible
+            ui.infoDialog.anim = 0.0
+        
+        # Check trash icon for this row (16x16)
+        elif mx >= trashX and mx <= trashX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
+          overListItem = true
+          ui.hoverTrashAppIndex = i
+          ui.hoverTrashPathIndex = j
+          if not ui.lastCursorWasHand:
+            ui.window.setCursor(csHand)
+            ui.lastCursorWasHand = true
+          if ui.window.mouseReleased:
+            # Clean this specific directory
+            when defined(macosx):
+              playTrashSound()
+            # TODO: Implement single item clean
+      
       currentY += (app.task.cache.len.float32 * expandedItemHeight) + 8.0 * s
   
   # Reset hover indices if not over list items
   if not overListItem:
     ui.hoverTrashIndex = -1
     ui.hoverArrowIndex = -1
+    ui.hoverInfoAppIndex = -1
+    ui.hoverInfoPathIndex = -1
+    ui.hoverTrashAppIndex = -1
+    ui.hoverTrashPathIndex = -1
 
   if overButton:
     # Set hand cursor on hover
