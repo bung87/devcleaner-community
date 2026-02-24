@@ -403,3 +403,18 @@ project unity {
         dirs "~/Library/Caches/Unity" "~/Library/Logs/Unity"
     }
 }
+
+project android-sdk {
+    search {
+        type static
+        dirs "~/Library/Android/sdk/.downloadIntermediates"
+    }
+}
+
+project bazel {
+    bin bazel
+    search {
+        type static
+        dirs "~/.cache/bazel"
+    }
+}

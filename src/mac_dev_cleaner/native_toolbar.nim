@@ -14,6 +14,23 @@ proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScali
 # NSView methods for display updates
 proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
 
+proc showCleanConfirmation*(totalSize: string): bool =
+  ## Show a confirmation dialog before cleaning
+  ## Returns true if user clicked "Clean", false otherwise
+  let alert = NSAlert.alloc().init()
+  if alert == nil:
+    return false
+  
+  alert.setMessageText(@"Clean Cache?")
+  alert.setInformativeText(NSString.withUTF8String("This will move " & totalSize & " of cache to Trash. Are you sure?"))
+  alert.addButtonWithTitle(@"Clean")
+  alert.addButtonWithTitle(@"Cancel")
+  
+  let response = alert.runModal()
+  # NSAlertFirstButtonReturn = 1000 (Clean)
+  # NSAlertSecondButtonReturn = 1001 (Cancel)
+  result = (response == NSAlertFirstButtonReturn.int)
+
 
 
 var

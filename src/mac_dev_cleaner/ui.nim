@@ -231,7 +231,17 @@ when defined(macosx):
   
   proc toolbarCleanCallback() {.cdecl.} =
     if gUIInstance != nil and gUIInstance.appState == asClean:
-      gUIInstance.cleanAll()
+      # Calculate total size to clean
+      var totalSize: int64 = 0
+      for app in gUIInstance.apps:
+        if app.detected and app.task != nil:
+          for item in app.task.cache:
+            totalSize += item.size
+      
+      if totalSize > 0:
+        let totalSizeStr = fileSizeHumanReadable(totalSize)
+        if showCleanConfirmation(totalSizeStr):
+          gUIInstance.cleanAll()
 
 proc newUI*(width, height: int32): UI =
   ## Create a new UI instance with GLFW window and NanoVG context
