@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils, sequtils]
-import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, sound, readme_summarizer]
+import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, sound, readme_summarizer, nsfilemanager]
 import chronicles
 import pixie except Color
 import nanovg
@@ -966,7 +966,29 @@ proc updateButtonState(ui: UI) =
             # Clean this specific directory
             when defined(macosx):
               playTrashSound()
-            # TODO: Implement single item clean
+            let dirToClean = ui.apps[i].task.cache[j].name
+            let sizeCleaned = ui.apps[i].task.cache[j].size
+            if moveToTrash(dirToClean):
+              # Remove from cache
+              ui.apps[i].task.cache.delete(j)
+              # Update cached display data
+              ui.apps[i].cachedDisplayPaths.delete(j)
+              ui.apps[i].cachedSizeTexts.delete(j)
+              ui.apps[i].cachedLastAccessed.delete(j)
+              ui.apps[i].cachedProjectDir.delete(j)
+              ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
+              # Update status
+              var newTotal: int64 = 0
+              for entry in ui.apps[i].task.cache:
+                newTotal += entry.size
+              if newTotal == 0:
+                ui.apps[i].status = "Nothing found"
+              else:
+                ui.apps[i].status = fileSizeHumanReadable(newTotal)
+              # Update disk info
+              ui.diskInfo = getDiskSpaceInfo()
+              when defined(macosx):
+                updateDiskInfoLabels()
       
       currentY += (app.task.cache.len.float32 * expandedItemHeight) + 8.0 * s
   
