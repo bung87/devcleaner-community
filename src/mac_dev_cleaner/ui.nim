@@ -1,4 +1,4 @@
-import std/[times, sets, os, strutils]
+import std/[times, sets, os, strutils, sequtils]
 import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, sound, readme_summarizer]
 import chronicles
 import pixie except Color
@@ -716,7 +716,9 @@ proc drawInfoDialog(ui: UI) =
   let maxDescWidth = dialogW - 40.0 * s
   
   # Word wrap description
+  # Filter to ASCII-only to avoid font tofu (black boxes) for unsupported characters
   var desc = ui.infoDialog.description
+  desc = desc.filterIt(it.int <= 127).join("")
   var lineY = descY
   var currentLine = ""
   let words = desc.split(" ")

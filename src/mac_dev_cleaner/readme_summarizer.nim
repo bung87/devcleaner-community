@@ -52,10 +52,17 @@ proc extractFirstParagraph*(content: string): string =
     if trimmed.startswith("#"):
       continue
 
-    if trimmed.startswith("[") and ("](" in trimmed or "]( " in trimmed):
-      if "shields.io" in trimmed or "badge" in trimmed.toLower() or
-         trimmed.startswith("[!") or trimmed.count("[") > 2:
-        continue
+    # Filter out markdown images: ![alt](url) - covers all badges and images
+    if trimmed.startswith("![") and ("](" in trimmed or "]( " in trimmed):
+      continue
+    
+    # Filter out linked images: [![alt](image)](link) - common for badges
+    if trimmed.startswith("[![") and ("](" in trimmed or "]( " in trimmed):
+      continue
+    
+    # Filter out HTML img tags
+    if trimmed.startswith("<") and ("img" in trimmed.toLower() or "src=" in trimmed):
+      continue
 
     if trimmed.startswith("<") and ">" in trimmed:
       continue
