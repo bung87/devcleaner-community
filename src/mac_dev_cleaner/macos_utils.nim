@@ -4,7 +4,6 @@
 import std/os
 import darwin/objc/runtime
 import darwin/[app_kit, foundation]
-import ./workspace
 
 proc moveToTrash*(path: string): bool =
   ## Move a file or directory to trash using NSFileManager
