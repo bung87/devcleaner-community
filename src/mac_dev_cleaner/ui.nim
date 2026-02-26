@@ -760,8 +760,7 @@ proc drawAppList(ui: UI) =
   # Draw scrollbar if content exceeds visible area
   if totalContentHeight > listContentHeight:
     let scrollbarWidth = 6.0 * s
-    let scrollbarPadding = 2.0 * s
-    let scrollbarX = w - margin - scrollbarWidth - scrollbarPadding
+    let scrollbarX = w - margin - scrollbarWidth
     let scrollbarHeight = listContentHeight * (listContentHeight / totalContentHeight)
     let maxScrollbarY = listContentHeight - scrollbarHeight
     let scrollbarY = listContentStart + (ui.scrollOffset / maxScroll) * maxScrollbarY
