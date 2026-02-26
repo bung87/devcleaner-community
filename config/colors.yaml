@@ -11,14 +11,14 @@ lightTheme:
   dialogBackground: "#FFFFFF"     # Modal/dialog background
 
   # Button colors - silver/rust theme
-  buttonBackground: "#A1A1A6"     # Primary action - silver
-  buttonBackgroundHover: "#B8B8BC" # Lighter on hover
-  buttonBackgroundPressed: "#8E8E93" # Darker when pressed
+  buttonBackground: "#8E8E93"     # Primary action - dark silver
+  buttonBackgroundHover: "#A1A1A6" # Lighter on hover
+  buttonBackgroundPressed: "#7A7A7F" # Darker when pressed
   buttonBackgroundDisabled: "#C7C7CC" # Disabled state - gray
-  buttonSecondary: "#A1A1A6"      # Secondary/Cancel - silver
-  buttonSecondaryHover: "#B8B8BC" # Lighter silver on hover
-  buttonDestructive: "#A0522D"    # Destructive/Confirm - rust
-  buttonDestructiveHover: "#B8632D" # Lighter rust on hover
+  buttonSecondary: "#6C6C70"      # Secondary/Cancel - darker silver for better contrast
+  buttonSecondaryHover: "#8E8E93" # Lighter silver on hover
+  buttonDestructive: "#8B4513"    # Destructive/Confirm - deep rust/saddle brown
+  buttonDestructiveHover: "#A0522D" # Lighter rust on hover
   buttonText: "#FFFFFF"            # Button text color - white for dark buttons
 
   # Text colors - clear hierarchy
@@ -54,14 +54,14 @@ darkTheme:
   dialogBackground: "#2C2C2E"     # Modal/dialog background
 
   # Button colors - silver/rust theme (brighter in dark mode)
-  buttonBackground: "#B8B8BC"     # Primary action - light silver
-  buttonBackgroundHover: "#D1D1D6" # Lighter on hover
-  buttonBackgroundPressed: "#A1A1A6" # Darker when pressed
+  buttonBackground: "#A1A1A6"     # Primary action - silver
+  buttonBackgroundHover: "#B8B8BC" # Lighter on hover
+  buttonBackgroundPressed: "#8E8E93" # Darker when pressed
   buttonBackgroundDisabled: "#48484A" # Disabled state
-  buttonSecondary: "#B8B8BC"      # Secondary/Cancel - light silver
-  buttonSecondaryHover: "#D1D1D6" # Lighter on hover
-  buttonDestructive: "#B8632D"    # Destructive/Confirm - rust
-  buttonDestructiveHover: "#C8733D" # Lighter rust on hover
+  buttonSecondary: "#8E8E93"      # Secondary/Cancel - silver
+  buttonSecondaryHover: "#A1A1A6" # Lighter on hover
+  buttonDestructive: "#A0522D"    # Destructive/Confirm - rust
+  buttonDestructiveHover: "#B8632D" # Lighter rust on hover
   buttonText: "#FFFFFF"            # Button text color - white for dark buttons
 
   # Text colors - inverted for dark mode
