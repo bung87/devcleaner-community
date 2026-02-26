@@ -723,7 +723,7 @@ proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hover
       (theme.accentHover, theme.accentHover)
     else:
       (theme.accent, theme.accent)
-  let textColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: 1)  # White text
+  let textColor = glfw_nanovg.Color(r: theme.textInverse.r, g: theme.textInverse.g, b: theme.textInverse.b, a: 1)
 
   # Draw button background with slight gradient effect
   win.drawRoundedRect(x, y, w, h, cornerRadius * scale, bgColor)
@@ -981,35 +981,36 @@ proc drawConfirmDialog(ui: UI) =
   
   # Cancel button (left)
   let cancelBtnX = btnStartX
-  # Draw cancel button with secondary style (gray)
+  # Use theme colors for secondary button
   let cancelBgColor = if ui.confirmDialog.cancelButtonHovered:
-                        glfw_nanovg.Color(r: 0.5, g: 0.5, b: 0.5, a: bgAlpha)
+                        glfw_nanovg.Color(r: ui.theme.buttonSecondaryHover.r, g: ui.theme.buttonSecondaryHover.g, b: ui.theme.buttonSecondaryHover.b, a: bgAlpha)
                       else:
-                        glfw_nanovg.Color(r: 0.4, g: 0.4, b: 0.4, a: bgAlpha)
+                        glfw_nanovg.Color(r: ui.theme.buttonSecondary.r, g: ui.theme.buttonSecondary.g, b: ui.theme.buttonSecondary.b, a: bgAlpha)
   win.fillColor(cancelBgColor)
   win.beginPath()
   win.roundedRect(cancelBtnX, btnY, btnW, btnH, 6.0 * s)
   win.fill()
   
-  let cancelTextColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: bgAlpha)
+  let cancelTextColor = glfw_nanovg.Color(r: ui.theme.textInverse.r, g: ui.theme.textInverse.g, b: ui.theme.textInverse.b, a: bgAlpha)
   win.vg.fontSize(13 * s)
   win.vg.fontFace("inter-regular")
   win.vg.fillColor(cancelTextColor)
   win.vg.textAlign(haCenter, vaMiddle)
   discard win.vg.text(cancelBtnX + btnW / 2, btnY + btnH / 2 + 1.0 * s, "Cancel")
   
-  # Confirm button (right) - red for destructive action
+  # Confirm button (right) - destructive action
   let confirmBtnX = btnStartX + btnW + btnSpacing
+  # Use theme colors for destructive button
   let confirmBgColor = if ui.confirmDialog.confirmButtonHovered:
-                         glfw_nanovg.Color(r: 0.9, g: 0.25, b: 0.2, a: bgAlpha)
+                         glfw_nanovg.Color(r: ui.theme.buttonDestructiveHover.r, g: ui.theme.buttonDestructiveHover.g, b: ui.theme.buttonDestructiveHover.b, a: bgAlpha)
                        else:
-                         glfw_nanovg.Color(r: 0.8, g: 0.2, b: 0.15, a: bgAlpha)
+                         glfw_nanovg.Color(r: ui.theme.buttonDestructive.r, g: ui.theme.buttonDestructive.g, b: ui.theme.buttonDestructive.b, a: bgAlpha)
   win.fillColor(confirmBgColor)
   win.beginPath()
   win.roundedRect(confirmBtnX, btnY, btnW, btnH, 6.0 * s)
   win.fill()
   
-  let confirmTextColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: bgAlpha)
+  let confirmTextColor = glfw_nanovg.Color(r: ui.theme.textInverse.r, g: ui.theme.textInverse.g, b: ui.theme.textInverse.b, a: bgAlpha)
   win.vg.fontSize(13 * s)
   win.vg.fontFace("inter-regular")
   win.vg.fillColor(confirmTextColor)

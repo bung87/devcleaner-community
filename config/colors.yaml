@@ -10,11 +10,15 @@ lightTheme:
   rowBackgroundAlt: "#F5F5F7"     # Alternating row - subtle gray
   dialogBackground: "#FFFFFF"     # Modal/dialog background
 
-  # Button colors - iOS/macOS blue system color
-  buttonBackground: "#007AFF"     # Primary action blue
-  buttonBackgroundHover: "#0051D5" # Darker on hover
-  buttonBackgroundPressed: "#003D9E" # Even darker when pressed
+  # Button colors - silver/rust theme
+  buttonBackground: "#A1A1A6"     # Primary action - silver
+  buttonBackgroundHover: "#B8B8BC" # Lighter on hover
+  buttonBackgroundPressed: "#8E8E93" # Darker when pressed
   buttonBackgroundDisabled: "#C7C7CC" # Disabled state - gray
+  buttonSecondary: "#A1A1A6"      # Secondary/Cancel - silver
+  buttonSecondaryHover: "#B8B8BC" # Lighter silver on hover
+  buttonDestructive: "#A0522D"    # Destructive/Confirm - rust
+  buttonDestructiveHover: "#B8632D" # Lighter rust on hover
 
   # Text colors - clear hierarchy
   textPrimary: "#000000"          # Primary text - black
@@ -28,17 +32,17 @@ lightTheme:
   border: "#C6C6C8"               # Borders
   separator: "#E5E5EA"            # Dividers between sections
 
-  # Accent colors - system blue
-  accent: "#007AFF"               # Primary accent
-  accentHover: "#0051D5"          # Hover state
-  accentPressed: "#003D9E"        # Pressed state
+  # Accent colors - silver
+  accent: "#A1A1A6"               # Primary accent - silver
+  accentHover: "#B8B8BC"          # Hover state - light silver
+  accentPressed: "#8E8E93"        # Pressed state - dark silver
   overlay: "rgba(0, 0, 0, 0.32)"  # Modal overlay
 
-  # Status colors
-  success: "#34C759"              # Success/green
-  warning: "#FF9500"              # Warning/orange
-  error: "#FF3B30"                # Error/red
-  info: "#5856D6"                 # Info/purple
+  # Status colors - rust theme
+  success: "#8B6F47"              # Success/bronze
+  warning: "#B87333"              # Warning/rust copper
+  error: "#A0522D"                # Error/rust brown
+  info: "#708090"                 # Info/slate gray
 
 darkTheme:
   # Background colors - dark mode palette
@@ -48,11 +52,15 @@ darkTheme:
   rowBackgroundAlt: "#3A3A3C"     # Alternating row - subtle contrast
   dialogBackground: "#2C2C2E"     # Modal/dialog background
 
-  # Button colors - iOS/macOS blue (brighter in dark mode)
-  buttonBackground: "#0A84FF"     # Primary action blue
-  buttonBackgroundHover: "#409CFF" # Lighter on hover
-  buttonBackgroundPressed: "#0066CC" # Darker when pressed
+  # Button colors - silver/rust theme (brighter in dark mode)
+  buttonBackground: "#B8B8BC"     # Primary action - light silver
+  buttonBackgroundHover: "#D1D1D6" # Lighter on hover
+  buttonBackgroundPressed: "#A1A1A6" # Darker when pressed
   buttonBackgroundDisabled: "#48484A" # Disabled state
+  buttonSecondary: "#B8B8BC"      # Secondary/Cancel - light silver
+  buttonSecondaryHover: "#D1D1D6" # Lighter on hover
+  buttonDestructive: "#B8632D"    # Destructive/Confirm - rust
+  buttonDestructiveHover: "#C8733D" # Lighter rust on hover
 
   # Text colors - inverted for dark mode
   textPrimary: "#FFFFFF"          # Primary text - white
@@ -66,14 +74,14 @@ darkTheme:
   border: "#38383A"               # Borders
   separator: "#3A3A3C"            # Dividers
 
-  # Accent colors - brighter in dark mode
-  accent: "#0A84FF"               # Primary accent
-  accentHover: "#409CFF"          # Hover state
-  accentPressed: "#0066CC"        # Pressed state
+  # Accent colors - silver (brighter in dark mode)
+  accent: "#B8B8BC"               # Primary accent - light silver
+  accentHover: "#D1D1D6"          # Hover state - lighter silver
+  accentPressed: "#A1A1A6"        # Pressed state - silver
   overlay: "rgba(0, 0, 0, 0.75)"  # Modal overlay (darker)
 
-  # Status colors - adjusted for dark mode
-  success: "#30D158"              # Success/green (brighter)
-  warning: "#FF9F0A"              # Warning/orange (brighter)
-  error: "#FF453A"                # Error/red (brighter)
-  info: "#5E5CE6"                 # Info/purple (brighter)
+  # Status colors - rust theme (adjusted for dark mode)
+  success: "#A08050"              # Success/bronze (brighter)
+  warning: "#D4843C"              # Warning/rust copper (brighter)
+  error: "#B8632D"                # Error/rust brown (brighter)
+  info: "#8090A0"                 # Info/slate gray (brighter)

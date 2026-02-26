@@ -35,6 +35,10 @@ type
     buttonBackgroundHover*: Color
     buttonBackgroundPressed*: Color
     buttonBackgroundDisabled*: Color
+    buttonSecondary*: Color
+    buttonSecondaryHover*: Color
+    buttonDestructive*: Color
+    buttonDestructiveHover*: Color
     # Text colors
     textPrimary*: Color
     textSecondary*: Color
