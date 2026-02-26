@@ -1352,7 +1352,7 @@ proc updateButtonState(ui: UI) =
           var totalSize: int64 = 0
           for entry in app.task.cache:
             totalSize += entry.size
-          ui.confirmDialog.title = "Clean All"
+          ui.confirmDialog.title = "Move to Trash"
           ui.confirmDialog.message = app.name & " (" & $app.task.cache.len & " items)"
           ui.confirmDialog.itemPath = ""  # Empty path indicates full app clean
           ui.confirmDialog.itemSize = totalSize
