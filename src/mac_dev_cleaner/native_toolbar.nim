@@ -36,22 +36,7 @@ proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePos
 proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScaling:".}
 proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
 
-proc showCleanConfirmation*(totalSize: string): bool =
-  ## Show a confirmation dialog before cleaning
-  ## Returns true if user clicked "Clean", false otherwise
-  let alert = NSAlert.alloc().init()
-  if alert == nil:
-    return false
-  
-  alert.setMessageText(@"Clean Cache?")
-  alert.setInformativeText(NSString.withUTF8String("This will move " & totalSize & " of cache to Trash. Are you sure?"))
-  alert.addButtonWithTitle(@"Clean")
-  alert.addButtonWithTitle(@"Cancel")
-  
-  let response = alert.runModal()
-  result = (response == NSAlertFirstButtonReturn.int)
-  
-  alert.release()
+
 
 proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer) =
   ## Setup native NSToolbar for the GLFW window

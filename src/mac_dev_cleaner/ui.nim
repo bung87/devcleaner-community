@@ -307,25 +307,29 @@ when defined(macosx):
     
     # Calculate total size to clean
     var totalSize: int64 = 0
+    var totalItems = 0
     for app in gUIInstance.apps:
       if app.detected and app.task != nil:
         for item in app.task.cache:
           totalSize += item.size
+          totalItems += 1
     
     info "Total size to clean", totalSize = totalSize
     if totalSize == 0:
       info "No cache to clean"
       return
     
+    # Show custom confirmation dialog
     let totalSizeStr = fileSizeHumanReadable(totalSize)
     info "Showing clean confirmation dialog", size = totalSizeStr
-    let confirmed = showCleanConfirmation(totalSizeStr)
-    info "Clean confirmation result", confirmed = confirmed
-    if confirmed:
-      info "Calling cleanAll"
-      gUIInstance.cleanAll()
-    else:
-      info "Clean cancelled by user"
+    gUIInstance.confirmDialog.title = "Clean All Caches"
+    gUIInstance.confirmDialog.message = $totalItems & " items (" & totalSizeStr & ")"
+    gUIInstance.confirmDialog.itemPath = ""  # Empty indicates full clean
+    gUIInstance.confirmDialog.itemSize = totalSize
+    gUIInstance.confirmDialog.appIndex = -1  # -1 indicates all apps
+    gUIInstance.confirmDialog.pathIndex = -1  # -1 indicates full clean
+    gUIInstance.confirmDialog.state = cdsVisible
+    gUIInstance.confirmDialog.anim = 0.0
 
 proc newUI*(width, height: int32): UI =
   ## Create a new UI instance with GLFW window and NanoVG context
@@ -1149,7 +1153,10 @@ proc updateButtonState(ui: UI) =
           when defined(macosx):
             playTrashSound()
           
-          if j == -1:
+          if i == -1:
+            # Clean all apps (toolbar clean all)
+            ui.cleanAll()
+          elif j == -1:
             # Full app clean - use startCleanAsync
             if ui.apps[i].task != nil:
               ui.apps[i].task.startCleanAsync()
