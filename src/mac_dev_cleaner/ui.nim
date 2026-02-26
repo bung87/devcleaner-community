@@ -723,7 +723,7 @@ proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hover
       (theme.accentHover, theme.accentHover)
     else:
       (theme.accent, theme.accent)
-  let textColor = theme.textInverse
+  let textColor = theme.buttonText
 
   # Draw button background with slight gradient effect
   win.drawRoundedRect(x, y, w, h, cornerRadius * scale, bgColor)
@@ -993,7 +993,7 @@ proc drawConfirmDialog(ui: UI) =
   
   win.vg.fontSize(13 * s)
   win.vg.fontFace("inter-regular")
-  win.vg.fillColor(ui.theme.textInverse)
+  win.vg.fillColor(ui.theme.buttonText)
   win.vg.textAlign(haCenter, vaMiddle)
   discard win.vg.text(cancelBtnX + btnW / 2, btnY + btnH / 2 + 1.0 * s, "Cancel")
   
@@ -1011,7 +1011,7 @@ proc drawConfirmDialog(ui: UI) =
   
   win.vg.fontSize(13 * s)
   win.vg.fontFace("inter-regular")
-  win.vg.fillColor(ui.theme.textInverse)
+  win.vg.fillColor(ui.theme.buttonText)
   win.vg.textAlign(haCenter, vaMiddle)
   discard win.vg.text(confirmBtnX + btnW / 2, btnY + btnH / 2 + 1.0 * s, "Move to Trash")
 

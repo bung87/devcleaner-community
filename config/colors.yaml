@@ -19,6 +19,7 @@ lightTheme:
   buttonSecondaryHover: "#B8B8BC" # Lighter silver on hover
   buttonDestructive: "#A0522D"    # Destructive/Confirm - rust
   buttonDestructiveHover: "#B8632D" # Lighter rust on hover
+  buttonText: "#FFFFFF"            # Button text color - white for dark buttons
 
   # Text colors - clear hierarchy
   textPrimary: "#000000"          # Primary text - black
@@ -61,6 +62,7 @@ darkTheme:
   buttonSecondaryHover: "#D1D1D6" # Lighter on hover
   buttonDestructive: "#B8632D"    # Destructive/Confirm - rust
   buttonDestructiveHover: "#C8733D" # Lighter rust on hover
+  buttonText: "#FFFFFF"            # Button text color - white for dark buttons
 
   # Text colors - inverted for dark mode
   textPrimary: "#FFFFFF"          # Primary text - white

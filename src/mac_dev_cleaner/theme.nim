@@ -39,6 +39,7 @@ type
     buttonSecondaryHover*: Color
     buttonDestructive*: Color
     buttonDestructiveHover*: Color
+    buttonText*: Color
     # Text colors
     textPrimary*: Color
     textSecondary*: Color
