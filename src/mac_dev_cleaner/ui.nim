@@ -51,8 +51,9 @@ type
     anim: float32  # Animation progress 0.0-1.0
     projectPath: string
     description: string
+    closeButtonHovered: bool  # Track hover state for close button
 
-  ButtonState = enum
+  ButtonState* = enum
     bsNormal
     bsHover
     bsPressed
@@ -319,7 +320,7 @@ proc newUI*(width, height: int32): UI =
     hoverTrashAppIndex: -1,
     aboutDialog: adsHidden,
     aboutDialogAnim: 0.0,
-    infoDialog: InfoDialog(state: idsHidden, anim: 0.0, projectPath: "", description: ""),
+    infoDialog: InfoDialog(state: idsHidden),
     appVersion: Version,
     isDarkMode: true,  # Default to dark mode
     lastThemeCheck: epochTime(),
@@ -633,6 +634,33 @@ proc drawAppList(ui: UI) =
 
     currentY += currentItemHeight
 
+
+proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hovered: bool,
+                       theme: ThemeColors, scale: float32, cornerRadius: float32 = 6.0) =
+  ## Draw a macOS-style styled button with gradient and proper states
+  let (bgColor, borderColor) = if hovered:
+      (theme.accentHover, theme.accentHover)
+    else:
+      (theme.accent, theme.accent)
+  let textColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: 1)  # White text
+
+  # Draw button background with slight gradient effect
+  win.drawRoundedRect(x, y, w, h, cornerRadius * scale, bgColor)
+
+  # Draw subtle border
+  win.vg.beginPath()
+  win.vg.roundedRect(x, y, w, h, cornerRadius * scale)
+  win.vg.strokeColor(borderColor)
+  win.vg.strokeWidth(1.0 * scale)
+  win.vg.stroke()
+
+  # Draw button text
+  win.vg.fontSize(13 * scale)
+  win.vg.fontFace("inter-regular")
+  win.vg.fillColor(textColor)
+  win.vg.textAlign(haCenter, vaMiddle)
+  discard win.vg.text(x + w / 2, y + h / 2 + 1.0 * scale, text)
+
 proc drawInfoDialog(ui: UI) =
   ## Draw the info dialog showing project description
   if ui.infoDialog.state == idsHidden:
@@ -765,23 +793,11 @@ proc drawInfoDialog(ui: UI) =
   let btnW = 80.0 * s
   let btnH = 28.0 * s
   let btnX = dialogX + (dialogW - btnW) / 2
-  let btnY = dialogY + dialogH - btnH - 15.0 * s
+  let btnY = dialogY + dialogH - btnH - 20.0 * s
   
-  let btnColor = glfw_nanovg.Color(
-    r: ui.theme.accent.r,
-    g: ui.theme.accent.g,
-    b: ui.theme.accent.b,
-    a: bgAlpha
-  )
-  win.fillColor(btnColor)
-  win.beginPath()
-  win.roundedRect(btnX, btnY, btnW, btnH, 6.0 * s)
-  win.fill()
-  
-  let btnText = "Close"
-  let btnTextColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: bgAlpha)
-  let textWidth = win.measureText(btnText, 13.0 * s, ifRegular)
-  win.drawText(btnX + (btnW - textWidth) / 2, btnY + btnH / 2, btnText, 13.0 * s, ifRegular, btnTextColor)
+  # Use styled button with hover effect
+  win.drawStyledButton(btnX, btnY, btnW, btnH, "Close", ui.infoDialog.closeButtonHovered,
+                       ui.theme, s, 6.0)
 
 proc draw*(ui: UI) =
   ## Main draw function called every frame
@@ -851,10 +867,12 @@ proc updateButtonState(ui: UI) =
     let btnW = 80.0 * s
     let btnH = 28.0 * s
     let btnX = dialogX + (dialogW - btnW) / 2
-    let btnY = dialogY + dialogH - btnH - 15.0 * s
+    let btnY = dialogY + dialogH - btnH - 20.0 * s
     
     # Check if mouse is over close button
     let overCloseBtn = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
+    ui.infoDialog.closeButtonHovered = overCloseBtn
+    
     if overCloseBtn:
       if not ui.lastCursorWasHand:
         ui.window.setCursor(csHand)
