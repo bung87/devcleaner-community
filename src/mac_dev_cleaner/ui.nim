@@ -30,6 +30,7 @@ type
     detected: bool
     task: Task
     expanded: bool
+    expandAnim: float32  # 0.0 = collapsed, 1.0 = expanded, for smooth animation
     fadeOutAnim: float32  # -999.0 = inactive, -N = delay N seconds, 0.0-1.0 = fading, > 1.0 = done
     duration: float32  # Scan duration in seconds
     # Cached display data for details (to avoid measuring text every frame)
@@ -90,7 +91,7 @@ type
 
 # Forward declarations
 proc draw*(ui: UI)
-proc updateFadeOutAnimations(ui: UI)
+proc updateAnimations(ui: UI)
 proc initTasks(ui: UI)
 proc scanAll*(ui: UI)
 proc cleanAll*(ui: UI)
@@ -254,6 +255,7 @@ proc initTasks(ui: UI) =
             ui.appState = asClean
             when defined(macosx):
               updateToolbarButton(tbsClean)
+              playCompletionSound()
         of ttClean:
           for i, app in ui.apps:
             if app.name == state.name:
@@ -264,7 +266,7 @@ proc initTasks(ui: UI) =
               break
           ui.diskInfo = getDiskSpaceInfo()
 
-    ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, fadeOutAnim: -999.0))
+    ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, expanded: false, expandAnim: 0.0, fadeOutAnim: -999.0))
 
 # Global UI reference for macOS native toolbar callbacks
 when defined(macosx):
@@ -382,24 +384,26 @@ proc updateTheme(ui: UI) =
     ui.theme = getCurrentTheme()
     info "Theme updated"
 
-proc updateFadeOutAnimations(ui: UI) =
-  ## Update fade-out animations and remove completed ones
+proc updateAnimations(ui: UI) =
+  ## Update all animations (fade-out and expand/collapse)
   ## Supports staggered delays: negative values = delay in seconds
   ## -999.0 = inactive (never fade)
   const frameTime = 1.0 / 60.0  # Assume 60 FPS
   const inactiveThreshold = -900.0  # Values below this are considered inactive
+  const expandSpeed = 0.15  # Expand/collapse animation speed (0-1 per frame)
   var i = 0
   while i < ui.apps.len:
-    let anim = ui.apps[i].fadeOutAnim
-    if anim < inactiveThreshold:
+    # Update fade-out animation
+    let fadeAnim = ui.apps[i].fadeOutAnim
+    if fadeAnim < inactiveThreshold:
       # Inactive, do nothing
       discard
-    elif anim < 0.0:
+    elif fadeAnim < 0.0:
       # Count down delay (between -900.0 and 0.0)
       ui.apps[i].fadeOutAnim += frameTime
       if ui.apps[i].fadeOutAnim >= 0.0:
         ui.apps[i].fadeOutAnim = 0.0  # Start fade
-    elif anim >= 0.0 and anim < 1.0:
+    elif fadeAnim >= 0.0 and fadeAnim < 1.0:
       # Active fading - 400ms duration at 60fps = ~24 frames
       # 1.0 / 24 = 0.042, using 0.04 for smooth 400ms fade
       ui.apps[i].fadeOutAnim += 0.04
@@ -407,6 +411,18 @@ proc updateFadeOutAnimations(ui: UI) =
         # Remove from list when fully faded
         ui.apps.delete(i)
         continue
+    
+    # Update expand/collapse animation
+    let targetExpand = if ui.apps[i].expanded: 1.0 else: 0.0
+    if ui.apps[i].expandAnim < targetExpand:
+      ui.apps[i].expandAnim += expandSpeed
+      if ui.apps[i].expandAnim > targetExpand:
+        ui.apps[i].expandAnim = targetExpand
+    elif ui.apps[i].expandAnim > targetExpand:
+      ui.apps[i].expandAnim -= expandSpeed
+      if ui.apps[i].expandAnim < targetExpand:
+        ui.apps[i].expandAnim = targetExpand
+    
     i += 1
 
 proc drawAppList(ui: UI) =
@@ -525,19 +541,25 @@ proc drawAppList(ui: UI) =
       if app.task != nil and app.task.cache.len > 0:
         win.drawTrashIcon(trashX, iconY, 20.0 * s, trashColor)
       
-      # Show different chevron based on expanded state
-      if app.expanded:
-        win.drawChevronDown(chevronX, iconY, 20.0 * s, chevronColor)
-      else:
-        win.drawChevronRight(chevronX, iconY, 20.0 * s, chevronColor)
+      # Draw chevron with rotation animation based on expandAnim
+      # expandAnim: 0.0 = right (collapsed), 1.0 = down (expanded)
+      let chevronAngle = app.expandAnim * 90.0  # 0 to 90 degrees
+      win.vg.save()
+      win.vg.translate(chevronX + 10.0 * s, iconY + 10.0 * s)
+      win.vg.rotate(chevronAngle * 3.14159 / 180.0)
+      win.drawChevronRight(-10.0 * s, -10.0 * s, 20.0 * s, chevronColor)
+      win.vg.restore()
       
-      # Draw expanded details if expanded
-      if app.expanded and app.task.cache.len > 0:
+      # Draw expanded details with height animation
+      if app.expandAnim > 0.0 and app.task.cache.len > 0:
         let expandedY = currentY + currentItemHeight
         let expandedItemHeight = 22.0 * s
         let detailFontSize = 11.0 * s
         let pathStartX = margin + 30.0 * s
         let sizePadding = 20.0 * s
+        
+        # Calculate total expanded height based on animation
+        let totalExpandedHeight = (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
         
         # Check if cache has changed and needs recalculation
         let currentCacheVersion = app.task.cache.len
@@ -578,47 +600,85 @@ proc drawAppList(ui: UI) =
         let sizeColumnX = pathStartX + ui.apps[i].cachedMaxPathWidth + sizePadding
         let lastAccessedColumnX = sizeColumnX + 80.0 * s
         
-        # Draw separator line
-        win.strokeColor(ui.theme.separator)
+        # Draw separator line with fade-in
+        let separatorAlpha = app.expandAnim
+        let sepColor = glfw_nanovg.Color(
+          r: ui.theme.separator.r,
+          g: ui.theme.separator.g,
+          b: ui.theme.separator.b,
+          a: separatorAlpha
+        )
+        win.strokeColor(sepColor)
         win.strokeWidth(1.0 * s)
         win.beginPath()
         win.moveTo(margin + 15.0 * s, expandedY)
         win.lineTo(w - margin - 15.0 * s, expandedY)
         win.stroke()
         
+        # Clip the expanded content area for smooth animation
+        win.vg.save()
+        win.vg.scissor(margin, expandedY, containerWidth, totalExpandedHeight)
+        
         # Draw paths, sizes, last accessed times, and action icons
         var detailY = expandedY + 4.0 * s
         for j in 0 ..< ui.apps[i].cachedDisplayPaths.len:
-          win.drawText(pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, ifRegular, ui.theme.textSecondary)
-          win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, ifRegular, ui.theme.textMuted)
-          win.drawText(lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, ifRegular, ui.theme.textMuted)
+          # Fade in each row with stagger based on index
+          let rowProgress = min(1.0, max(0.0, (app.expandAnim * app.task.cache.len.float32 - j.float32)))
+          if rowProgress <= 0.0:
+            break
           
-          # Draw info and trash icons on the right
+          let rowAlpha = rowProgress
+          let textColor = glfw_nanovg.Color(
+            r: ui.theme.textSecondary.r,
+            g: ui.theme.textSecondary.g,
+            b: ui.theme.textSecondary.b,
+            a: rowAlpha
+          )
+          let mutedColor = glfw_nanovg.Color(
+            r: ui.theme.textMuted.r,
+            g: ui.theme.textMuted.g,
+            b: ui.theme.textMuted.b,
+            a: rowAlpha
+          )
+          
+          win.drawText(pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, ifRegular, textColor)
+          win.drawText(sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, ifRegular, mutedColor)
+          win.drawText(lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, ifRegular, mutedColor)
+          
+          # Draw trash and info icons on the right (trash first, then info)
           let iconY = detailY + expandedItemHeight / 2 - 8.0 * s
-          let infoX = w - margin - 60.0 * s
-          let trashX = w - margin - 30.0 * s
-          
-          # Info icon color (hover highlight)
-          let infoColor = if ui.hoverInfoAppIndex == i and ui.hoverInfoPathIndex == j: 
-                            ui.theme.accent 
-                          else: 
-                            ui.theme.textMuted
+          let trashX = w - margin - 60.0 * s
+          let infoX = w - margin - 30.0 * s
           
           # Trash icon color (hover highlight)
           let trashColor = if ui.hoverTrashAppIndex == i and ui.hoverTrashPathIndex == j:
                              ui.theme.accent
                            else:
                              ui.theme.textMuted
+          let trashColorWithAlpha = glfw_nanovg.Color(
+            r: trashColor.r, g: trashColor.g, b: trashColor.b, a: rowAlpha
+          )
           
-          # Draw info icon (circle with 'i')
-          win.drawInfoIcon(infoX, iconY, 16.0 * s, infoColor)
+          # Info icon color (hover highlight)
+          let infoColor = if ui.hoverInfoAppIndex == i and ui.hoverInfoPathIndex == j: 
+                            ui.theme.accent 
+                          else: 
+                            ui.theme.textMuted
+          let infoColorWithAlpha = glfw_nanovg.Color(
+            r: infoColor.r, g: infoColor.g, b: infoColor.b, a: rowAlpha
+          )
           
-          # Draw trash icon
-          win.drawTrashIcon(trashX, iconY, 16.0 * s, trashColor)
+          # Draw trash icon (first)
+          win.drawTrashIcon(trashX, iconY, 16.0 * s, trashColorWithAlpha)
+          
+          # Draw info icon (circle with 'i') (second)
+          win.drawInfoIcon(infoX, iconY, 16.0 * s, infoColorWithAlpha)
           
           detailY += expandedItemHeight
         
-        currentY += (app.task.cache.len.float32 * expandedItemHeight) + 8.0 * s
+        win.vg.restore()
+        
+        currentY += totalExpandedHeight
     elif app.status.len > 0:
       win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, ifRegular, ui.theme.textMuted)
 
@@ -974,28 +1034,11 @@ proc updateButtonState(ui: UI) =
       for j in 0 ..< app.task.cache.len:
         let rowY = expandedY + 4.0 * s + j.float32 * expandedItemHeight
         let iconY = rowY + expandedItemHeight / 2 - 8.0 * s
-        let infoX = w - margin - 60.0 * s
-        let trashX = w - margin - 30.0 * s
+        let trashX = w - margin - 60.0 * s
+        let infoX = w - margin - 30.0 * s
         
-        # Check info icon (16x16)
-        if mx >= infoX and mx <= infoX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
-          overListItem = true
-          ui.hoverInfoAppIndex = i
-          ui.hoverInfoPathIndex = j
-          if not ui.lastCursorWasHand:
-            ui.window.setCursor(csHand)
-            ui.lastCursorWasHand = true
-          if ui.window.mouseReleased:
-            # Show info dialog with project description
-            let projectDir = parentDir(app.task.cache[j].name)
-            let description = getProjectDescription(projectDir)
-            ui.infoDialog.projectPath = app.task.cache[j].name
-            ui.infoDialog.description = if description.len > 0: description else: generateFileTree(app.task.cache[j].name)
-            ui.infoDialog.state = idsVisible
-            ui.infoDialog.anim = 0.0
-        
-        # Check trash icon for this row (16x16)
-        elif mx >= trashX and mx <= trashX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
+        # Check trash icon for this row (16x16) - now first
+        if mx >= trashX and mx <= trashX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
           overListItem = true
           ui.hoverTrashAppIndex = i
           ui.hoverTrashPathIndex = j
@@ -1027,8 +1070,23 @@ proc updateButtonState(ui: UI) =
                 ui.apps[i].status = fileSizeHumanReadable(newTotal)
               # Update disk info
               ui.diskInfo = getDiskSpaceInfo()
-              when defined(macosx):
-                updateDiskInfoLabels()
+        
+        # Check info icon (16x16) - now second
+        elif mx >= infoX and mx <= infoX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
+          overListItem = true
+          ui.hoverInfoAppIndex = i
+          ui.hoverInfoPathIndex = j
+          if not ui.lastCursorWasHand:
+            ui.window.setCursor(csHand)
+            ui.lastCursorWasHand = true
+          if ui.window.mouseReleased:
+            # Show info dialog with project description
+            let projectDir = parentDir(app.task.cache[j].name)
+            let description = getProjectDescription(projectDir)
+            ui.infoDialog.projectPath = app.task.cache[j].name
+            ui.infoDialog.description = if description.len > 0: description else: generateFileTree(app.task.cache[j].name)
+            ui.infoDialog.state = idsVisible
+            ui.infoDialog.anim = 0.0
       
       currentY += (app.task.cache.len.float32 * expandedItemHeight) + 8.0 * s
   
@@ -1087,7 +1145,7 @@ proc run*(ui: UI) =
     ui.window.clearInputState()
 
     # Update animations
-    ui.updateFadeOutAnimations()
+    ui.updateAnimations()
     # ui.updateAboutDialogAnimation()
 
     # Draw frame

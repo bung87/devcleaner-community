@@ -26,6 +26,14 @@ proc playTrashSound*() =
   if sound != nil:
     discard sound.play()
 
+proc playCompletionSound*() =
+  ## Play the macOS "Hero" sound effect for scan completion
+  ## Hero.aiff is a pleasant success/achievement sound
+  let soundName = NSString.withUTF8String("Hero")
+  let sound = NSSound.soundNamed(soundName)
+  if sound != nil:
+    discard sound.play()
+
 proc hasFullDiskAccess*(): bool =
   ## Check if the app has Full Disk Access permission
   ## On macOS 10.14+, apps need FDA to access certain directories
