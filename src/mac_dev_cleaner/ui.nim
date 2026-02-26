@@ -731,10 +731,10 @@ proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hover
   
   let r = cornerRadius * scale
   
-  # Draw button shadow for depth
+  # Draw button shadow for depth (slightly larger, softer)
   win.vg.beginPath()
-  win.vg.roundedRect(x, y + 1.0 * scale, w, h, r)
-  win.vg.fillColor(Color(r: 0, g: 0, b: 0, a: 0.15))
+  win.vg.roundedRect(x, y + 2.0 * scale, w, h, r)
+  win.vg.fillColor(Color(r: 0, g: 0, b: 0, a: 0.08))
   win.vg.fill()
   
   # Draw button background with gradient
@@ -742,21 +742,21 @@ proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hover
   win.vg.roundedRect(x, y, w, h, r)
   let bgPaint = win.vg.linearGradient(x, y, x, y + h, 
     Color(r: bgColor.r, g: bgColor.g, b: bgColor.b, a: 1.0),
-    Color(r: bgColor.r * 0.85, g: bgColor.g * 0.85, b: bgColor.b * 0.85, a: 1.0))
+    Color(r: bgColor.r * 0.9, g: bgColor.g * 0.9, b: bgColor.b * 0.9, a: 1.0))
   win.vg.fillPaint(bgPaint)
   win.vg.fill()
   
-  # Draw top highlight line for 3D effect
+  # Draw top highlight line for 3D effect (full width, same corner radius)
   win.vg.beginPath()
-  win.vg.roundedRect(x + 1.0 * scale, y + 1.0 * scale, w - 2.0 * scale, (h - 2.0 * scale) * 0.5, r * 0.5)
-  win.vg.fillColor(Color(r: 1.0, g: 1.0, b: 1.0, a: 0.12))
+  win.vg.roundedRect(x, y, w, h * 0.55, r)
+  win.vg.fillColor(Color(r: 1.0, g: 1.0, b: 1.0, a: 0.1))
   win.vg.fill()
   
-  # Draw subtle border
+  # Draw subtle border (inset by 0.5px for crisp edges)
   win.vg.beginPath()
-  win.vg.roundedRect(x + 0.5 * scale, y + 0.5 * scale, w - 1.0 * scale, h - 1.0 * scale, r)
-  win.vg.strokeColor(Color(r: 0, g: 0, b: 0, a: 0.12))
-  win.vg.strokeWidth(1.0 * scale)
+  win.vg.roundedRect(x + 0.5, y + 0.5, w - 1.0, h - 1.0, r - 0.5)
+  win.vg.strokeColor(Color(r: 0, g: 0, b: 0, a: 0.1))
+  win.vg.strokeWidth(1.0)
   win.vg.stroke()
 
   # Draw button text
