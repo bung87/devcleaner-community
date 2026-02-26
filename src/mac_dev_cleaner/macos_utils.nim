@@ -20,17 +20,14 @@ proc moveToTrash*(path: string): bool =
 
 proc playTrashSound*() =
   ## Play the macOS "Move to Trash" sound effect using NSSound
-  ## Uses NSString.withUTF8String to properly create an NSString object
-  let soundName = NSString.withUTF8String("Trash")
-  let sound = NSSound.soundNamed(soundName)
+  let sound = NSSound.soundNamed(@"Trash")
   if sound != nil:
     discard sound.play()
 
 proc playCompletionSound*() =
   ## Play the macOS "Hero" sound effect for scan completion
   ## Hero.aiff is a pleasant success/achievement sound
-  let soundName = NSString.withUTF8String("Hero")
-  let sound = NSSound.soundNamed(soundName)
+  let sound = NSSound.soundNamed(@"Hero")
   if sound != nil:
     discard sound.play()
 
