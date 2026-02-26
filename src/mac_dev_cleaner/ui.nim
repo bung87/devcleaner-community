@@ -486,8 +486,38 @@ proc drawAppList(ui: UI) =
   win.lineTo(w - margin - 10.0 * s, startY + headerHeight + 4.0 * s)
   win.stroke()
 
-  # Draw list items
-  var currentY = startY + headerHeight + 8.0 * s
+  # Calculate total content height for scrolling
+  var totalContentHeight = 0.0
+  for app in ui.apps:
+    if app.fadeOutAnim >= 1.0:
+      continue
+    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0:
+      1.0
+    else:
+      let t = 1.0 - app.fadeOutAnim
+      t * t
+    let currentItemHeight = itemHeight * fadeScale
+    if currentItemHeight >= 1.0:
+      totalContentHeight += currentItemHeight
+      # Add expanded content height
+      if app.expanded and app.task != nil and app.task.cache.len > 0:
+        let expandedItemHeight = 22.0 * s
+        totalContentHeight += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
+
+  # Calculate visible content area (below header)
+  let listContentStart = startY + headerHeight + 8.0 * s
+  let listContentHeight = containerHeight - headerHeight - 16.0 * s
+
+  # Clamp scroll offset
+  let maxScroll = max(0.0, totalContentHeight - listContentHeight)
+  ui.scrollOffset = clamp(ui.scrollOffset, 0.0, maxScroll)
+
+  # Set up scissor for list content area (clip items outside visible area)
+  win.vg.save()
+  win.vg.scissor(margin, listContentStart, containerWidth, listContentHeight)
+
+  # Draw list items with scroll offset
+  var currentY = listContentStart - ui.scrollOffset
 
   for i, app in ui.apps:
     # Skip rendering if fully faded out
@@ -505,6 +535,15 @@ proc drawAppList(ui: UI) =
 
     let currentItemHeight = itemHeight * fadeScale
     if currentItemHeight < 1.0:
+      continue
+
+    # Skip if item is completely outside visible area
+    if currentY + currentItemHeight < listContentStart or currentY > listContentStart + listContentHeight:
+      currentY += currentItemHeight
+      # Still need to account for expanded height in Y calculation
+      if app.expanded and app.task != nil and app.task.cache.len > 0:
+        let expandedItemHeight = 22.0 * s
+        currentY += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
       continue
 
     # Draw alternating row background
@@ -714,6 +753,9 @@ proc drawAppList(ui: UI) =
       win.stroke()
 
     currentY += currentItemHeight
+
+  # Restore scissor
+  win.vg.restore()
 
 
 proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hovered: bool,
@@ -1322,8 +1364,13 @@ proc updateButtonState(ui: UI) =
   let itemHeight = 34.0 * s
   let containerWidth = w - margin * 2
   let headerHeight = 24.0 * s
-  
-  var currentY = startY + headerHeight + 8.0 * s
+  let listContentStart = startY + headerHeight + 8.0 * s
+  let listContentHeight = h - startY - margin - headerHeight - 16.0 * s
+
+  # Check if mouse is in list content area
+  let inListArea = mx >= margin and mx <= w - margin and my >= listContentStart and my <= listContentStart + listContentHeight
+
+  var currentY = listContentStart - ui.scrollOffset
   for i, app in ui.apps:
     if app.fadeOutAnim >= 1.0:
       continue
@@ -1336,10 +1383,22 @@ proc updateButtonState(ui: UI) =
     
     let currentItemHeight = itemHeight * fadeScale
     if currentItemHeight < 1.0:
+      currentY += currentItemHeight
+      if app.expanded and app.task != nil and app.task.cache.len > 0:
+        let expandedItemHeight = 22.0 * s
+        currentY += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
+      continue
+
+    # Skip if item is outside visible area (for hit testing)
+    if currentY + currentItemHeight < listContentStart or currentY > listContentStart + listContentHeight:
+      currentY += currentItemHeight
+      if app.expanded and app.task != nil and app.task.cache.len > 0:
+        let expandedItemHeight = 22.0 * s
+        currentY += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
       continue
     
     # Check if this app has cache (has icons)
-    if app.task != nil and app.task.cache.len > 0:
+    if app.task != nil and app.task.cache.len > 0 and inListArea:
       let iconY = currentY + currentItemHeight / 2 - 10.0 * s
       let trashX = w - margin - 60.0 * s
       let chevronX = w - margin - 30.0 * s
@@ -1476,6 +1535,11 @@ proc run*(ui: UI) =
 
     # Update window size
     ui.updateWindowSize()
+
+    # Handle scroll input
+    let (_, scrollDeltaY) = ui.window.getAndClearScrollDelta(ui.scale)
+    if scrollDeltaY != 0:
+      ui.scrollOffset += scrollDeltaY * 30.0  # Scroll speed multiplier
 
     # Update button state
     ui.updateButtonState()
