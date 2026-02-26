@@ -827,23 +827,66 @@ proc drawInfoDialog(ui: UI) =
   win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
   win.stroke()
   
-  # Title
+  # Gift ribbon style title banner (same as confirm dialog)
+  let bannerHeight = 32.0 * s
+  let bannerY = dialogY + 16.0 * s
+  let notchSize = 12.0 * s
+  let ribbonColor = ui.theme.accent
+  
+  # Draw ribbon background with swallowtail notch on right side only
+  win.vg.beginPath()
+  win.vg.moveTo(dialogX, bannerY)
+  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY)
+  win.vg.lineTo(dialogX + dialogW - 40.0 * s, bannerY + bannerHeight * 0.5)
+  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + bannerHeight)
+  win.vg.lineTo(dialogX, bannerY + bannerHeight)
+  win.vg.closePath()
+  
+  # Fill ribbon with gradient
+  let ribbonPaint = win.vg.linearGradient(dialogX, bannerY, dialogX, bannerY + bannerHeight,
+    glfw_nanovg.Color(r: ribbonColor.r, g: ribbonColor.g, b: ribbonColor.b, a: bgAlpha),
+    glfw_nanovg.Color(r: ribbonColor.r * 0.85, g: ribbonColor.g * 0.85, b: ribbonColor.b * 0.85, a: bgAlpha))
+  win.vg.fillPaint(ribbonPaint)
+  win.vg.fill()
+  
+  # Draw top highlight line on ribbon
+  win.vg.beginPath()
+  win.vg.moveTo(dialogX + 1.0 * s, bannerY + 1.0 * s)
+  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + 1.0 * s)
+  win.vg.strokeColor(glfw_nanovg.Color(r: 1.0, g: 1.0, b: 1.0, a: 0.4 * bgAlpha))
+  win.vg.strokeWidth(1.0)
+  win.vg.stroke()
+  
+  # Draw bottom shadow line on ribbon
+  win.vg.beginPath()
+  win.vg.moveTo(dialogX + 1.0 * s, bannerY + bannerHeight - 1.0 * s)
+  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + bannerHeight - 1.0 * s)
+  win.vg.strokeColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
+  win.vg.strokeWidth(1.0)
+  win.vg.stroke()
+  
+  # Title on ribbon
   let title = "Details"
   let titleColor = glfw_nanovg.Color(
-    r: ui.theme.textPrimary.r,
-    g: ui.theme.textPrimary.g,
-    b: ui.theme.textPrimary.b,
+    r: ui.theme.buttonText.r,
+    g: ui.theme.buttonText.g,
+    b: ui.theme.buttonText.b,
     a: bgAlpha
   )
-  win.drawText(dialogX + 20.0 * s, dialogY + 30.0 * s, title, 16.0 * s, ifBold, titleColor)
+  win.vg.fontSize(14 * s)
+  win.vg.fontFace("inter-bold")
+  win.vg.fillColor(titleColor)
+  win.vg.textAlign(haCenter, vaMiddle)
+  discard win.vg.text(dialogX + (dialogW - 40.0 * s) / 2, bannerY + bannerHeight / 2 + 1.0 * s, title)
   
-  # Project path (truncated if needed)
+  # Project path (truncated if needed) - positioned below ribbon banner
   let pathColor = glfw_nanovg.Color(
     r: ui.theme.textSecondary.r,
     g: ui.theme.textSecondary.g,
     b: ui.theme.textSecondary.b,
     a: bgAlpha
   )
+  let contentStartY = bannerY + bannerHeight + 16.0 * s
   var displayPath = ui.infoDialog.projectPath
   let maxPathWidth = dialogW - 40.0 * s
   let pathWidth = win.measureText(displayPath, 11.0 * s, ifRegular)
@@ -853,7 +896,7 @@ proc drawInfoDialog(ui: UI) =
     let maxChars = (maxPathWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayPath = "..." & displayPath[^maxChars..^1]
-  win.drawText(dialogX + 20.0 * s, dialogY + 55.0 * s, displayPath, 11.0 * s, ifRegular, pathColor)
+  win.drawText(dialogX + 20.0 * s, contentStartY, displayPath, 11.0 * s, ifRegular, pathColor)
   
   # Description
   let descColor = glfw_nanovg.Color(
@@ -862,7 +905,7 @@ proc drawInfoDialog(ui: UI) =
     b: ui.theme.textPrimary.b,
     a: bgAlpha
   )
-  let descY = dialogY + 85.0 * s
+  let descY = contentStartY + 25.0 * s
   let maxDescWidth = dialogW - 40.0 * s
   
   # Word wrap description
