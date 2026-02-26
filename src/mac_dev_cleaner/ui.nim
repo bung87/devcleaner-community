@@ -297,12 +297,12 @@ when defined(macosx):
       gUIInstance.scanAll()
   
   proc toolbarCleanCallback() {.cdecl.} =
-    info "Toolbar clean callback triggered", appState = gUIInstance.appState
+    debug "Toolbar clean callback triggered", appState = gUIInstance.appState
     if gUIInstance == nil:
-      info "gUIInstance is nil"
+      debug "gUIInstance is nil"
       return
     if gUIInstance.appState != asClean:
-      info "Clean callback ignored - not in clean state", state = gUIInstance.appState
+      debug "Clean callback ignored - not in clean state", state = gUIInstance.appState
       return
     
     # Calculate total size to clean
@@ -314,14 +314,14 @@ when defined(macosx):
           totalSize += item.size
           totalItems += 1
     
-    info "Total size to clean", totalSize = totalSize
+    debug "Total size to clean", totalSize = totalSize
     if totalSize == 0:
-      info "No cache to clean"
+      info "No items to clean"
       return
     
     # Show custom confirmation dialog
     let totalSizeStr = fileSizeHumanReadable(totalSize)
-    info "Showing clean confirmation dialog", size = totalSizeStr
+    debug "Showing clean confirmation dialog", size = totalSizeStr
     gUIInstance.confirmDialog.title = "Clean All Caches"
     gUIInstance.confirmDialog.message = $totalItems & " items (" & totalSizeStr & ")"
     gUIInstance.confirmDialog.itemPath = ""  # Empty indicates full clean
@@ -367,8 +367,8 @@ proc newUI*(width, height: int32): UI =
     let nativeHandle = result.window.getNativeHandle()
     if nativeHandle != nil:
       setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback))
-      info "Native toolbar setup complete"
-    else:
+      debug "Native toolbar setup complete"
+
       warn "Failed to get native window handle for toolbar"
 
   # Initialize tasks
@@ -387,7 +387,7 @@ proc newUI*(width, height: int32): UI =
   when defined(macosx):
     updateDiskInfoLabels()
 
-  info "UI initialized"
+  debug "UI initialized"
 
 proc destroyUI*(ui: UI) =
   ## Clean up UI resources
@@ -406,7 +406,7 @@ proc updateTheme(ui: UI) =
   if newDarkMode != ui.isDarkMode:
     ui.isDarkMode = newDarkMode
     ui.theme = getCurrentTheme()
-    info "Theme updated"
+    debug "Theme updated"
 
 proc updateAnimations(ui: UI) =
   ## Update all animations (fade-out and expand/collapse)

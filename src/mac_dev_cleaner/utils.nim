@@ -14,7 +14,7 @@ proc shouldShowDirective*(config: TaskConfig): bool =
     if config.bin.len > 0:
       let exePath = findExe(config.bin)
       if exePath.len == 0:
-        info "Binary not found", bin = config.bin, path = getEnv("PATH")
+        debug "Binary not found", bin = config.bin
       return exePath.len > 0
 
     # Check multiple bins - show if any exists
@@ -22,7 +22,7 @@ proc shouldShowDirective*(config: TaskConfig): bool =
       for bin in config.bins:
         if findExe(bin).len > 0:
           return true
-      info "No binaries found", bins = config.bins, path = getEnv("PATH")
+      debug "No binaries found", bins = config.bins
       return false
 
     # No bin specified - check search configuration
