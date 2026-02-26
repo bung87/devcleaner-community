@@ -546,11 +546,11 @@ proc drawAppList(ui: UI) =
         currentY += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
       continue
 
-    # Draw alternating row background
+    # Draw alternating row background (full width, no side margins)
     if i mod 2 == 0:
       win.fillColor(ui.theme.rowBackgroundAlt)
       win.beginPath()
-      win.rect((margin + 2.0 * s).float32, currentY.float32, (containerWidth - 4.0 * s).float32, currentItemHeight.float32)
+      win.rect(margin, currentY, containerWidth, currentItemHeight)
       win.fill()
 
     # Draw app name
