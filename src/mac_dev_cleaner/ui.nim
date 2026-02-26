@@ -1148,25 +1148,32 @@ proc updateButtonState(ui: UI) =
           let dirToClean = ui.confirmDialog.itemPath
           when defined(macosx):
             playTrashSound()
-          if moveToTrash(dirToClean):
-            # Remove from cache
-            ui.apps[i].task.cache.delete(j)
-            # Update cached display data
-            ui.apps[i].cachedDisplayPaths.delete(j)
-            ui.apps[i].cachedSizeTexts.delete(j)
-            ui.apps[i].cachedLastAccessed.delete(j)
-            ui.apps[i].cachedProjectDir.delete(j)
-            ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
-            # Update status
-            var newTotal: int64 = 0
-            for entry in ui.apps[i].task.cache:
-              newTotal += entry.size
-            if newTotal == 0:
-              ui.apps[i].status = "Nothing found"
-            else:
-              ui.apps[i].status = fileSizeHumanReadable(newTotal)
-            # Update disk info
-            ui.diskInfo = getDiskSpaceInfo()
+          
+          if j == -1:
+            # Full app clean - use startCleanAsync
+            if ui.apps[i].task != nil:
+              ui.apps[i].task.startCleanAsync()
+          else:
+            # Single item clean
+            if moveToTrash(dirToClean):
+              # Remove from cache
+              ui.apps[i].task.cache.delete(j)
+              # Update cached display data
+              ui.apps[i].cachedDisplayPaths.delete(j)
+              ui.apps[i].cachedSizeTexts.delete(j)
+              ui.apps[i].cachedLastAccessed.delete(j)
+              ui.apps[i].cachedProjectDir.delete(j)
+              ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
+              # Update status
+              var newTotal: int64 = 0
+              for entry in ui.apps[i].task.cache:
+                newTotal += entry.size
+              if newTotal == 0:
+                ui.apps[i].status = "Nothing found"
+              else:
+                ui.apps[i].status = fileSizeHumanReadable(newTotal)
+              # Update disk info
+              ui.diskInfo = getDiskSpaceInfo()
           ui.confirmDialog.state = cdsClosing
         return
     else:
@@ -1236,11 +1243,18 @@ proc updateButtonState(ui: UI) =
           ui.window.setCursor(csHand)
           ui.lastCursorWasHand = true
         if ui.window.mouseReleased:
-          # Play trash sound and start clean for this app
-          when defined(macosx):
-            playTrashSound()
-          if app.task != nil:
-            app.task.startCleanAsync()
+          # Show confirmation dialog for cleaning entire app
+          var totalSize: int64 = 0
+          for entry in app.task.cache:
+            totalSize += entry.size
+          ui.confirmDialog.title = "Clean All"
+          ui.confirmDialog.message = app.name & " (" & $app.task.cache.len & " items)"
+          ui.confirmDialog.itemPath = ""  # Empty path indicates full app clean
+          ui.confirmDialog.itemSize = totalSize
+          ui.confirmDialog.appIndex = i
+          ui.confirmDialog.pathIndex = -1  # -1 indicates full app clean
+          ui.confirmDialog.state = cdsVisible
+          ui.confirmDialog.anim = 0.0
       # Check chevron icon (20x20)
       elif mx >= chevronX and mx <= chevronX + 20.0 * s and my >= iconY and my <= iconY + 20.0 * s:
         overListItem = true
