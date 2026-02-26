@@ -54,6 +54,25 @@ type
     description: string
     closeButtonHovered: bool  # Track hover state for close button
 
+  # Confirmation dialog for trash actions
+  ConfirmDialogState = enum
+    cdsHidden
+    cdsVisible
+    cdsClosing
+
+  ConfirmDialog = object
+    state: ConfirmDialogState
+    anim: float32  # Animation progress 0.0-1.0
+    title: string
+    message: string
+    itemPath: string
+    itemSize: int64
+    appIndex: int
+    pathIndex: int
+    onConfirm: proc()  # Callback when confirmed
+    confirmButtonHovered: bool
+    cancelButtonHovered: bool
+
   ButtonState* = enum
     bsNormal
     bsHover
@@ -78,6 +97,7 @@ type
     aboutDialog: AboutDialogState
     aboutDialogAnim: float32  # Animation progress 0.0-1.0
     infoDialog: InfoDialog  # Dialog for showing project description
+    confirmDialog: ConfirmDialog  # Dialog for trash confirmation
     appVersion: string
     theme: ThemeColors
     isDarkMode: bool
@@ -856,6 +876,142 @@ proc drawInfoDialog(ui: UI) =
   win.drawStyledButton(btnX, btnY, btnW, btnH, "Close", ui.infoDialog.closeButtonHovered,
                        ui.theme, s, 6.0)
 
+proc drawConfirmDialog(ui: UI) =
+  ## Draw the confirmation dialog for trash actions
+  if ui.confirmDialog.state == cdsHidden:
+    return
+  
+  let win = ui.window
+  let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
+  let s = ui.scale
+  
+  # Update animation
+  if ui.confirmDialog.state == cdsVisible:
+    ui.confirmDialog.anim = min(1.0, ui.confirmDialog.anim + 0.15)
+  else:  # cdsClosing
+    ui.confirmDialog.anim = max(0.0, ui.confirmDialog.anim - 0.15)
+    if ui.confirmDialog.anim <= 0.0:
+      ui.confirmDialog.state = cdsHidden
+      return
+  
+  let anim = ui.confirmDialog.anim
+  
+  # Dialog dimensions
+  let dialogW = 360.0 * s
+  let dialogH = 180.0 * s
+  let dialogX = (w - dialogW) / 2
+  let dialogY = (h - dialogH) / 2
+  
+  # Background overlay
+  let overlayAlpha = 0.4 * anim
+  let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
+  win.fillColor(overlayColor)
+  win.beginPath()
+  win.rect(0, 0, w, h)
+  win.fill()
+  
+  # Dialog background
+  let bgAlpha = anim
+  let dialogBg = glfw_nanovg.Color(
+    r: ui.theme.dialogBackground.r,
+    g: ui.theme.dialogBackground.g,
+    b: ui.theme.dialogBackground.b,
+    a: bgAlpha
+  )
+  win.fillColor(dialogBg)
+  win.beginPath()
+  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.fill()
+  
+  # Dialog border
+  let borderColor = glfw_nanovg.Color(
+    r: ui.theme.separator.r,
+    g: ui.theme.separator.g,
+    b: ui.theme.separator.b,
+    a: bgAlpha
+  )
+  win.strokeColor(borderColor)
+  win.strokeWidth(1.0 * s)
+  win.beginPath()
+  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.stroke()
+  
+  # Title
+  let titleColor = glfw_nanovg.Color(
+    r: ui.theme.textPrimary.r,
+    g: ui.theme.textPrimary.g,
+    b: ui.theme.textPrimary.b,
+    a: bgAlpha
+  )
+  win.drawText(dialogX + 20.0 * s, dialogY + 35.0 * s, ui.confirmDialog.title, 16.0 * s, ifBold, titleColor)
+  
+  # Message (item name)
+  let msgColor = glfw_nanovg.Color(
+    r: ui.theme.textSecondary.r,
+    g: ui.theme.textSecondary.g,
+    b: ui.theme.textSecondary.b,
+    a: bgAlpha
+  )
+  var displayMsg = ui.confirmDialog.message
+  let maxMsgWidth = dialogW - 40.0 * s
+  let msgWidth = win.measureText(displayMsg, 13.0 * s, ifRegular)
+  if msgWidth > maxMsgWidth:
+    let avgCharWidth = msgWidth / displayMsg.len.float32
+    let maxChars = (maxMsgWidth / avgCharWidth).int - 3
+    if maxChars > 10:
+      displayMsg = displayMsg[0..maxChars] & "..."
+  win.drawText(dialogX + 20.0 * s, dialogY + 65.0 * s, displayMsg, 13.0 * s, ifRegular, msgColor)
+  
+  # Size info
+  let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
+  win.drawText(dialogX + 20.0 * s, dialogY + 85.0 * s, sizeText, 12.0 * s, ifRegular, msgColor)
+  
+  # Buttons
+  let btnW = 100.0 * s
+  let btnH = 28.0 * s
+  let btnSpacing = 12.0 * s
+  let totalBtnW = btnW * 2 + btnSpacing
+  let btnStartX = dialogX + (dialogW - totalBtnW) / 2
+  let btnY = dialogY + dialogH - btnH - 25.0 * s
+  
+  # Cancel button (left)
+  let cancelBtnX = btnStartX
+  # Draw cancel button with secondary style (gray)
+  let cancelBgColor = if ui.confirmDialog.cancelButtonHovered:
+                        glfw_nanovg.Color(r: 0.5, g: 0.5, b: 0.5, a: bgAlpha)
+                      else:
+                        glfw_nanovg.Color(r: 0.4, g: 0.4, b: 0.4, a: bgAlpha)
+  win.fillColor(cancelBgColor)
+  win.beginPath()
+  win.roundedRect(cancelBtnX, btnY, btnW, btnH, 6.0 * s)
+  win.fill()
+  
+  let cancelTextColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: bgAlpha)
+  win.vg.fontSize(13 * s)
+  win.vg.fontFace("inter-regular")
+  win.vg.fillColor(cancelTextColor)
+  win.vg.textAlign(haCenter, vaMiddle)
+  discard win.vg.text(cancelBtnX + btnW / 2, btnY + btnH / 2 + 1.0 * s, "Cancel")
+  
+  # Confirm button (right) - red for destructive action
+  let confirmBtnX = btnStartX + btnW + btnSpacing
+  let confirmBgColor = if ui.confirmDialog.confirmButtonHovered:
+                         glfw_nanovg.Color(r: 0.9, g: 0.25, b: 0.2, a: bgAlpha)
+                       else:
+                         glfw_nanovg.Color(r: 0.8, g: 0.2, b: 0.15, a: bgAlpha)
+  win.fillColor(confirmBgColor)
+  win.beginPath()
+  win.roundedRect(confirmBtnX, btnY, btnW, btnH, 6.0 * s)
+  win.fill()
+  
+  let confirmTextColor = glfw_nanovg.Color(r: 1, g: 1, b: 1, a: bgAlpha)
+  win.vg.fontSize(13 * s)
+  win.vg.fontFace("inter-regular")
+  win.vg.fillColor(confirmTextColor)
+  win.vg.textAlign(haCenter, vaMiddle)
+  discard win.vg.text(confirmBtnX + btnW / 2, btnY + btnH / 2 + 1.0 * s, "Move to Trash")
+
 proc draw*(ui: UI) =
   ## Main draw function called every frame
   let win = ui.window
@@ -889,6 +1045,9 @@ proc draw*(ui: UI) =
   
   # Draw info dialog on top
   ui.drawInfoDialog()
+  
+  # Draw confirmation dialog on top of everything
+  ui.drawConfirmDialog()
   
   # ui.drawAboutDialog()
 
@@ -944,6 +1103,79 @@ proc updateButtonState(ui: UI) =
         ui.infoDialog.state = idsClosing
         return
       # Reset cursor if not over close button
+      if ui.lastCursorWasHand:
+        ui.window.setCursor(csArrow)
+        ui.lastCursorWasHand = false
+    
+    # Don't process other clicks when dialog is open
+    ui.buttonState = bsNormal
+    return
+  
+  # Check confirmation dialog
+  if ui.confirmDialog.state == cdsVisible:
+    let dialogW = 360.0 * s
+    let dialogH = 180.0 * s
+    let dialogX = (w - dialogW) / 2
+    let dialogY = (h - dialogH) / 2
+    let btnW = 100.0 * s
+    let btnH = 28.0 * s
+    let btnSpacing = 12.0 * s
+    let totalBtnW = btnW * 2 + btnSpacing
+    let btnStartX = dialogX + (dialogW - totalBtnW) / 2
+    let btnY = dialogY + dialogH - btnH - 25.0 * s
+    let cancelBtnX = btnStartX
+    let confirmBtnX = btnStartX + btnW + btnSpacing
+    
+    # Check cancel button hover
+    let overCancel = mx >= cancelBtnX and mx <= cancelBtnX + btnW and my >= btnY and my <= btnY + btnH
+    ui.confirmDialog.cancelButtonHovered = overCancel
+    
+    # Check confirm button hover
+    let overConfirm = mx >= confirmBtnX and mx <= confirmBtnX + btnW and my >= btnY and my <= btnY + btnH
+    ui.confirmDialog.confirmButtonHovered = overConfirm
+    
+    if overCancel or overConfirm:
+      if not ui.lastCursorWasHand:
+        ui.window.setCursor(csHand)
+        ui.lastCursorWasHand = true
+      if ui.window.mouseReleased:
+        if overCancel:
+          ui.confirmDialog.state = cdsClosing
+        else:
+          # Perform the trash action
+          let i = ui.confirmDialog.appIndex
+          let j = ui.confirmDialog.pathIndex
+          let dirToClean = ui.confirmDialog.itemPath
+          when defined(macosx):
+            playTrashSound()
+          if moveToTrash(dirToClean):
+            # Remove from cache
+            ui.apps[i].task.cache.delete(j)
+            # Update cached display data
+            ui.apps[i].cachedDisplayPaths.delete(j)
+            ui.apps[i].cachedSizeTexts.delete(j)
+            ui.apps[i].cachedLastAccessed.delete(j)
+            ui.apps[i].cachedProjectDir.delete(j)
+            ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
+            # Update status
+            var newTotal: int64 = 0
+            for entry in ui.apps[i].task.cache:
+              newTotal += entry.size
+            if newTotal == 0:
+              ui.apps[i].status = "Nothing found"
+            else:
+              ui.apps[i].status = fileSizeHumanReadable(newTotal)
+            # Update disk info
+            ui.diskInfo = getDiskSpaceInfo()
+          ui.confirmDialog.state = cdsClosing
+        return
+    else:
+      # Check overlay click (outside dialog)
+      let overDialog = mx >= dialogX and mx <= dialogX + dialogW and my >= dialogY and my <= dialogY + dialogH
+      if not overDialog and ui.window.mouseReleased:
+        ui.confirmDialog.state = cdsClosing
+        return
+      # Reset cursor
       if ui.lastCursorWasHand:
         ui.window.setCursor(csArrow)
         ui.lastCursorWasHand = false
@@ -1043,30 +1275,17 @@ proc updateButtonState(ui: UI) =
             ui.window.setCursor(csHand)
             ui.lastCursorWasHand = true
           if ui.window.mouseReleased:
-            # Clean this specific directory
-            when defined(macosx):
-              playTrashSound()
+            # Show confirmation dialog
             let dirToClean = ui.apps[i].task.cache[j].name
             let sizeCleaned = ui.apps[i].task.cache[j].size
-            if moveToTrash(dirToClean):
-              # Remove from cache
-              ui.apps[i].task.cache.delete(j)
-              # Update cached display data
-              ui.apps[i].cachedDisplayPaths.delete(j)
-              ui.apps[i].cachedSizeTexts.delete(j)
-              ui.apps[i].cachedLastAccessed.delete(j)
-              ui.apps[i].cachedProjectDir.delete(j)
-              ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
-              # Update status
-              var newTotal: int64 = 0
-              for entry in ui.apps[i].task.cache:
-                newTotal += entry.size
-              if newTotal == 0:
-                ui.apps[i].status = "Nothing found"
-              else:
-                ui.apps[i].status = fileSizeHumanReadable(newTotal)
-              # Update disk info
-              ui.diskInfo = getDiskSpaceInfo()
+            ui.confirmDialog.title = "Move to Trash"
+            ui.confirmDialog.message = extractFilename(dirToClean)
+            ui.confirmDialog.itemPath = dirToClean
+            ui.confirmDialog.itemSize = sizeCleaned
+            ui.confirmDialog.appIndex = i
+            ui.confirmDialog.pathIndex = j
+            ui.confirmDialog.state = cdsVisible
+            ui.confirmDialog.anim = 0.0
         
         # Check info icon (16x16) - now second
         elif mx >= infoX and mx <= infoX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
