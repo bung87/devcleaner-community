@@ -279,9 +279,7 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
         found = true
         break
 
-    if not found:
-      debug "Config not found"
-      return
+    assert found, "Config not found: " & configName
 
     appName = config.name
     if config.search.isSome:
