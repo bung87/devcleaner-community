@@ -75,7 +75,7 @@ proc updateToolbarButton*(state: ToolbarButtonState) =
     gScanButton.setTitle(@"Scan")
     gScanButton.setAction(selector("mdcScanActionHandler:"))
     if not gScanToolbarItem.isNil:
-      gScanToolbarItem.setToolTip(@"Scan for cache files")
+      gScanToolbarItem.setToolTip(@"Scan for development artifacts")
   of tbsScanning:
     let image = NSImage.imageWithSystemSymbolName(@"rays", @"rays")
     if not image.isNil:
@@ -90,7 +90,7 @@ proc updateToolbarButton*(state: ToolbarButtonState) =
     gScanButton.setTitle(@"Clean")
     gScanButton.setAction(selector("mdcCleanActionHandler:"))
     if not gScanToolbarItem.isNil:
-      gScanToolbarItem.setToolTip(@"Move selected caches to trash")
+      gScanToolbarItem.setToolTip(@"Move selected items to trash")
     gScanButton.setNeedsDisplay(YES)
   
   gScanButton.setEnabled(YES)
