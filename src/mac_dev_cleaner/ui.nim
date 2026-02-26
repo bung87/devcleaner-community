@@ -298,9 +298,7 @@ when defined(macosx):
   
   proc toolbarCleanCallback() {.cdecl.} =
     debug "Toolbar clean callback triggered", appState = gUIInstance.appState
-    if gUIInstance == nil:
-      debug "gUIInstance is nil"
-      return
+    assert gUIInstance != nil, "gUIInstance should not be nil during toolbar callback"
     if gUIInstance.appState != asClean:
       debug "Clean callback ignored - not in clean state", state = gUIInstance.appState
       return
