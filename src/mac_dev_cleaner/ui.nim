@@ -1536,10 +1536,13 @@ proc run*(ui: UI) =
     # Update window size
     ui.updateWindowSize()
 
-    # Handle scroll input
+    # Handle scroll input (respects system scroll direction setting)
     let (_, scrollDeltaY) = ui.window.getAndClearScrollDelta(ui.scale)
     if scrollDeltaY != 0:
-      ui.scrollOffset += scrollDeltaY * 30.0  # Scroll speed multiplier
+      # scrollDeltaY > 0 means scrolling down (content moves up)
+      # scrollDeltaY < 0 means scrolling up (content moves down)
+      # This follows the system scroll direction setting (including natural scrolling)
+      ui.scrollOffset -= scrollDeltaY * 30.0  # Subtract to match scroll direction
 
     # Update button state
     ui.updateButtonState()
