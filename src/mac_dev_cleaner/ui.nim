@@ -971,21 +971,19 @@ proc drawConfirmDialog(ui: UI) =
   let notchSize = 10.0 * s  # Size of the swallowtail notch
   let ribbonColor = ui.theme.accent
   
-  # Draw ribbon background with notches on right side
+  # Draw ribbon background with swallowtail notch on right side only
   win.vg.beginPath()
-  # Start from top-left
+  # Start from top-left (straight corner)
   win.vg.moveTo(dialogX + 20.0 * s, bannerY)
   # Top edge to notch start
   win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY)
-  # Top notch (down and right)
+  # Top notch (down and right to center point)
   win.vg.lineTo(dialogX + dialogW - 20.0 * s, bannerY + bannerHeight * 0.5)
-  # Top notch back up
+  # Bottom notch (up and left from center point)
   win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY + bannerHeight)
-  # Bottom edge to left
+  # Bottom edge to left (straight corner)
   win.vg.lineTo(dialogX + 20.0 * s, bannerY + bannerHeight)
-  # Bottom notch (up and right)
-  win.vg.lineTo(dialogX + 20.0 * s + notchSize, bannerY + bannerHeight * 0.5)
-  # Close path
+  # Close path back to top-left
   win.vg.closePath()
   
   # Fill ribbon with gradient
@@ -995,7 +993,7 @@ proc drawConfirmDialog(ui: UI) =
   win.vg.fillPaint(ribbonPaint)
   win.vg.fill()
   
-  # Draw top highlight line on ribbon
+  # Draw top highlight line on ribbon (only on straight edge)
   win.vg.beginPath()
   win.vg.moveTo(dialogX + 20.0 * s, bannerY + 1.0 * s)
   win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY + 1.0 * s)
@@ -1003,9 +1001,9 @@ proc drawConfirmDialog(ui: UI) =
   win.vg.strokeWidth(1.0)
   win.vg.stroke()
   
-  # Draw bottom highlight line on ribbon
+  # Draw bottom shadow line on ribbon (only on straight edge)
   win.vg.beginPath()
-  win.vg.moveTo(dialogX + 20.0 * s + notchSize, bannerY + bannerHeight - 1.0 * s)
+  win.vg.moveTo(dialogX + 20.0 * s, bannerY + bannerHeight - 1.0 * s)
   win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY + bannerHeight - 1.0 * s)
   win.vg.strokeColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
   win.vg.strokeWidth(1.0)
