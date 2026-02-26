@@ -4,10 +4,34 @@ import ./[types, config_parser, task, utils, constants, readme_summarizer]
 
 proc getLastAccessedTime(dir: string): string =
   ## Get formatted last accessed time for a directory
+  ## Returns user-friendly relative time (e.g., "2 hours ago", "Yesterday", "Jan 15")
   try:
     let statInfo = getFileInfo(dir)
     let lastAccess = statInfo.lastAccessTime
-    result = $lastAccess
+    let now = getTime()
+    let diff = now - lastAccess
+    
+    if diff < initDuration(minutes = 1):
+      result = "Just now"
+    elif diff < initDuration(hours = 1):
+      let mins = diff.inMinutes
+      result = (if mins == 1: "1 minute ago" else: $mins & " minutes ago")
+    elif diff < initDuration(hours = 24):
+      let hrs = diff.inHours
+      result = (if hrs == 1: "1 hour ago" else: $hrs & " hours ago")
+    elif diff < initDuration(days = 2):
+      result = "Yesterday"
+    elif diff < initDuration(days = 7):
+      result = $diff.inDays & " days ago"
+    elif diff < initDuration(days = 30):
+      let weeks = diff.inDays div 7
+      result = (if weeks == 1: "1 week ago" else: $weeks & " weeks ago")
+    elif diff < initDuration(days = 365):
+      # Format as "Jan 15" or "Mar 3"
+      result = lastAccess.format("MMM d")
+    else:
+      # Format as "Jan 15, 2023"
+      result = lastAccess.format("MMM d, yyyy")
   except CatchableError:
     result = "Unknown"
 

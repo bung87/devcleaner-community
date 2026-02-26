@@ -582,11 +582,8 @@ proc drawAppList(ui: UI) =
               displayPath = "..." & displayPath[^47..^1]
             ui.apps[i].cachedDisplayPaths.add(displayPath)
             
-            # Format last accessed time with label
-            var lastAccessedText = entry.lastAccessed
-            if lastAccessedText != "Unknown" and lastAccessedText.len > 16:
-              lastAccessedText = lastAccessedText[0..15]
-            ui.apps[i].cachedLastAccessed.add("Last access: " & lastAccessedText)
+            # Format last accessed time (already formatted as relative time)
+            ui.apps[i].cachedLastAccessed.add(entry.lastAccessed)
             
             # Cache project directory for description lookup
             let projectDir = parentDir(entry.name)
