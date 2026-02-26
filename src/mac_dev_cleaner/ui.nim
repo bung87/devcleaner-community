@@ -1003,41 +1003,23 @@ proc drawConfirmDialog(ui: UI) =
   let btnStartX = dialogX + (dialogW - totalBtnW) / 2
   let btnY = dialogY + dialogH - btnH - 25.0 * s
   
-  # Cancel button (left)
+  # Cancel button (left) - use custom background color
   let cancelBtnX = btnStartX
-  # Use theme colors for secondary button
   let cancelBgColor = if ui.confirmDialog.cancelButtonHovered:
                         ui.theme.buttonSecondaryHover
                       else:
                         ui.theme.buttonSecondary
-  win.fillColor(cancelBgColor)
-  win.beginPath()
-  win.roundedRect(cancelBtnX, btnY, btnW, btnH, 6.0 * s)
-  win.fill()
-  
-  win.vg.fontSize(13 * s)
-  win.vg.fontFace("inter-regular")
-  win.vg.fillColor(ui.theme.buttonText)
-  win.vg.textAlign(haCenter, vaMiddle)
-  discard win.vg.text(cancelBtnX + btnW / 2, btnY + btnH / 2 + 1.0 * s, "Cancel")
+  win.drawStyledButton(cancelBtnX, btnY, btnW, btnH, "Cancel", 
+                       ui.confirmDialog.cancelButtonHovered, ui.theme, s, 6.0, cancelBgColor)
   
   # Confirm button (right) - destructive action
   let confirmBtnX = btnStartX + btnW + btnSpacing
-  # Use theme colors for destructive button
   let confirmBgColor = if ui.confirmDialog.confirmButtonHovered:
                          ui.theme.buttonDestructiveHover
                        else:
                          ui.theme.buttonDestructive
-  win.fillColor(confirmBgColor)
-  win.beginPath()
-  win.roundedRect(confirmBtnX, btnY, btnW, btnH, 6.0 * s)
-  win.fill()
-  
-  win.vg.fontSize(13 * s)
-  win.vg.fontFace("inter-regular")
-  win.vg.fillColor(ui.theme.buttonText)
-  win.vg.textAlign(haCenter, vaMiddle)
-  discard win.vg.text(confirmBtnX + btnW / 2, btnY + btnH / 2 + 1.0 * s, "Move to Trash")
+  win.drawStyledButton(confirmBtnX, btnY, btnW, btnH, "Move to Trash",
+                       ui.confirmDialog.confirmButtonHovered, ui.theme, s, 6.0, confirmBgColor)
 
 proc draw*(ui: UI) =
   ## Main draw function called every frame
