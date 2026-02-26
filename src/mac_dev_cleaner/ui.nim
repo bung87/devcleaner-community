@@ -965,22 +965,73 @@ proc drawConfirmDialog(ui: UI) =
   win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
   win.stroke()
   
-  # Title
+  # Gift ribbon style title banner
+  let bannerHeight = 42.0 * s
+  let bannerY = dialogY + 12.0 * s
+  let notchSize = 10.0 * s  # Size of the swallowtail notch
+  let ribbonColor = ui.theme.accent
+  
+  # Draw ribbon background with notches on right side
+  win.vg.beginPath()
+  # Start from top-left
+  win.vg.moveTo(dialogX + 20.0 * s, bannerY)
+  # Top edge to notch start
+  win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY)
+  # Top notch (down and right)
+  win.vg.lineTo(dialogX + dialogW - 20.0 * s, bannerY + bannerHeight * 0.5)
+  # Top notch back up
+  win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY + bannerHeight)
+  # Bottom edge to left
+  win.vg.lineTo(dialogX + 20.0 * s, bannerY + bannerHeight)
+  # Bottom notch (up and right)
+  win.vg.lineTo(dialogX + 20.0 * s + notchSize, bannerY + bannerHeight * 0.5)
+  # Close path
+  win.vg.closePath()
+  
+  # Fill ribbon with gradient
+  let ribbonPaint = win.vg.linearGradient(dialogX + 20.0 * s, bannerY, dialogX + 20.0 * s, bannerY + bannerHeight,
+    glfw_nanovg.Color(r: ribbonColor.r, g: ribbonColor.g, b: ribbonColor.b, a: bgAlpha),
+    glfw_nanovg.Color(r: ribbonColor.r * 0.85, g: ribbonColor.g * 0.85, b: ribbonColor.b * 0.85, a: bgAlpha))
+  win.vg.fillPaint(ribbonPaint)
+  win.vg.fill()
+  
+  # Draw top highlight line on ribbon
+  win.vg.beginPath()
+  win.vg.moveTo(dialogX + 20.0 * s, bannerY + 1.0 * s)
+  win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY + 1.0 * s)
+  win.vg.strokeColor(glfw_nanovg.Color(r: 1.0, g: 1.0, b: 1.0, a: 0.4 * bgAlpha))
+  win.vg.strokeWidth(1.0)
+  win.vg.stroke()
+  
+  # Draw bottom highlight line on ribbon
+  win.vg.beginPath()
+  win.vg.moveTo(dialogX + 20.0 * s + notchSize, bannerY + bannerHeight - 1.0 * s)
+  win.vg.lineTo(dialogX + dialogW - 20.0 * s - notchSize, bannerY + bannerHeight - 1.0 * s)
+  win.vg.strokeColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
+  win.vg.strokeWidth(1.0)
+  win.vg.stroke()
+  
+  # Title on ribbon
   let titleColor = glfw_nanovg.Color(
-    r: ui.theme.textPrimary.r,
-    g: ui.theme.textPrimary.g,
-    b: ui.theme.textPrimary.b,
+    r: ui.theme.buttonText.r,
+    g: ui.theme.buttonText.g,
+    b: ui.theme.buttonText.b,
     a: bgAlpha
   )
-  win.drawText(dialogX + 20.0 * s, dialogY + 35.0 * s, ui.confirmDialog.title, 16.0 * s, ifBold, titleColor)
+  win.vg.fontSize(15 * s)
+  win.vg.fontFace("inter-bold")
+  win.vg.fillColor(titleColor)
+  win.vg.textAlign(haCenter, vaMiddle)
+  discard win.vg.text(dialogX + dialogW / 2, bannerY + bannerHeight / 2 + 1.0 * s, ui.confirmDialog.title)
   
-  # Message (item name)
+  # Message (item name) - positioned below the ribbon banner
   let msgColor = glfw_nanovg.Color(
     r: ui.theme.textSecondary.r,
     g: ui.theme.textSecondary.g,
     b: ui.theme.textSecondary.b,
     a: bgAlpha
   )
+  let contentStartY = bannerY + bannerHeight + 20.0 * s
   var displayMsg = ui.confirmDialog.message
   let maxMsgWidth = dialogW - 40.0 * s
   let msgWidth = win.measureText(displayMsg, 13.0 * s, ifRegular)
@@ -989,11 +1040,11 @@ proc drawConfirmDialog(ui: UI) =
     let maxChars = (maxMsgWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayMsg = displayMsg[0..maxChars] & "..."
-  win.drawText(dialogX + 20.0 * s, dialogY + 65.0 * s, displayMsg, 13.0 * s, ifRegular, msgColor)
+  win.drawText(dialogX + 20.0 * s, contentStartY, displayMsg, 13.0 * s, ifRegular, msgColor)
   
   # Size info
   let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
-  win.drawText(dialogX + 20.0 * s, dialogY + 85.0 * s, sizeText, 12.0 * s, ifRegular, msgColor)
+  win.drawText(dialogX + 20.0 * s, contentStartY + 20.0 * s, sizeText, 12.0 * s, ifRegular, msgColor)
   
   # Buttons
   let btnW = 100.0 * s
