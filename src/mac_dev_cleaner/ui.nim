@@ -717,21 +717,45 @@ proc drawAppList(ui: UI) =
 
 
 proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hovered: bool,
-                       theme: ThemeColors, scale: float32, cornerRadius: float32 = 6.0) =
+                       theme: ThemeColors, scale: float32, cornerRadius: float32 = 6.0,
+                       customBgColor: Color = Color(r: 0, g: 0, b: 0, a: 0)) =
   ## Draw a macOS-style styled button with gradient and proper states
-  let (bgColor, borderColor) = if hovered:
-      (theme.accentHover, theme.accentHover)
+  ## If customBgColor is provided (a > 0), use it instead of theme.accent
+  let bgColor = if customBgColor.a > 0:
+      customBgColor
+    elif hovered:
+      theme.accentHover
     else:
-      (theme.accent, theme.accent)
+      theme.accent
   let textColor = theme.buttonText
-
-  # Draw button background with slight gradient effect
-  win.drawRoundedRect(x, y, w, h, cornerRadius * scale, bgColor)
-
+  
+  let r = cornerRadius * scale
+  
+  # Draw button shadow for depth
+  win.vg.beginPath()
+  win.vg.roundedRect(x, y + 1.0 * scale, w, h, r)
+  win.vg.fillColor(Color(r: 0, g: 0, b: 0, a: 0.15))
+  win.vg.fill()
+  
+  # Draw button background with gradient
+  win.vg.beginPath()
+  win.vg.roundedRect(x, y, w, h, r)
+  let bgPaint = win.vg.linearGradient(x, y, x, y + h, 
+    Color(r: bgColor.r, g: bgColor.g, b: bgColor.b, a: 1.0),
+    Color(r: bgColor.r * 0.85, g: bgColor.g * 0.85, b: bgColor.b * 0.85, a: 1.0))
+  win.vg.fillPaint(bgPaint)
+  win.vg.fill()
+  
+  # Draw top highlight line for 3D effect
+  win.vg.beginPath()
+  win.vg.roundedRect(x + 1.0 * scale, y + 1.0 * scale, w - 2.0 * scale, (h - 2.0 * scale) * 0.5, r * 0.5)
+  win.vg.fillColor(Color(r: 1.0, g: 1.0, b: 1.0, a: 0.12))
+  win.vg.fill()
+  
   # Draw subtle border
   win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h, cornerRadius * scale)
-  win.vg.strokeColor(borderColor)
+  win.vg.roundedRect(x + 0.5 * scale, y + 0.5 * scale, w - 1.0 * scale, h - 1.0 * scale, r)
+  win.vg.strokeColor(Color(r: 0, g: 0, b: 0, a: 0.12))
   win.vg.strokeWidth(1.0 * scale)
   win.vg.stroke()
 
