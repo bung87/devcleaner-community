@@ -757,6 +757,27 @@ proc drawAppList(ui: UI) =
   # Restore scissor
   win.vg.restore()
 
+  # Draw scrollbar if content exceeds visible area
+  if totalContentHeight > listContentHeight:
+    let scrollbarWidth = 6.0 * s
+    let scrollbarPadding = 2.0 * s
+    let scrollbarX = w - margin - scrollbarWidth - scrollbarPadding
+    let scrollbarHeight = listContentHeight * (listContentHeight / totalContentHeight)
+    let maxScrollbarY = listContentHeight - scrollbarHeight
+    let scrollbarY = listContentStart + (ui.scrollOffset / maxScroll) * maxScrollbarY
+    
+    # Draw scrollbar track (subtle background)
+    win.vg.beginPath()
+    win.vg.roundedRect(scrollbarX - 1.0 * s, listContentStart, scrollbarWidth + 2.0 * s, listContentHeight, scrollbarWidth / 2)
+    win.vg.fillColor(Color(r: ui.theme.separator.r, g: ui.theme.separator.g, b: ui.theme.separator.b, a: 0.3))
+    win.vg.fill()
+    
+    # Draw scrollbar thumb
+    win.vg.beginPath()
+    win.vg.roundedRect(scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, scrollbarWidth / 2)
+    win.vg.fillColor(Color(r: ui.theme.textMuted.r, g: ui.theme.textMuted.g, b: ui.theme.textMuted.b, a: 0.6))
+    win.vg.fill()
+
 
 proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hovered: bool,
                        theme: ThemeColors, scale: float32, cornerRadius: float32 = 6.0,
