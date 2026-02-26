@@ -553,8 +553,8 @@ proc drawAppList(ui: UI) =
       win.rect(margin, currentY, containerWidth, currentItemHeight)
       win.fill()
 
-    # Draw app name
-    win.drawText(margin + 15.0 * s, currentY + currentItemHeight / 2 + 4.0 * s, app.name, 13.0 * s, ifRegular, ui.theme.textPrimary)
+    # Draw app name (vertically centered)
+    win.drawText(margin + 15.0 * s, currentY + currentItemHeight / 2, app.name, 13.0 * s, ifRegular, ui.theme.textPrimary)
 
     # Draw status based on state
     let statusX = margin + 120.0 * s
@@ -562,7 +562,7 @@ proc drawAppList(ui: UI) =
     
     if app.task != nil and app.task.isScanning:
       # Show "scanning..." with spinner
-      win.drawText(statusX, statusY + 3.0 * s, "scanning...", 12.0 * s, ifRegular, ui.theme.textPrimary)
+      win.drawText(statusX, statusY, "scanning...", 12.0 * s, ifRegular, ui.theme.textPrimary)
       # Draw spinner
       let spinnerX = statusX + 70.0 * s
       let spinnerY = statusY - 6.0 * s
@@ -570,26 +570,26 @@ proc drawAppList(ui: UI) =
       win.drawSpinner(spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
     elif app.status == "Nothing found":
       # Show "Nothing found"
-      win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, ifRegular, ui.theme.textPrimary)
+      win.drawText(statusX, statusY, app.status, 12.0 * s, ifRegular, ui.theme.textPrimary)
       # Draw duration if available
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
         let durationWidth = win.measureText(durationStr, 12.0 * s, ifRegular)
         let durationX = w - margin - 90.0 * s - durationWidth
-        win.drawText(durationX, statusY + 3.0 * s, durationStr, 12.0 * s, ifRegular, ui.theme.textMuted)
+        win.drawText(durationX, statusY, durationStr, 12.0 * s, ifRegular, ui.theme.textMuted)
     elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
       # Show cache size - calculate total from cache entries
       var totalSize: int64 = 0
       for entry in app.task.cache:
         totalSize += entry.size
       let sizeText = fileSizeHumanReadable(totalSize)
-      win.drawText(statusX, statusY + 3.0 * s, sizeText, 12.0 * s, ifRegular, ui.theme.textPrimary)
+      win.drawText(statusX, statusY, sizeText, 12.0 * s, ifRegular, ui.theme.textPrimary)
       # Draw duration if available
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
         let durationWidth = win.measureText(durationStr, 12.0 * s, ifRegular)
         let durationX = w - margin - 90.0 * s - durationWidth
-        win.drawText(durationX, statusY + 3.0 * s, durationStr, 12.0 * s, ifRegular, ui.theme.textMuted)
+        win.drawText(durationX, statusY, durationStr, 12.0 * s, ifRegular, ui.theme.textMuted)
       
       # Draw trash icon and chevron on the right
       let iconY = currentY + currentItemHeight / 2 - 10.0 * s
