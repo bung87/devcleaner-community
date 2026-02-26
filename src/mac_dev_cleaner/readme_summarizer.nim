@@ -1,4 +1,4 @@
-import std/[os, strutils, json, options]
+import std/[os, strutils, json, options, algorithm]
 import  chronicles
 import ./apple_intelligence
 
@@ -223,6 +223,67 @@ proc summarizeProject*(projectDir: string): string =
 
   return ""
 
+proc generateFileTree*(projectDir: string; maxDepth: int = 3; prefix: string = ""): string =
+  ## Generate a tree-like directory listing similar to Unix 'tree' command
+  ## Returns a string representation of the directory structure
+  
+  if not dirExists(projectDir):
+    return ""
+  
+  var lines: seq[string] = @[]
+  let dirName = extractFilename(projectDir)
+  if prefix.len == 0:
+    lines.add(dirName)
+  
+  try:
+    var entries: seq[tuple[name: string, isDir: bool]] = @[]
+    
+    for kind, path in walkDir(projectDir):
+      let name = extractFilename(path)
+      # Skip hidden files and common non-essential directories
+      if name.startswith("."):
+        continue
+      if name in ["node_modules", "target", "build", "dist", "__pycache__", ".git", ".svn", ".hg", "nimcache", ".nimble", "zig-cache", "zig-out"]:
+        continue
+      entries.add((name, kind == pcDir))
+    
+    # Sort entries: directories first, then files
+    proc compareEntries(a, b: tuple[name: string, isDir: bool]): int =
+      if a.isDir and not b.isDir: return -1
+      if not a.isDir and b.isDir: return 1
+      return cmp(a.name, b.name)
+    
+    entries.sort(compareEntries)
+    
+    let currentDepth = prefix.len div 4
+    if currentDepth >= maxDepth:
+      if entries.len > 0:
+        lines.add(prefix & "`-- ...")
+      return lines.join("\n")
+    
+    for i, entry in entries:
+      let isLast = i == entries.len - 1
+      let connector = if isLast: "`-- " else: "|-- "
+      let line = prefix & connector & entry.name
+      lines.add(line)
+      
+      if entry.isDir:
+        let subPath = projectDir / entry.name
+        let newPrefix = prefix & (if isLast: "    " else: "|   ")
+        let subTree = generateFileTree(subPath, maxDepth, newPrefix)
+        if subTree.len > 0:
+          # Skip the directory name since we already added it
+          let subLines = subTree.splitLines()
+          if subLines.len > 1:
+            for j in 1..<subLines.len:
+              lines.add(subLines[j])
+    
+  except:
+    debug "Failed to generate file tree", dir = projectDir
+  
+  return lines.join("\n")
+
 proc getProjectDescription*(projectDir: string): string =
-  ## Convenience function to get project description
-  summarizeProject(projectDir)
+  ## Convenience function to get project description.
+  ## Falls back to file tree if no description can be extracted.
+  result = summarizeProject(projectDir)

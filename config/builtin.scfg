@@ -418,3 +418,24 @@ project bazel {
         dirs "~/.cache/bazel"
     }
 }
+
+project huggingface {
+    search {
+        type static
+        dirs "~/.cache/huggingface"
+    }
+}
+
+project torch {
+    search {
+        type static
+        dirs "~/.cache/torch"
+    }
+}
+
+project ollama {
+    search {
+        type static
+        dirs "~/.ollama/models"
+    }
+}

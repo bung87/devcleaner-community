@@ -654,9 +654,9 @@ proc drawInfoDialog(ui: UI) =
   
   let anim = ui.infoDialog.anim
   
-  # Dialog dimensions - larger dialog
+  # Dialog dimensions - larger dialog for tree view
   let dialogW = min(500.0 * s, w - 60.0 * s)
-  let dialogH = 200.0 * s
+  let dialogH = 280.0 * s
   let dialogX = (w - dialogW) / 2
   let dialogY = (h - dialogH) / 2
   
@@ -695,7 +695,7 @@ proc drawInfoDialog(ui: UI) =
   win.stroke()
   
   # Title
-  let title = "Project Info"
+  let title = "Details"
   let titleColor = glfw_nanovg.Color(
     r: ui.theme.textPrimary.r,
     g: ui.theme.textPrimary.g,
@@ -733,28 +733,33 @@ proc drawInfoDialog(ui: UI) =
   let maxDescWidth = dialogW - 40.0 * s
   
   # Word wrap description
-  # Filter to ASCII-only to avoid font tofu (black boxes) for unsupported characters
+  # Note: Tree structure uses ASCII chars |, +, -, ` instead of Unicode
   var desc = ui.infoDialog.description
-  desc = desc.filterIt(it.int <= 127).join("")
+  # desc = desc.filterIt(it.int <= 127).join("")
   var lineY = descY
-  var currentLine = ""
-  let words = desc.split(" ")
+  let maxLines = 8  # Limit number of lines to prevent overflow
+  var lineCount = 0
   
-  for word in words:
-    let testLine = if currentLine.len > 0: currentLine & " " & word else: word
-    let lineWidth = win.measureText(testLine, 13.0 * s, ifRegular)
-    if lineWidth > maxDescWidth and currentLine.len > 0:
-      win.drawText(dialogX + 20.0 * s, lineY, currentLine, 13.0 * s, ifRegular, descColor)
-      lineY += 18.0 * s
-      currentLine = word
-      if lineY > dialogY + dialogH - 30.0 * s:
-        currentLine.add("...")
-        break
-    else:
-      currentLine = testLine
+  # Split by newlines first - each line is rendered as-is (no word wrapping for tree structure)
+  let lines = desc.split("\n")
   
-  if currentLine.len > 0:
-    win.drawText(dialogX + 20.0 * s, lineY, currentLine, 13.0 * s, ifRegular, descColor)
+  for line in lines:
+    if lineCount >= maxLines:
+      break
+    
+    # For tree lines, preserve them as-is (don't word wrap)
+    # Just truncate if too long
+    var displayLine = line
+    let lineWidth = win.measureText(displayLine, 13.0 * s, ifRegular)
+    if lineWidth > maxDescWidth:
+      # Truncate with ellipsis
+      while displayLine.len > 0 and win.measureText(displayLine & "...", 13.0 * s, ifRegular) > maxDescWidth:
+        displayLine = displayLine[0..^2]
+      displayLine.add("...")
+    
+    win.drawText(dialogX + 20.0 * s, lineY, displayLine, 13.0 * s, ifRegular, descColor)
+    lineY += 18.0 * s
+    lineCount += 1
   
   # Close button
   let btnW = 80.0 * s
@@ -840,7 +845,7 @@ proc updateButtonState(ui: UI) =
   # Check Info dialog first
   if ui.infoDialog.state == idsVisible:
     let dialogW = min(500.0 * s, w - 60.0 * s)
-    let dialogH = 200.0 * s
+    let dialogH = 280.0 * s
     let dialogX = (w - dialogW) / 2
     let dialogY = (h - dialogH) / 2
     let btnW = 80.0 * s
@@ -967,7 +972,7 @@ proc updateButtonState(ui: UI) =
             let projectDir = parentDir(app.task.cache[j].name)
             let description = getProjectDescription(projectDir)
             ui.infoDialog.projectPath = app.task.cache[j].name
-            ui.infoDialog.description = if description.len > 0: description else: "No description available"
+            ui.infoDialog.description = if description.len > 0: description else: generateFileTree(app.task.cache[j].name)
             ui.infoDialog.state = idsVisible
             ui.infoDialog.anim = 0.0
         
