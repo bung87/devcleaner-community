@@ -943,9 +943,13 @@ proc drawInfoDialog(ui: UI) =
   let btnX = dialogX + (dialogW - btnW) / 2
   let btnY = dialogY + dialogH - btnH - 20.0 * s
   
-  # Use styled button with hover effect
+  # Use styled button with hover effect (use secondary button style like Cancel)
+  let closeBgColor = if ui.infoDialog.closeButtonHovered:
+                       ui.theme.buttonSecondaryHover
+                     else:
+                       ui.theme.buttonSecondary
   win.drawStyledButton(btnX, btnY, btnW, btnH, "Close", ui.infoDialog.closeButtonHovered,
-                       ui.theme, s, 6.0)
+                       ui.theme, s, 6.0, closeBgColor)
 
 proc drawConfirmDialog(ui: UI) =
   ## Draw the confirmation dialog for trash actions
