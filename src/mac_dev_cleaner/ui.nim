@@ -320,7 +320,7 @@ when defined(macosx):
     # Show custom confirmation dialog
     let totalSizeStr = fileSizeHumanReadable(totalSize)
     debug "Showing clean confirmation dialog", size = totalSizeStr
-    gUIInstance.confirmDialog.title = "Clean All Caches"
+    gUIInstance.confirmDialog.title = "Clean All"
     gUIInstance.confirmDialog.message = $totalItems & " items (" & totalSizeStr & ")"
     gUIInstance.confirmDialog.itemPath = ""  # Empty indicates full clean
     gUIInstance.confirmDialog.itemSize = totalSize
