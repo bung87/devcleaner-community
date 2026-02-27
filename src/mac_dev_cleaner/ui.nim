@@ -363,11 +363,9 @@ proc newUI*(width, height: int32): UI =
   when defined(macosx):
     gUIInstance = result
     let nativeHandle = result.window.getNativeHandle()
-    if nativeHandle != nil:
-      setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback))
-      debug "Native toolbar setup complete"
-
-      warn "Failed to get native window handle for toolbar"
+    assert nativeHandle != nil, "Failed to get native window handle for toolbar"
+    setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback))
+    debug "Native toolbar setup complete"
 
   # Initialize tasks
   result.initTasks()
