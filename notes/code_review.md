@@ -6,23 +6,25 @@ A macOS GUI application for cleaning development cache files. Uses **GLFW + Nano
 ### Architecture Summary
 | Module | Purpose | Lines |
 |--------|---------|-------|
-| `mac_dev_cleaner.nim` | Entry point | 28 |
-| `types.nim` | Core type definitions | 137 |
-| `constants.nim` | Compile-time constants | 47 |
+| `mac_dev_cleaner.nim` | Entry point | 52 |
+| `types.nim` | Core type definitions | 138 |
+| `constants.nim` | Compile-time constants | 55 |
 | `config_parser.nim` | SCfg format parser | 215 |
-| `ui.nim` | Main UI rendering & logic | 755 |
-| `task.nim` | Async task management | 158 |
-| `scanner.nim` | File system scanning | 287 |
-| `theme.nim` | Dark/light theming | 126 |
+| `ui.nim` | Main UI rendering & logic | 1602 |
+| `task.nim` | Async task management | 161 |
+| `scanner.nim` | File system scanning | 322 |
+| `theme.nim` | Dark/light theming | 131 |
 | `disk_info.nim` | Disk space info | 26 |
 | `filesize.nim` | Human-readable sizes | 36 |
-| `utils.nim` | Utility functions | 77 |
+| `utils.nim` | Utility functions | 74 |
 | `glfw_nanovg.nim` | GLFW/NanoVG wrapper | 492 |
-| `native_toolbar.nim` | macOS NSToolbar | 269 |
+| `native_toolbar.nim` | macOS NSToolbar | 265 |
 | `fonts.nim` | Font loading | 115 |
-| `sound.nim` | macOS sound effects | 21 |
-| `nsfilemanager.nim` | Trash functionality | 25 |
-| `getattrlistbulk.nim` | High-performance directory scanning | 195 |
+| `macos_utils.nim` | macOS utilities (sound, trash) | 91 |
+| `getattrlistbulk.nim` | High-performance directory scanning | 141 |
+| `getattrlistbulk_bindings.nim` | Low-level getattrlistbulk bindings | 65 |
+| `apple_intelligence.nim` | AI/ML integration | 126 |
+| `readme_summarizer.nim` | README summarization | 289 |
 
 ---
 
@@ -50,7 +52,7 @@ The UI module handles too many responsibilities:
 
 #### 2. **Global Mutable State**
 ```nim
-# ui.nim:224-226
+# ui.nim:293-295
 var gUIInstance: UI = nil  # Global reference for toolbar callbacks
 
 # glfw_nanovg.nim:87
@@ -59,40 +61,59 @@ var gWindowTable*: Table[glfwWrapper.Window, GNVGWindow]  # Global window regist
 # native_toolbar.nim:17-26
 var gScanCallback: pointer = nil
 var gCleanCallback: pointer = nil
+var gDelegateClass: ObjcClass = nil
+var gDelegateInstance: NSObject = nil
+var gScanButton: NSButton = nil
 # ... more globals
 ```
 
-**Risk**: Makes testing difficult and can lead to subtle bugs.
+**Status**: Unchanged - globals still present  
+**Risk**: Makes testing difficult and can lead to subtle bugs. Consider using dependency injection or a proper state container.
 
 #### 3. **Inconsistent Error Handling**
 ```nim
-# scanner.nim:126-130 - Silent failure
+# scanner.nim:145-148 - Logs errors properly
 except CatchableError:
-    discard  # Silently ignores directory walk errors
+    error "Failed to walk directory", path = currentPath
 
-# task.nim:124-125 - Debug only
+# scanner.nim:188-189 - Logs errors properly  
 except CatchableError:
-    debug "Failed to remove directory"
+    error "Failed to walk dynamic directory", base = base
+
+# task.nim:124-125 - Fixed: now uses error level
+except CatchableError as e:
+    error "Failed to remove directory", path = msg.dir, error = e.msg
 ```
 
-**Recommendation**: Use `chronicles` consistently and propagate errors where appropriate.
+**Status**: ✅ `scanner.nim` - exceptions now logged at error level without exposing technical details  
+**Status**: ✅ `task.nim` - now uses error level for failed clean operations with path context  
+**Recommendation**: Use `chronicles` consistently at appropriate log levels and propagate errors where appropriate.
 
 #### 4. **Potential Resource Leaks**
 ```nim
-# task.nim:27-28 - Raw pointer casting
+# task.nim:27-28 - Raw pointer casting (channel properly closed in closeChannel)
 task.channel = cast[ptr Channel[Message]](alloc0(sizeof(Channel[Message])))
 
-# fonts.nim:88-90 - Loaded fonts never freed
-var LoadedFonts*: array[InterFont, int]
+# fonts.nim:105-107 - Loaded fonts never freed
+var LoadedFonts*: array[InterFont, int]  ## Loaded font IDs for each variant
 
 # glfw_nanovg.nim:136-148 - Cursor cache never cleared
 var cursorCache: Table[glfwWrapper.CursorShape, glfwWrapper.Cursor]
 ```
 
+**Status**: 
+- ✅ `task.nim` - Channels properly managed with `closeChannel` proc
+- ⚠️ `fonts.nim` - Font resources never explicitly freed (NanoVG doesn't provide font deletion API)
+- ⚠️ `glfw_nanovg.nim` - Cursor cache persists for app lifetime (GLFW cursors not destroyed, acceptable for single-window app)
+
 #### 5. **UI/UX Issues**
-- **Hardcoded version** (`ui.nim:257`): `appVersion: "1.0.0"` - should be derived from `constants.nim`
-- **Dead code**: `aboutDialog` is defined but commented out in draw loop
-- **Unused scroll offset**: `scrollOffset` field exists but not used for actual scrolling
+- ✅ **Fixed**: `appVersion` now uses `Version` from `constants.nim` (line 330)
+- ✅ **Fixed**: `aboutDialog` is now fully implemented with animation states
+- ✅ **Fixed**: `scrollOffset` field removed - no longer in UI type
+- **New dialogs added**:
+  - `InfoDialog` - Shows project descriptions from README summarization
+  - `ConfirmDialog` - Trash confirmation with item details
+  - `AboutDialog` - App information with animation
 
 #### 6. **Thread Safety Concerns**
 ```nim
@@ -107,7 +128,7 @@ while true:
 #### 7. **Minor Code Quality Issues**
 - **Magic numbers**: `10.0 * s`, `20.0 * s`, `34.0 * s` throughout UI code
 - **Inconsistent naming**: `app` vs `config.name` in types
-- **Wrong app name in utils.nim:69**: `"initium"` should be `"mac_dev_cleaner"`
+- ✅ ~~**Wrong app name in utils.nim**~~ - Already correct, no `initium` found in codebase
 - **Backup files present**: `custom_ui.nim.bak`, `fonts.nim.bak`, `ui.nim.bak` should be removed
 
 ---
@@ -115,10 +136,10 @@ while true:
 ### 🔧 Recommendations
 
 #### High Priority
-1. **Fix error handling** in `scanner.nim` - don't silently swallow exceptions
-2. **Remove or implement** the commented-out about dialog functionality
-3. **Fix app name** in `utils.nim` line 69 (`initium` → `mac_dev_cleaner`)
-4. **Delete `.bak` files** from repository
+1. ✅ ~~**Fix error handling** in `scanner.nim` - don't silently swallow exceptions~~
+2. ✅ ~~**Remove or implement** the commented-out about dialog functionality~~ - Now fully implemented with animation
+3. ✅ ~~**Fix app name** in `utils.nim`~~ - Already correct (`mac_dev_cleaner`), no `initium` found
+4. **Delete `.bak` files** from repository - Still present: `custom_ui.nim.bak`, `fonts.nim.bak`, `ui.nim.bak`
 
 #### Medium Priority
 1. **Refactor `ui.nim`** - split into smaller modules
@@ -137,11 +158,12 @@ while true:
 
 | Aspect | Rating | Notes |
 |--------|--------|-------|
-| Code Organization | ⭐⭐⭐⭐☆ | Good module separation, UI module too large |
-| Type Safety | ⭐⭐⭐⭐⭐ | Excellent use of Nim's type system |
-| Error Handling | ⭐⭐⭐☆☆ | Inconsistent, some silent failures |
-| Performance | ⭐⭐⭐⭐⭐ | `getattrlistbulk`, threading well done |
+| Code Organization | ⭐⭐⭐⭐☆ | Good module separation, UI module significantly larger (1602 lines) |
+| Type Safety | ⭐⭐⭐⭐⭐ | Excellent use of Nim's type system, case objects well utilized |
+| Error Handling | ⭐⭐⭐⭐☆ | `scanner.nim` properly logs errors, `task.nim` still uses debug level |
+| Performance | ⭐⭐⭐⭐⭐ | `getattrlistbulk`, threading, and new AI features well done |
 | Documentation | ⭐⭐⭐☆☆ | Some inline comments, missing module docs |
 | Testability | ⭐⭐⭐☆☆ | Global state makes testing difficult |
+| New Features | ⭐⭐⭐⭐⭐ | AI README summarization, confirmation dialogs, improved UX |
 
-**Overall**: Solid codebase with good architectural decisions. The main issues are the bloated UI module and some resource management concerns. The macOS native integration is well-implemented.
+**Overall**: Solid codebase with good architectural decisions. UI module has grown significantly with new features (InfoDialog, ConfirmDialog, AboutDialog, AI summarization). Main issues remain the bloated UI module and some resource management concerns. The macOS native integration and new AI features are well-implemented.

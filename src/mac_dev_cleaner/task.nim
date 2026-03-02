@@ -124,8 +124,8 @@ proc cleanWorker(channel: ptr Channel[Message]) {.thread.} =
             # Fallback for non-macOS platforms
             removeDir(msg.dir)
             total += msg.size
-      except CatchableError:
-        debug "Failed to remove directory"
+      except CatchableError as e:
+        error "Failed to remove directory", path = msg.dir, error = e.msg
     of mkCleanDone:
       # All directories processed
       break
