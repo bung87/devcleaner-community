@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils]
-import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer]
+import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants]
 import chronicles
 import pixie except Color
 import nanovg
@@ -14,12 +14,8 @@ type
     adsVisible
     adsClosing
 
-
 type
   Window* = glfw_nanovg.GNVGWindow
-
-# Base icon size - will be scaled by content scale
-const BaseIconSize = 20
 
 type
   AppState = enum
@@ -152,9 +148,8 @@ proc initTasks(ui: UI) =
               break
 
           # Assign sequential delays: each item starts after previous one finishes
-          # Animation duration: 400ms, so delay = 0.4s * index
           for j, idx in needFadeOut:
-            ui.apps[idx].fadeOutAnim = -0.4 * j.float32  # 400ms apart for sequential effect
+            ui.apps[idx].fadeOutAnim = -FadeAnimationDuration * j.float32
 
           ui.diskInfo = getDiskSpaceInfo()
 
@@ -175,7 +170,7 @@ proc initTasks(ui: UI) =
               break
           ui.diskInfo = getDiskSpaceInfo()
 
-    ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, expanded: false, expandAnim: 0.0, fadeOutAnim: -999.0))
+    ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, expanded: false, expandAnim: 0.0, fadeOutAnim: FadeInactiveValue))
 
 # Global UI reference for macOS native toolbar callbacks
 when defined(macosx):
@@ -235,7 +230,7 @@ proc newUI*(width, height: int32): UI =
     aboutDialogAnim: 0.0,
     infoDialog: InfoDialog(state: idsHidden),
     appVersion: Version,
-    isDarkMode: true,  # Default to dark mode
+    isDarkMode: true,
     lastThemeCheck: epochTime(),
     appState: asScan,
     lastCursorWasHand: false
@@ -295,43 +290,34 @@ proc updateTheme(ui: UI) =
 
 proc updateAnimations(ui: UI) =
   ## Update all animations (fade-out and expand/collapse)
-  ## Supports staggered delays: negative values = delay in seconds
-  ## -999.0 = inactive (never fade)
-  const frameTime = 1.0 / 60.0  # Assume 60 FPS
-  const inactiveThreshold = -900.0  # Values below this are considered inactive
-  const expandSpeed = 0.15  # Expand/collapse animation speed (0-1 per frame)
+  const frameTime = 1.0 / 60.0
   var i = 0
   while i < ui.apps.len:
     # Update fade-out animation
     let fadeAnim = ui.apps[i].fadeOutAnim
-    if fadeAnim < inactiveThreshold:
-      # Inactive, do nothing
+    if fadeAnim < InactiveFadeThreshold:
       discard
     elif fadeAnim < 0.0:
-      # Count down delay (between -900.0 and 0.0)
       ui.apps[i].fadeOutAnim += frameTime
       if ui.apps[i].fadeOutAnim >= 0.0:
-        ui.apps[i].fadeOutAnim = 0.0  # Start fade
+        ui.apps[i].fadeOutAnim = 0.0
     elif fadeAnim >= 0.0 and fadeAnim < 1.0:
-      # Active fading - 400ms duration at 60fps = ~24 frames
-      # 1.0 / 24 = 0.042, using 0.04 for smooth 400ms fade
-      ui.apps[i].fadeOutAnim += 0.04
+      ui.apps[i].fadeOutAnim += FadeAnimationStep
       if ui.apps[i].fadeOutAnim >= 1.0:
-        # Remove from list when fully faded
         ui.apps.delete(i)
         continue
-    
+
     # Update expand/collapse animation
     let targetExpand = if ui.apps[i].expanded: 1.0 else: 0.0
     if ui.apps[i].expandAnim < targetExpand:
-      ui.apps[i].expandAnim += expandSpeed
+      ui.apps[i].expandAnim += ExpandAnimationSpeed
       if ui.apps[i].expandAnim > targetExpand:
         ui.apps[i].expandAnim = targetExpand
     elif ui.apps[i].expandAnim > targetExpand:
-      ui.apps[i].expandAnim -= expandSpeed
+      ui.apps[i].expandAnim -= ExpandAnimationSpeed
       if ui.apps[i].expandAnim < targetExpand:
         ui.apps[i].expandAnim = targetExpand
-    
+
     i += 1
 
 proc drawAppList(ui: UI) =
@@ -341,38 +327,38 @@ proc drawAppList(ui: UI) =
   let h = ui.fbHeight.float32
   let s = ui.scale
   when defined(macosx):
-    let startY = 20.0 * s  # Same as left/right padding on macOS
+    let startY = WindowPaddingMacOS * s
   else:
-    let startY = 140.0 * s
-  let itemHeight = 34.0 * s
-  let margin = 20.0 * s
+    let startY = WindowPaddingOther * s
+  let itemHeight = ListItemHeight * s
+  let margin = WindowMargin * s
   let containerWidth = w - margin * 2
   let containerHeight = h - startY - margin
 
   # Draw list background
-  drawRoundedRect(win.vg, margin, startY, containerWidth, containerHeight, 10.0 * s, ui.theme.listBackground)
+  drawRoundedRect(win.vg, margin, startY, containerWidth, containerHeight, ListCornerRadius * s, ui.theme.listBackground)
 
   # Draw list header
-  let headerHeight = 24.0 * s
-  let headerY = startY + headerHeight / 2 + 6.0 * s
+  let headerHeight = ListHeaderHeight * s
+  let headerY = startY + headerHeight / 2 + ListHeaderTextOffset * s
 
   # Draw header text
-  drawText(win.vg, margin + 15.0 * s, headerY, "App", 12.0 * s, ui.theme.subtitle, getFontForText("App", preferBold=true))
-  drawText(win.vg, margin + 120.0 * s, headerY, "Status", 12.0 * s, ui.theme.subtitle, getFontForText("Status", preferBold=true))
-  let durationHeaderWidth = measureText(win.vg, "Duration", 12.0 * s, getFontForText("Duration", preferBold=true))
-  let durationHeaderX = w - margin - 90.0 * s - durationHeaderWidth
-  drawText(win.vg, durationHeaderX, headerY, "Duration", 12.0 * s, ui.theme.subtitle, getFontForText("Duration", preferBold=true))
+  drawText(win.vg, margin + AppColumnX * s, headerY, "App", HeaderFontSize * s, ui.theme.subtitle, getFontForText("App", preferBold=true))
+  drawText(win.vg, margin + StatusColumnX * s, headerY, "Status", HeaderFontSize * s, ui.theme.subtitle, getFontForText("Status", preferBold=true))
+  let durationHeaderWidth = measureText(win.vg, "Duration", HeaderFontSize * s, getFontForText("Duration", preferBold=true))
+  let durationHeaderX = w - margin - DurationColumnRightOffset * s - durationHeaderWidth
+  drawText(win.vg, durationHeaderX, headerY, "Duration", HeaderFontSize * s, ui.theme.subtitle, getFontForText("Duration", preferBold=true))
 
   # Draw underline
-  drawLine(win.vg, margin + 10.0 * s, startY + headerHeight + 4.0 * s,
-           w - margin - 10.0 * s, startY + headerHeight + 4.0 * s, 1.0 * s, ui.theme.separator)
+  drawLine(win.vg, margin + ListSeparatorPadding * s, startY + headerHeight + ListContentPadding * s,
+           w - margin - ListSeparatorPadding * s, startY + headerHeight + ListContentPadding * s, s, ui.theme.separator)
 
   # Calculate total content height for scrolling
   var totalContentHeight = 0.0
   for app in ui.apps:
     if app.fadeOutAnim >= 1.0:
       continue
-    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0:
+    let fadeScale = if app.fadeOutAnim < InactiveFadeThreshold or app.fadeOutAnim < 0.0:
       1.0
     else:
       let t = 1.0 - app.fadeOutAnim
@@ -380,14 +366,13 @@ proc drawAppList(ui: UI) =
     let currentItemHeight = itemHeight * fadeScale
     if currentItemHeight >= 1.0:
       totalContentHeight += currentItemHeight
-      # Add full expanded content height (not animated) for stable scroll bounds
       if app.expanded and app.task != nil and app.task.cache.len > 0:
-        let expandedItemHeight = 22.0 * s
-        totalContentHeight += app.task.cache.len.float32 * expandedItemHeight + 8.0 * s
+        let expandedItemHeight = ExpandedItemHeight * s
+        totalContentHeight += app.task.cache.len.float32 * expandedItemHeight + ListContentPadding * s
 
   # Calculate visible content area (below header)
-  let listContentStart = startY + headerHeight + 8.0 * s
-  let listContentHeight = containerHeight - headerHeight - 16.0 * s
+  let listContentStart = startY + headerHeight + ListContentPadding * s
+  let listContentHeight = containerHeight - headerHeight - ListContentBottomPadding * s
 
   # Clamp scroll offset
   let maxScroll = max(0.0, totalContentHeight - listContentHeight)
@@ -408,12 +393,9 @@ proc drawAppList(ui: UI) =
     if app.fadeOutAnim >= 1.0:
       continue
 
-    # Calculate fade-out scale (1.0 -> 0.0) with ease-out curve
-    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0:
+    let fadeScale = if app.fadeOutAnim < InactiveFadeThreshold or app.fadeOutAnim < 0.0:
       1.0
     else:
-      # Ease-out: fast start, slow end. Formula: (1 - t) * (1 - t)
-      # When t=0, scale=1 (full height); when t=1, scale=0 (gone)
       let t = 1.0 - app.fadeOutAnim
       t * t
 
@@ -421,12 +403,11 @@ proc drawAppList(ui: UI) =
     if currentItemHeight < 1.0:
       continue
 
-    # Calculate full expanded height for scroll tracking (not animated)
     var fullExpandedHeight = 0.0
     var expandedHeight = 0.0
     if app.expanded and app.task != nil and app.task.cache.len > 0:
-      let expandedItemHeight = 22.0 * s
-      fullExpandedHeight = app.task.cache.len.float32 * expandedItemHeight + 8.0 * s
+      let expandedItemHeight = ExpandedItemHeight * s
+      fullExpandedHeight = app.task.cache.len.float32 * expandedItemHeight + ListContentPadding * s
       expandedHeight = fullExpandedHeight * app.expandAnim
     
     # Skip if item is completely outside visible area (using full height for culling)
@@ -436,80 +417,64 @@ proc drawAppList(ui: UI) =
       currentY += currentItemHeight + fullExpandedHeight
       continue
 
-    # Draw alternating row background (full width, no side margins)
     if i mod 2 == 0:
       drawRect(win.vg, margin, currentY, containerWidth, currentItemHeight, ui.theme.rowBackgroundAlt)
 
-    # Draw app name (vertically centered)
-    drawText(win.vg, margin + 15.0 * s, currentY + currentItemHeight / 2, app.name, 13.0 * s, ui.theme.textPrimary, getFontForText(app.name, preferBold=false))
+    drawText(win.vg, margin + AppColumnX * s, currentY + currentItemHeight / 2, app.name, AppNameFontSize * s, ui.theme.textPrimary, getFontForText(app.name, preferBold=false))
 
-    # Draw status based on state
-    let statusX = margin + 120.0 * s
+    let statusX = margin + StatusColumnX * s
     let statusY = currentY + currentItemHeight / 2
-    
+
     if app.task != nil and app.task.isScanning:
-      # Show "scanning..." with spinner
-      drawText(win.vg, statusX, statusY, "scanning...", 12.0 * s, ui.theme.textPrimary, getFontForText("scanning...", preferBold=false))
-      # Draw spinner
+      drawText(win.vg, statusX, statusY, "scanning...", StatusFontSize * s, ui.theme.textPrimary, getFontForText("scanning...", preferBold=false))
       let spinnerX = statusX + 70.0 * s
       let spinnerY = statusY - 6.0 * s
       let progress = (epochTime() mod 1.0).float32
-      drawSpinner(win.vg, spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
+      drawSpinner(win.vg, spinnerX, spinnerY, SpinnerSize * s, progress, ui.theme.accent)
     elif app.status == "Nothing found":
-      # Show "Nothing found"
-      drawText(win.vg, statusX, statusY, app.status, 12.0 * s, ui.theme.textPrimary, getFontForText(app.status, preferBold=false))
-      # Draw duration if available (uses pre-computed latinFont since format is always "X.Xs")
+      drawText(win.vg, statusX, statusY, app.status, StatusFontSize * s, ui.theme.textPrimary, getFontForText(app.status, preferBold=false))
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, latinFont)
-        let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, latinFont)
+        let durationWidth = measureText(win.vg, durationStr, StatusFontSize * s, latinFont)
+        let durationX = w - margin - DurationColumnRightOffset * s - durationWidth
+        drawText(win.vg, durationX, statusY, durationStr, StatusFontSize * s, ui.theme.textMuted, latinFont)
     elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
-      # Show cache size - calculate total from cache entries
       var totalSize: int64 = 0
       for entry in app.task.cache:
         totalSize += entry.size
       let sizeText = fileSizeHumanReadable(totalSize)
-      drawText(win.vg, statusX, statusY, sizeText, 12.0 * s, ui.theme.textPrimary, getFontForText(sizeText, preferBold=false))
-      # Draw duration if available (uses pre-computed latinFont since format is always "X.Xs")
+      drawText(win.vg, statusX, statusY, sizeText, StatusFontSize * s, ui.theme.textPrimary, getFontForText(sizeText, preferBold=false))
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, latinFont)
-        let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, latinFont)
-      
-      # Draw trash icon and chevron on the right
-      let iconY = currentY + currentItemHeight / 2 - 10.0 * s
+        let durationWidth = measureText(win.vg, durationStr, StatusFontSize * s, latinFont)
+        let durationX = w - margin - DurationColumnRightOffset * s - durationWidth
+        drawText(win.vg, durationX, statusY, durationStr, StatusFontSize * s, ui.theme.textMuted, latinFont)
+
+      let iconY = currentY + currentItemHeight / 2 - IconYOffset * s
       let trashX = w - margin - 60.0 * s
       let chevronX = w - margin - 30.0 * s
-      
-      # Use hover color if hovering
+
       let trashColor = if ui.hoverTrashIndex == i: ui.theme.accent else: ui.theme.textMuted
       let chevronColor = if ui.hoverArrowIndex == i: ui.theme.accent else: ui.theme.textMuted
-      
-      # Only show trash icon if there's something to clean
+
       if app.task != nil and app.task.cache.len > 0:
-        drawTrashIcon(win.vg, trashX, iconY, 20.0 * s, trashColor)
-      
-      # Draw chevron with rotation animation based on expandAnim
-      # expandAnim: 0.0 = right (collapsed), 1.0 = down (expanded)
-      let chevronAngle = app.expandAnim * 90.0  # 0 to 90 degrees
+        drawTrashIcon(win.vg, trashX, iconY, TrashIconSize * s, trashColor)
+
+      let chevronAngle = app.expandAnim * 90.0
       win.vg.save()
-      win.vg.translate(chevronX + 10.0 * s, iconY + 10.0 * s)
+      win.vg.translate(chevronX + IconYOffset * s, iconY + IconYOffset * s)
       win.vg.rotate(chevronAngle * 3.14159 / 180.0)
-      drawChevronRight(win.vg, -10.0 * s, -10.0 * s, 20.0 * s, chevronColor)
+      drawChevronRight(win.vg, -IconYOffset * s, -IconYOffset * s, ChevronIconSize * s, chevronColor)
       win.vg.restore()
       
-      # Draw expanded details with height animation
       if app.expandAnim > 0.0 and app.task.cache.len > 0:
         let expandedY = currentY + currentItemHeight
-        let expandedItemHeight = 22.0 * s
-        let detailFontSize = 11.0 * s
-        let pathStartX = margin + 30.0 * s
-        let sizePadding = 20.0 * s
-        
-        # Calculate total expanded height based on animation
-        let totalExpandedHeight = (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
+        let expandedItemHeight = ExpandedItemHeight * s
+        let detailFontSize = DetailFontSize * s
+        let pathStartX = margin + ExpandedPathIndent * s
+        let sizePadding = ExpandedSizePadding * s
+
+        let totalExpandedHeight = (app.task.cache.len.float32 * expandedItemHeight + ListContentPadding * s) * app.expandAnim
         
         # Check if cache has changed and needs recalculation
         let currentCacheVersion = app.task.cache.len
@@ -543,11 +508,9 @@ proc drawAppList(ui: UI) =
             if pathWidth > ui.apps[i].cachedMaxPathWidth:
               ui.apps[i].cachedMaxPathWidth = pathWidth
         
-        # Calculate size column X position (aligned after longest path)
         let sizeColumnX = pathStartX + ui.apps[i].cachedMaxPathWidth + sizePadding
-        let lastAccessedColumnX = sizeColumnX + 80.0 * s
-        
-        # Draw separator line with fade-in
+        let lastAccessedColumnX = sizeColumnX + ExpandedSizeColumnWidth * s
+
         let separatorAlpha = app.expandAnim
         let sepColor = glfw_nanovg.Color(
           r: ui.theme.separator.r,
@@ -555,7 +518,7 @@ proc drawAppList(ui: UI) =
           b: ui.theme.separator.b,
           a: separatorAlpha
         )
-        drawLine(win.vg, margin + 15.0 * s, expandedY, w - margin - 15.0 * s, expandedY, 1.0 * s, sepColor)
+        drawLine(win.vg, margin + ExpandedSeparatorPadding * s, expandedY, w - margin - ExpandedSeparatorPadding * s, expandedY, s, sepColor)
         
         # Clip the expanded content area for smooth animation
         # Ensure scissor doesn't overflow above listContentStart
@@ -564,14 +527,12 @@ proc drawAppList(ui: UI) =
         win.vg.save()
         win.vg.scissor(margin, scissorY, containerWidth, scissorHeight)
         
-        # Draw paths, sizes, last accessed times, and action icons
-        var detailY = expandedY + 4.0 * s
+        var detailY = expandedY + ExpandedItemPadding * s
         for j in 0 ..< ui.apps[i].cachedDisplayPaths.len:
-          # Fade in each row with stagger based on index
           let rowProgress = min(1.0, max(0.0, (app.expandAnim * app.task.cache.len.float32 - j.float32)))
           if rowProgress <= 0.0:
             break
-          
+
           let rowAlpha = rowProgress
           let textColor = glfw_nanovg.Color(
             r: ui.theme.textSecondary.r,
@@ -585,14 +546,12 @@ proc drawAppList(ui: UI) =
             b: ui.theme.textMuted.b,
             a: rowAlpha
           )
-          
+
           drawText(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, getFontForText(ui.apps[i].cachedDisplayPaths[j], preferBold=false))
-          # Use latinFont for formatted size and date (guaranteed Latin-only)
           drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, latinFont)
           drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, mutedColor, latinFont)
-          
-          # Draw trash and info icons on the right (trash first, then info)
-          let iconY = detailY + expandedItemHeight / 2 - 8.0 * s
+
+          let iconY = detailY + expandedItemHeight / 2 - DetailIconYOffset * s
           let trashX = w - margin - 60.0 * s
           let infoX = w - margin - 30.0 * s
           
@@ -614,11 +573,8 @@ proc drawAppList(ui: UI) =
             r: infoColor.r, g: infoColor.g, b: infoColor.b, a: rowAlpha
           )
           
-          # Draw trash icon (first)
-          drawTrashIcon(win.vg, trashX, iconY, 16.0 * s, trashColorWithAlpha)
-
-          # Draw info icon (circle with 'i') (second)
-          drawInfoIcon(win.vg, infoX, iconY, 16.0 * s, infoColorWithAlpha)
+          drawTrashIcon(win.vg, trashX, iconY, DetailTrashIconSize * s, trashColorWithAlpha)
+          drawInfoIcon(win.vg, infoX, iconY, DetailInfoIconSize * s, infoColorWithAlpha)
           
           detailY += expandedItemHeight
         
@@ -626,65 +582,56 @@ proc drawAppList(ui: UI) =
     elif app.status.len > 0:
       drawText(win.vg, statusX, statusY + 3.0 * s, app.status, 12.0 * s, ui.theme.textMuted, getFontForText(app.status, preferBold=false))
 
-    # Draw separator line between items (except for last)
     if i < ui.apps.len - 1 and app.fadeOutAnim < 1.0:
-      let separatorY = currentY + currentItemHeight - 1.0 * s
-      drawLine(win.vg, margin + 10.0 * s, separatorY, w - margin - 10.0 * s, separatorY, 0.5 * s, ui.theme.separator)
+      let separatorY = currentY + currentItemHeight - s
+      drawLine(win.vg, margin + ListSeparatorPadding * s, separatorY, w - margin - ListSeparatorPadding * s, separatorY, ListSeparatorLineWidth * s, ui.theme.separator)
 
     currentY += currentItemHeight + fullExpandedHeight
 
   # Restore scissor
   win.vg.restore()
 
-  # Draw scrollbar if content exceeds visible area
   if totalContentHeight > listContentHeight:
-    let scrollbarWidth = 6.0 * s
+    let scrollbarWidth = ScrollbarWidth * s
     let scrollbarX = w - margin - scrollbarWidth
     let scrollbarHeight = listContentHeight * (listContentHeight / totalContentHeight)
     let maxScrollbarY = listContentHeight - scrollbarHeight
     let scrollbarY = listContentStart + (ui.scrollOffset / maxScroll) * maxScrollbarY
-    
-    # Draw scrollbar track (subtle background)
-    drawRoundedRect(win.vg, scrollbarX - 1.0 * s, listContentStart, scrollbarWidth + 2.0 * s, listContentHeight, scrollbarWidth / 2,
-                    Color(r: ui.theme.separator.r, g: ui.theme.separator.g, b: ui.theme.separator.b, a: 0.3))
 
-    # Draw scrollbar thumb
+    drawRoundedRect(win.vg, scrollbarX - s, listContentStart, scrollbarWidth + 2.0 * s, listContentHeight, scrollbarWidth / 2,
+                    Color(r: ui.theme.separator.r, g: ui.theme.separator.g, b: ui.theme.separator.b, a: ScrollbarTrackAlpha))
+
     drawRoundedRect(win.vg, scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, scrollbarWidth / 2,
-                    Color(r: ui.theme.textMuted.r, g: ui.theme.textMuted.g, b: ui.theme.textMuted.b, a: 0.6))
+                    Color(r: ui.theme.textMuted.r, g: ui.theme.textMuted.g, b: ui.theme.textMuted.b, a: ScrollbarThumbAlpha))
 
 proc drawInfoDialog(ui: UI) =
-  ## Draw the info dialog showing project description
   if ui.infoDialog.state == idsHidden:
     return
-  
+
   let win = ui.window
   let w = ui.fbWidth.float32
   let h = ui.fbHeight.float32
   let s = ui.scale
-  
-  # Update animation
+
   if ui.infoDialog.state == idsVisible:
-    ui.infoDialog.anim = min(1.0, ui.infoDialog.anim + 0.1)
-  else:  # idsClosing
-    ui.infoDialog.anim = max(0.0, ui.infoDialog.anim - 0.1)
+    ui.infoDialog.anim = min(1.0, ui.infoDialog.anim + InfoDialogAnimSpeed)
+  else:
+    ui.infoDialog.anim = max(0.0, ui.infoDialog.anim - InfoDialogAnimSpeed)
     if ui.infoDialog.anim <= 0.0:
       ui.infoDialog.state = idsHidden
       return
-  
+
   let anim = ui.infoDialog.anim
-  
-  # Dialog dimensions - larger dialog for tree view
-  let dialogW = min(500.0 * s, w - 60.0 * s)
-  let dialogH = 280.0 * s
+
+  let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
+  let dialogH = InfoDialogHeight * s
   let dialogX = (w - dialogW) / 2
   let dialogY = (h - dialogH) / 2
-  
-  # Background overlay - semi-transparent dark
-  let overlayAlpha = 0.4 * anim
-  let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
+
+  let overlayAlpha = DialogOverlayAlpha * anim
+  let overlayColor = glfw_nanovg.Color(r: DialogOverlayColor, g: DialogOverlayColor, b: DialogOverlayColor, a: overlayAlpha)
   drawRect(win.vg, 0, 0, w, h, overlayColor)
 
-  # Dialog background
   let bgAlpha = anim
   let dialogBg = glfw_nanovg.Color(
     r: ui.theme.dialogBackground.r,
@@ -692,56 +639,49 @@ proc drawInfoDialog(ui: UI) =
     b: ui.theme.dialogBackground.b,
     a: bgAlpha
   )
-  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, dialogBg)
+  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, dialogBg)
 
-  # Dialog border
   let borderColor = glfw_nanovg.Color(
     r: ui.theme.separator.r,
     g: ui.theme.separator.g,
     b: ui.theme.separator.b,
     a: bgAlpha
   )
-  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, 1.0 * s, borderColor)
-  
-  # Gift ribbon style title banner (same as confirm dialog)
-  let bannerHeight = 32.0 * s
-  let bannerY = dialogY + 16.0 * s
-  let notchSize = 12.0 * s
+  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, borderColor)
+
+  let bannerHeight = InfoDialogBannerHeight * s
+  let bannerY = dialogY + InfoDialogBannerYOffset * s
+  let notchSize = InfoDialogNotchSize * s
   let ribbonColor = ui.theme.accent
-  
-  # Draw ribbon background with swallowtail notch on right side only
+
   win.vg.beginPath()
   win.vg.moveTo(dialogX, bannerY)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s, bannerY + bannerHeight * 0.5)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + bannerHeight)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s, bannerY + bannerHeight * 0.5)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight)
   win.vg.lineTo(dialogX, bannerY + bannerHeight)
   win.vg.closePath()
-  
-  # Fill ribbon with gradient
+
   let ribbonPaint = win.vg.linearGradient(dialogX, bannerY, dialogX, bannerY + bannerHeight,
     glfw_nanovg.Color(r: ribbonColor.r, g: ribbonColor.g, b: ribbonColor.b, a: bgAlpha),
     glfw_nanovg.Color(r: ribbonColor.r * 0.85, g: ribbonColor.g * 0.85, b: ribbonColor.b * 0.85, a: bgAlpha))
   win.vg.fillPaint(ribbonPaint)
   win.vg.fill()
-  
-  # Draw top highlight line on ribbon
+
   win.vg.beginPath()
-  win.vg.moveTo(dialogX + 1.0 * s, bannerY + 1.0 * s)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + 1.0 * s)
+  win.vg.moveTo(dialogX + s, bannerY + s)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + s)
   win.vg.strokeColor(glfw_nanovg.Color(r: 1.0, g: 1.0, b: 1.0, a: 0.4 * bgAlpha))
-  win.vg.strokeWidth(1.0)
+  win.vg.strokeWidth(s)
   win.vg.stroke()
-  
-  # Draw bottom shadow line on ribbon
+
   win.vg.beginPath()
-  win.vg.moveTo(dialogX + 1.0 * s, bannerY + bannerHeight - 1.0 * s)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + bannerHeight - 1.0 * s)
+  win.vg.moveTo(dialogX + s, bannerY + bannerHeight - s)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight - s)
   win.vg.strokeColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
-  win.vg.strokeWidth(1.0)
+  win.vg.strokeWidth(s)
   win.vg.stroke()
-  
-  # Title on ribbon
+
   let title = "Details"
   let titleColor = glfw_nanovg.Color(
     r: ui.theme.buttonText.r,
@@ -749,13 +689,12 @@ proc drawInfoDialog(ui: UI) =
     b: ui.theme.buttonText.b,
     a: bgAlpha
   )
-  win.vg.fontSize(14 * s)
+  win.vg.fontSize(InfoDialogTitleFontSize * s)
   win.vg.fontFace("inter-bold")
   win.vg.fillColor(titleColor)
   win.vg.textAlign(haCenter, vaMiddle)
-  discard win.vg.text(dialogX + (dialogW - 40.0 * s) / 2, bannerY + bannerHeight / 2 + 1.0 * s, title)
-  
-  # Project path (truncated if needed) - positioned below ribbon banner
+  discard win.vg.text(dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, title)
+
   let pathColor = glfw_nanovg.Color(
     r: ui.theme.textSecondary.r,
     g: ui.theme.textSecondary.g,
@@ -764,18 +703,16 @@ proc drawInfoDialog(ui: UI) =
   )
   let contentStartY = bannerY + bannerHeight + 16.0 * s
   var displayPath = ui.infoDialog.projectPath
-  let maxPathWidth = dialogW - 40.0 * s
+  let maxPathWidth = dialogW - InfoDialogContentPadding * 2 * s
   let pathFont = getFontForText(displayPath, preferBold=false)
-  let pathWidth = measureText(win.vg, displayPath, 11.0 * s, pathFont)
+  let pathWidth = measureText(win.vg, displayPath, InfoDialogPathFontSize * s, pathFont)
   if pathWidth > maxPathWidth:
-    # Truncate from the beginning
     let avgCharWidth = pathWidth / displayPath.len.float32
     let maxChars = (maxPathWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayPath = "..." & displayPath[^maxChars..^1]
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayPath, 11.0 * s, pathColor, pathFont)
-  
-  # Description
+  drawText(win.vg, dialogX + InfoDialogContentPadding * s, contentStartY, displayPath, InfoDialogPathFontSize * s, pathColor, pathFont)
+
   let descColor = glfw_nanovg.Color(
     r: ui.theme.textPrimary.r,
     g: ui.theme.textPrimary.g,
@@ -783,14 +720,11 @@ proc drawInfoDialog(ui: UI) =
     a: bgAlpha
   )
   let descY = contentStartY + 25.0 * s
-  let maxDescWidth = dialogW - 40.0 * s
-  
-  # Word wrap description
-  # Note: Tree structure uses ASCII chars |, +, -, ` instead of Unicode
+  let maxDescWidth = dialogW - InfoDialogContentPadding * 2 * s
+
   var desc = ui.infoDialog.description
-  # desc = desc.filterIt(it.int <= 127).join("")
   var lineY = descY
-  let maxLines = 8  # Limit number of lines to prevent overflow
+  let maxLines = InfoDialogMaxLines
   var lineCount = 0
   
   # Split by newlines first - each line is rendered as-is (no word wrapping for tree structure)
@@ -800,28 +734,23 @@ proc drawInfoDialog(ui: UI) =
     if lineCount >= maxLines:
       break
     
-    # For tree lines, preserve them as-is (don't word wrap)
-    # Just truncate if too long
     var displayLine = line
     let lineFont = getFontForText(displayLine, preferBold=false)
-    let lineWidth = measureText(win.vg, displayLine, 13.0 * s, lineFont)
+    let lineWidth = measureText(win.vg, displayLine, InfoDialogDescFontSize * s, lineFont)
     if lineWidth > maxDescWidth:
-      # Truncate with ellipsis
-      while displayLine.len > 0 and measureText(win.vg, displayLine & "...", 13.0 * s, lineFont) > maxDescWidth:
+      while displayLine.len > 0 and measureText(win.vg, displayLine & "...", InfoDialogDescFontSize * s, lineFont) > maxDescWidth:
         displayLine = displayLine[0..^2]
       displayLine.add("...")
 
-    drawText(win.vg, dialogX + 20.0 * s, lineY, displayLine, 13.0 * s, descColor, lineFont)
-    lineY += 18.0 * s
+    drawText(win.vg, dialogX + InfoDialogContentPadding * s, lineY, displayLine, InfoDialogDescFontSize * s, descColor, lineFont)
+    lineY += InfoDialogLineHeight * s
     lineCount += 1
   
-  # Close button
-  let btnW = 80.0 * s
-  let btnH = 28.0 * s
+  let btnW = InfoDialogButtonWidth * s
+  let btnH = InfoDialogButtonHeight * s
   let btnX = dialogX + (dialogW - btnW) / 2
-  let btnY = dialogY + dialogH - btnH - 20.0 * s
-  
-  # Use styled button with hover effect (use secondary button style like Cancel)
+  let btnY = dialogY + dialogH - btnH - InfoDialogButtonYOffset * s
+
   let closeBgColor = if ui.infoDialog.closeButtonHovered:
                        ui.theme.buttonSecondaryHover
                      else:
@@ -830,38 +759,33 @@ proc drawInfoDialog(ui: UI) =
                        ui.theme, s, 6.0, closeBgColor)
 
 proc drawConfirmDialog(ui: UI) =
-  ## Draw the confirmation dialog for trash actions
   if ui.confirmDialog.state == cdsHidden:
     return
-  
+
   let win = ui.window
   let w = ui.fbWidth.float32
   let h = ui.fbHeight.float32
   let s = ui.scale
-  
-  # Update animation
+
   if ui.confirmDialog.state == cdsVisible:
-    ui.confirmDialog.anim = min(1.0, ui.confirmDialog.anim + 0.15)
-  else:  # cdsClosing
-    ui.confirmDialog.anim = max(0.0, ui.confirmDialog.anim - 0.15)
+    ui.confirmDialog.anim = min(1.0, ui.confirmDialog.anim + ConfirmDialogAnimSpeed)
+  else:
+    ui.confirmDialog.anim = max(0.0, ui.confirmDialog.anim - ConfirmDialogAnimSpeed)
     if ui.confirmDialog.anim <= 0.0:
       ui.confirmDialog.state = cdsHidden
       return
-  
+
   let anim = ui.confirmDialog.anim
-  
-  # Dialog dimensions
-  let dialogW = 360.0 * s
-  let dialogH = 180.0 * s
+
+  let dialogW = ConfirmDialogWidth * s
+  let dialogH = ConfirmDialogHeight * s
   let dialogX = (w - dialogW) / 2
   let dialogY = (h - dialogH) / 2
-  
-  # Background overlay
-  let overlayAlpha = 0.4 * anim
-  let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
+
+  let overlayAlpha = DialogOverlayAlpha * anim
+  let overlayColor = glfw_nanovg.Color(r: DialogOverlayColor, g: DialogOverlayColor, b: DialogOverlayColor, a: overlayAlpha)
   drawRect(win.vg, 0, 0, w, h, overlayColor)
 
-  # Dialog background
   let bgAlpha = anim
   let dialogBg = glfw_nanovg.Color(
     r: ui.theme.dialogBackground.r,
@@ -869,105 +793,88 @@ proc drawConfirmDialog(ui: UI) =
     b: ui.theme.dialogBackground.b,
     a: bgAlpha
   )
-  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, dialogBg)
+  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, dialogBg)
 
-  # Dialog border
   let borderColor = glfw_nanovg.Color(
     r: ui.theme.separator.r,
     g: ui.theme.separator.g,
     b: ui.theme.separator.b,
     a: bgAlpha
   )
-  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, 1.0 * s, borderColor)
-  
-  # Gift ribbon style title banner
-  let bannerHeight = 32.0 * s
-  let bannerY = dialogY + 16.0 * s
-  let notchSize = 12.0 * s  # Size of the swallowtail notch
+  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, borderColor)
+
+  let bannerHeight = InfoDialogBannerHeight * s
+  let bannerY = dialogY + InfoDialogBannerYOffset * s
+  let notchSize = InfoDialogNotchSize * s
   let ribbonColor = ui.theme.accent
-  
-  # Draw ribbon background with swallowtail notch on right side only
-  # Left side touches dialog edge, right side has notch
+
   win.vg.beginPath()
-  # Start from top-left (at dialog edge)
   win.vg.moveTo(dialogX, bannerY)
-  # Top edge to notch start
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY)
-  # Top notch (down and right to center point)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s, bannerY + bannerHeight * 0.5)
-  # Bottom notch (up and left from center point)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + bannerHeight)
-  # Bottom edge to left (at dialog edge)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s, bannerY + bannerHeight * 0.5)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight)
   win.vg.lineTo(dialogX, bannerY + bannerHeight)
-  # Close path back to top-left
   win.vg.closePath()
-  
-  # Fill ribbon with gradient
+
   let ribbonPaint = win.vg.linearGradient(dialogX, bannerY, dialogX, bannerY + bannerHeight,
     glfw_nanovg.Color(r: ribbonColor.r, g: ribbonColor.g, b: ribbonColor.b, a: bgAlpha),
     glfw_nanovg.Color(r: ribbonColor.r * 0.85, g: ribbonColor.g * 0.85, b: ribbonColor.b * 0.85, a: bgAlpha))
   win.vg.fillPaint(ribbonPaint)
   win.vg.fill()
-  
-  # Draw top highlight line on ribbon (only on straight edge)
+
   win.vg.beginPath()
-  win.vg.moveTo(dialogX + 1.0 * s, bannerY + 1.0 * s)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + 1.0 * s)
+  win.vg.moveTo(dialogX + s, bannerY + s)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + s)
   win.vg.strokeColor(glfw_nanovg.Color(r: 1.0, g: 1.0, b: 1.0, a: 0.4 * bgAlpha))
-  win.vg.strokeWidth(1.0)
+  win.vg.strokeWidth(s)
   win.vg.stroke()
-  
-  # Draw bottom shadow line on ribbon (only on straight edge)
+
   win.vg.beginPath()
-  win.vg.moveTo(dialogX + 1.0 * s, bannerY + bannerHeight - 1.0 * s)
-  win.vg.lineTo(dialogX + dialogW - 40.0 * s - notchSize, bannerY + bannerHeight - 1.0 * s)
+  win.vg.moveTo(dialogX + s, bannerY + bannerHeight - s)
+  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight - s)
   win.vg.strokeColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
-  win.vg.strokeWidth(1.0)
+  win.vg.strokeWidth(s)
   win.vg.stroke()
-  
-  # Title on ribbon
+
   let titleColor = glfw_nanovg.Color(
     r: ui.theme.buttonText.r,
     g: ui.theme.buttonText.g,
     b: ui.theme.buttonText.b,
     a: bgAlpha
   )
-  win.vg.fontSize(14 * s)
+  win.vg.fontSize(ConfirmDialogTitleFontSize * s)
   win.vg.fontFace("inter-bold")
   win.vg.fillColor(titleColor)
   win.vg.textAlign(haCenter, vaMiddle)
-  discard win.vg.text(dialogX + (dialogW - 40.0 * s) / 2, bannerY + bannerHeight / 2 + 1.0 * s, ui.confirmDialog.title)
-  
-  # Message (item name) - positioned below the ribbon banner
+  discard win.vg.text(dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, ui.confirmDialog.title)
+
   let msgColor = glfw_nanovg.Color(
     r: ui.theme.textSecondary.r,
     g: ui.theme.textSecondary.g,
     b: ui.theme.textSecondary.b,
     a: bgAlpha
   )
-  let contentStartY = bannerY + bannerHeight + 20.0 * s
+  let contentStartY = bannerY + bannerHeight + ConfirmDialogContentPadding * s
   var displayMsg = ui.confirmDialog.message
-  let maxMsgWidth = dialogW - 40.0 * s
+  let maxMsgWidth = dialogW - ConfirmDialogContentPadding * 2 * s
   let msgFont = getFontForText(displayMsg, preferBold=false)
-  let msgWidth = measureText(win.vg, displayMsg, 13.0 * s, msgFont)
+  let msgWidth = measureText(win.vg, displayMsg, ConfirmDialogMsgFontSize * s, msgFont)
   if msgWidth > maxMsgWidth:
     let avgCharWidth = msgWidth / displayMsg.len.float32
     let maxChars = (maxMsgWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayMsg = displayMsg[0..maxChars] & "..."
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayMsg, 13.0 * s, msgColor, msgFont)
-  
-  # Size info
+  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY, displayMsg, ConfirmDialogMsgFontSize * s, msgColor, msgFont)
+
   let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY + 20.0 * s, sizeText, 12.0 * s, msgColor, getFontForText(sizeText, preferBold=false))
-  
-  # Buttons
-  let btnW = 100.0 * s
-  let btnH = 28.0 * s
-  let btnSpacing = 12.0 * s
+  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY + 20.0 * s, sizeText, ConfirmDialogSizeFontSize * s, msgColor, getFontForText(sizeText, preferBold=false))
+
+  let btnW = ConfirmDialogButtonWidth * s
+  let btnH = ConfirmDialogButtonHeight * s
+  let btnSpacing = ConfirmDialogButtonSpacing * s
   let totalBtnW = btnW * 2 + btnSpacing
   let btnStartX = dialogX + (dialogW - totalBtnW) / 2
-  let btnY = dialogY + dialogH - btnH - 25.0 * s
+  let btnY = dialogY + dialogH - btnH - ConfirmDialogButtonYOffset * s
   
   # Cancel button (left) - use custom background color
   let cancelBtnX = btnStartX
@@ -993,9 +900,8 @@ proc draw*(ui: UI) =
   let w = ui.fbWidth.float32
   let h = ui.fbHeight.float32
 
-  # Check for theme changes
   let now = epochTime()
-  if now - ui.lastThemeCheck > 1.0:
+  if now - ui.lastThemeCheck > ThemeCheckInterval:
     ui.lastThemeCheck = now
     ui.updateTheme()
 
@@ -1033,32 +939,30 @@ proc draw*(ui: UI) =
   win.swapBuffers()
 
 proc updateButtonState(ui: UI) =
-  ## Update button hover/pressed state and handle clicks
   let s = ui.scale
   let w = ui.fbWidth.float32
   let h = ui.fbHeight.float32
-  let margin = 20.0 * s
-  
-  let btnW = 120.0 * s
-  let btnH = 36.0 * s
+  let margin = WindowMargin * s
+
+  let btnW = MainButtonWidth * s
+  let btnH = MainButtonHeight * s
   let btnX = w / 2 - btnW / 2
-  let btnY = 70.0 * s
+  let btnY = MainButtonYOffset * s
 
   let mx = ui.window.mouseXScaled
   let my = ui.window.mouseYScaled
 
   # Check if mouse is over main button
   
-  # Check Info dialog first
   if ui.infoDialog.state == idsVisible:
-    let dialogW = min(500.0 * s, w - 60.0 * s)
-    let dialogH = 280.0 * s
+    let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
+    let dialogH = InfoDialogHeight * s
     let dialogX = (w - dialogW) / 2
     let dialogY = (h - dialogH) / 2
-    let btnW = 80.0 * s
-    let btnH = 28.0 * s
+    let btnW = InfoDialogButtonWidth * s
+    let btnH = InfoDialogButtonHeight * s
     let btnX = dialogX + (dialogW - btnW) / 2
-    let btnY = dialogY + dialogH - btnH - 20.0 * s
+    let btnY = dialogY + dialogH - btnH - InfoDialogButtonYOffset * s
     
     # Check if mouse is over close button
     let overCloseBtn = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
@@ -1086,18 +990,17 @@ proc updateButtonState(ui: UI) =
     ui.buttonState = bsNormal
     return
   
-  # Check confirmation dialog
   if ui.confirmDialog.state == cdsVisible:
-    let dialogW = 360.0 * s
-    let dialogH = 180.0 * s
+    let dialogW = ConfirmDialogWidth * s
+    let dialogH = ConfirmDialogHeight * s
     let dialogX = (w - dialogW) / 2
     let dialogY = (h - dialogH) / 2
-    let btnW = 100.0 * s
-    let btnH = 28.0 * s
-    let btnSpacing = 12.0 * s
+    let btnW = ConfirmDialogButtonWidth * s
+    let btnH = ConfirmDialogButtonHeight * s
+    let btnSpacing = ConfirmDialogButtonSpacing * s
     let totalBtnW = btnW * 2 + btnSpacing
     let btnStartX = dialogX + (dialogW - totalBtnW) / 2
-    let btnY = dialogY + dialogH - btnH - 25.0 * s
+    let btnY = dialogY + dialogH - btnH - ConfirmDialogButtonYOffset * s
     let cancelBtnX = btnStartX
     let confirmBtnX = btnStartX + btnW + btnSpacing
     
@@ -1169,12 +1072,7 @@ proc updateButtonState(ui: UI) =
     ui.buttonState = bsNormal
     return
   
-  # Check About dialog
   if ui.aboutDialog == adsVisible:
-    # if ui.window.mouseReleased:
-    #   if ui.handleAboutDialogClick(mx, my):
-    #     return
-    # Don't process other clicks when dialog is open
     ui.buttonState = bsNormal
     ui.hoverTrashIndex = -1
     ui.hoverArrowIndex = -1
@@ -1182,16 +1080,15 @@ proc updateButtonState(ui: UI) =
 
   let overButton = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
 
-  # Check if mouse is over any list item buttons
   var overListItem = false
   when defined(macosx):
-    let startY = 20.0 * s
+    let startY = WindowPaddingMacOS * s
   else:
-    let startY = 140.0 * s
-  let itemHeight = 34.0 * s
-  let headerHeight = 24.0 * s
-  let listContentStart = startY + headerHeight + 8.0 * s
-  let listContentHeight = h - startY - margin - headerHeight - 16.0 * s
+    let startY = WindowPaddingOther * s
+  let itemHeight = ListItemHeight * s
+  let headerHeight = ListHeaderHeight * s
+  let listContentStart = startY + headerHeight + ListContentPadding * s
+  let listContentHeight = h - startY - margin - headerHeight - ListContentBottomPadding * s
 
   # Check if mouse is in list content area
   let inListArea = mx >= margin and mx <= w - margin and my >= listContentStart and my <= listContentStart + listContentHeight
@@ -1200,83 +1097,73 @@ proc updateButtonState(ui: UI) =
   for i, app in ui.apps:
     if app.fadeOutAnim >= 1.0:
       continue
-    
-    let fadeScale = if app.fadeOutAnim < -900.0 or app.fadeOutAnim < 0.0:
+
+    let fadeScale = if app.fadeOutAnim < InactiveFadeThreshold or app.fadeOutAnim < 0.0:
       1.0
     else:
       let t = 1.0 - app.fadeOutAnim
       t * t
-    
-    # Calculate full expanded height for consistent scroll tracking
+
     var fullExpandedHeight = 0.0
     if app.expanded and app.task != nil and app.task.cache.len > 0:
-      let expandedItemHeight = 22.0 * s
-      fullExpandedHeight = app.task.cache.len.float32 * expandedItemHeight + 8.0 * s
-    
+      let expandedItemHeight = ExpandedItemHeight * s
+      fullExpandedHeight = app.task.cache.len.float32 * expandedItemHeight + ListContentPadding * s
+
     let currentItemHeight = itemHeight * fadeScale
     if currentItemHeight < 1.0:
       currentY += currentItemHeight + fullExpandedHeight
       continue
 
-    # Skip if item is outside visible area (for hit testing - use full height)
     let totalItemHeight = currentItemHeight + fullExpandedHeight
     if currentY + totalItemHeight < listContentStart or currentY > listContentStart + listContentHeight:
       currentY += currentItemHeight + fullExpandedHeight
       continue
-    
-    # Check if this app has cache (has icons)
+
     if app.task != nil and app.task.cache.len > 0 and inListArea:
-      let iconY = currentY + currentItemHeight / 2 - 10.0 * s
+      let iconY = currentY + currentItemHeight / 2 - IconYOffset * s
       let trashX = w - margin - 60.0 * s
       let chevronX = w - margin - 30.0 * s
-      
-      # Check trash icon (20x20)
-      if mx >= trashX and mx <= trashX + 20.0 * s and my >= iconY and my <= iconY + 20.0 * s:
+
+      if mx >= trashX and mx <= trashX + TrashIconSize * s and my >= iconY and my <= iconY + TrashIconSize * s:
         overListItem = true
         ui.hoverTrashIndex = i
         if not ui.lastCursorWasHand:
           ui.window.setCursor(csHand)
           ui.lastCursorWasHand = true
         if ui.window.mouseReleased:
-          # Show confirmation dialog for cleaning entire app
           var totalSize: int64 = 0
           for entry in app.task.cache:
             totalSize += entry.size
           ui.confirmDialog.title = "Move to Trash"
           ui.confirmDialog.message = app.name & " (" & $app.task.cache.len & " items)"
-          ui.confirmDialog.itemPath = ""  # Empty path indicates full app clean
+          ui.confirmDialog.itemPath = ""
           ui.confirmDialog.itemSize = totalSize
           ui.confirmDialog.appIndex = i
-          ui.confirmDialog.pathIndex = -1  # -1 indicates full app clean
+          ui.confirmDialog.pathIndex = -1
           ui.confirmDialog.state = cdsVisible
           ui.confirmDialog.anim = 0.0
-      # Check chevron icon (20x20)
-      elif mx >= chevronX and mx <= chevronX + 20.0 * s and my >= iconY and my <= iconY + 20.0 * s:
+      elif mx >= chevronX and mx <= chevronX + ChevronIconSize * s and my >= iconY and my <= iconY + ChevronIconSize * s:
         overListItem = true
         ui.hoverArrowIndex = i
         if not ui.lastCursorWasHand:
           ui.window.setCursor(csHand)
           ui.lastCursorWasHand = true
         if ui.window.mouseReleased:
-          # Toggle expanded state
           ui.apps[i].expanded = not ui.apps[i].expanded
-    
-    # Calculate next item Y position, accounting for expanded state
+
     currentY += currentItemHeight
-    
-    # Check for expanded row icons (info and trash for each path)
+
     if app.expanded and app.task != nil and app.task.cache.len > 0:
-      let expandedItemHeight = 22.0 * s
-      let expandedY = currentY  # Start of expanded area (currentY is already at the end of main row)
+      let expandedItemHeight = ExpandedItemHeight * s
+      let expandedY = currentY
 
       for j in 0 ..< app.task.cache.len:
-        let rowY = expandedY + 4.0 * s + j.float32 * expandedItemHeight
-        let iconY = rowY + expandedItemHeight / 2 - 8.0 * s
+        let rowY = expandedY + ExpandedItemPadding * s + j.float32 * expandedItemHeight
+        let iconY = rowY + expandedItemHeight / 2 - DetailIconYOffset * s
         let trashX = w - margin - 60.0 * s
         let infoX = w - margin - 30.0 * s
-        
-        # Check trash icon for this row (16x16) - now first
-        if mx >= trashX and mx <= trashX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
+
+        if mx >= trashX and mx <= trashX + DetailTrashIconSize * s and my >= iconY and my <= iconY + DetailTrashIconSize * s:
           overListItem = true
           ui.hoverTrashAppIndex = i
           ui.hoverTrashPathIndex = j
@@ -1284,7 +1171,6 @@ proc updateButtonState(ui: UI) =
             ui.window.setCursor(csHand)
             ui.lastCursorWasHand = true
           if ui.window.mouseReleased:
-            # Show confirmation dialog
             let dirToClean = ui.apps[i].task.cache[j].name
             let sizeCleaned = ui.apps[i].task.cache[j].size
             ui.confirmDialog.title = "Move to Trash"
@@ -1295,9 +1181,8 @@ proc updateButtonState(ui: UI) =
             ui.confirmDialog.pathIndex = j
             ui.confirmDialog.state = cdsVisible
             ui.confirmDialog.anim = 0.0
-        
-        # Check info icon (16x16) - now second
-        elif mx >= infoX and mx <= infoX + 16.0 * s and my >= iconY and my <= iconY + 16.0 * s:
+
+        elif mx >= infoX and mx <= infoX + DetailInfoIconSize * s and my >= iconY and my <= iconY + DetailInfoIconSize * s:
           overListItem = true
           ui.hoverInfoAppIndex = i
           ui.hoverInfoPathIndex = j
@@ -1305,17 +1190,14 @@ proc updateButtonState(ui: UI) =
             ui.window.setCursor(csHand)
             ui.lastCursorWasHand = true
           if ui.window.mouseReleased:
-            # Show info dialog with project description
             let projectDir = parentDir(app.task.cache[j].name)
             let description = getProjectDescription(projectDir)
             ui.infoDialog.projectPath = app.task.cache[j].name
             ui.infoDialog.description = if description.len > 0: description else: generateFileTree(app.task.cache[j].name)
             ui.infoDialog.state = idsVisible
             ui.infoDialog.anim = 0.0
-      
+
       currentY += fullExpandedHeight
-    
-    # Note: currentY has been updated with both main item height and (if applicable) expanded height
   
   # Reset hover indices if not over list items
   if not overListItem:
