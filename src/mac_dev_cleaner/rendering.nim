@@ -67,12 +67,14 @@ proc drawLine*(vg: NVGContext, x1, y1, x2, y2, width: float32, color: Color) =
 
 # Text drawing procs
 proc drawText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font) =
-  ## Draw text with specified font
+  ## Draw text with specified font (left-aligned, vertically centered)
   vg.fontSize(fontSize)
   if font != NoFont:
     vg.fontFace(font)
+  vg.textAlign(haLeft, vaMiddle)
   vg.fillColor(color)
   discard vg.text(x, y, text)
+  vg.textAlign(haLeft, vaBaseline)
 
 proc drawTextCentered*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font) =
   ## Draw centered text with specified font
