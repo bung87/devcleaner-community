@@ -511,13 +511,7 @@ proc drawAppList(ui: UI) =
         let sizeColumnX = pathStartX + ui.apps[i].cachedMaxPathWidth + sizePadding
         let lastAccessedColumnX = sizeColumnX + ExpandedSizeColumnWidth * s
 
-        let separatorAlpha = app.expandAnim
-        let sepColor = glfw_nanovg.Color(
-          r: ui.theme.separator.r,
-          g: ui.theme.separator.g,
-          b: ui.theme.separator.b,
-          a: separatorAlpha
-        )
+        let sepColor = ui.theme.separator.withAlpha(app.expandAnim)
         drawLine(win.vg, margin + ExpandedSeparatorPadding * s, expandedY, w - margin - ExpandedSeparatorPadding * s, expandedY, s, sepColor)
         
         # Clip the expanded content area for smooth animation
@@ -533,19 +527,8 @@ proc drawAppList(ui: UI) =
           if rowProgress <= 0.0:
             break
 
-          let rowAlpha = rowProgress
-          let textColor = glfw_nanovg.Color(
-            r: ui.theme.textSecondary.r,
-            g: ui.theme.textSecondary.g,
-            b: ui.theme.textSecondary.b,
-            a: rowAlpha
-          )
-          let mutedColor = glfw_nanovg.Color(
-            r: ui.theme.textMuted.r,
-            g: ui.theme.textMuted.g,
-            b: ui.theme.textMuted.b,
-            a: rowAlpha
-          )
+          let textColor = ui.theme.textSecondary.withAlpha(rowProgress)
+          let mutedColor = ui.theme.textMuted.withAlpha(rowProgress)
 
           drawText(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, getFontForText(ui.apps[i].cachedDisplayPaths[j], preferBold=false))
           drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, latinFont)
@@ -560,18 +543,14 @@ proc drawAppList(ui: UI) =
                              ui.theme.accent
                            else:
                              ui.theme.textMuted
-          let trashColorWithAlpha = glfw_nanovg.Color(
-            r: trashColor.r, g: trashColor.g, b: trashColor.b, a: rowAlpha
-          )
-          
+          let trashColorWithAlpha = trashColor.withAlpha(rowProgress)
+
           # Info icon color (hover highlight)
-          let infoColor = if ui.hoverInfoAppIndex == i and ui.hoverInfoPathIndex == j: 
-                            ui.theme.accent 
-                          else: 
+          let infoColor = if ui.hoverInfoAppIndex == i and ui.hoverInfoPathIndex == j:
+                            ui.theme.accent
+                          else:
                             ui.theme.textMuted
-          let infoColorWithAlpha = glfw_nanovg.Color(
-            r: infoColor.r, g: infoColor.g, b: infoColor.b, a: rowAlpha
-          )
+          let infoColorWithAlpha = infoColor.withAlpha(rowProgress)
           
           drawTrashIcon(win.vg, trashX, iconY, DetailTrashIconSize * s, trashColorWithAlpha)
           drawInfoIcon(win.vg, infoX, iconY, DetailInfoIconSize * s, infoColorWithAlpha)
@@ -599,10 +578,10 @@ proc drawAppList(ui: UI) =
     let scrollbarY = listContentStart + (ui.scrollOffset / maxScroll) * maxScrollbarY
 
     drawRoundedRect(win.vg, scrollbarX - s, listContentStart, scrollbarWidth + 2.0 * s, listContentHeight, scrollbarWidth / 2,
-                    Color(r: ui.theme.separator.r, g: ui.theme.separator.g, b: ui.theme.separator.b, a: ScrollbarTrackAlpha))
+                    ui.theme.separator.withAlpha(ScrollbarTrackAlpha))
 
     drawRoundedRect(win.vg, scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, scrollbarWidth / 2,
-                    Color(r: ui.theme.textMuted.r, g: ui.theme.textMuted.g, b: ui.theme.textMuted.b, a: ScrollbarThumbAlpha))
+                    ui.theme.textMuted.withAlpha(ScrollbarThumbAlpha))
 
 proc drawInfoDialog(ui: UI) =
   if ui.infoDialog.state == idsHidden:
@@ -628,79 +607,21 @@ proc drawInfoDialog(ui: UI) =
   let dialogX = (w - dialogW) / 2
   let dialogY = (h - dialogH) / 2
 
-  let overlayAlpha = DialogOverlayAlpha * anim
-  let overlayColor = glfw_nanovg.Color(r: DialogOverlayColor, g: DialogOverlayColor, b: DialogOverlayColor, a: overlayAlpha)
-  drawRect(win.vg, 0, 0, w, h, overlayColor)
-
   let bgAlpha = anim
-  let dialogBg = glfw_nanovg.Color(
-    r: ui.theme.dialogBackground.r,
-    g: ui.theme.dialogBackground.g,
-    b: ui.theme.dialogBackground.b,
-    a: bgAlpha
-  )
-  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, dialogBg)
-
-  let borderColor = glfw_nanovg.Color(
-    r: ui.theme.separator.r,
-    g: ui.theme.separator.g,
-    b: ui.theme.separator.b,
-    a: bgAlpha
-  )
-  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, borderColor)
+  drawRect(win.vg, 0, 0, w, h, ui.theme.overlay.withAlpha(bgAlpha))
+  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, ui.theme.dialogBackground.withAlpha(bgAlpha))
+  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, ui.theme.separator.withAlpha(bgAlpha))
 
   let bannerHeight = InfoDialogBannerHeight * s
   let bannerY = dialogY + InfoDialogBannerYOffset * s
   let notchSize = InfoDialogNotchSize * s
   let ribbonColor = ui.theme.accent
 
-  win.vg.beginPath()
-  win.vg.moveTo(dialogX, bannerY)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s, bannerY + bannerHeight * 0.5)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight)
-  win.vg.lineTo(dialogX, bannerY + bannerHeight)
-  win.vg.closePath()
+  drawRibbonBanner(win.vg, dialogX, bannerY, dialogW, bannerHeight, notchSize, InfoDialogRibbonRightOffset * s, s, ribbonColor, bgAlpha)
 
-  let ribbonPaint = win.vg.linearGradient(dialogX, bannerY, dialogX, bannerY + bannerHeight,
-    glfw_nanovg.Color(r: ribbonColor.r, g: ribbonColor.g, b: ribbonColor.b, a: bgAlpha),
-    glfw_nanovg.Color(r: ribbonColor.r * 0.85, g: ribbonColor.g * 0.85, b: ribbonColor.b * 0.85, a: bgAlpha))
-  win.vg.fillPaint(ribbonPaint)
-  win.vg.fill()
+  let titleColor = ui.theme.buttonText.withAlpha(bgAlpha)
+  drawCenteredText(win.vg, dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, "Details", InfoDialogTitleFontSize * s, titleColor, getFontForText("Details", preferBold=true))
 
-  win.vg.beginPath()
-  win.vg.moveTo(dialogX + s, bannerY + s)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + s)
-  win.vg.strokeColor(glfw_nanovg.Color(r: 1.0, g: 1.0, b: 1.0, a: 0.4 * bgAlpha))
-  win.vg.strokeWidth(s)
-  win.vg.stroke()
-
-  win.vg.beginPath()
-  win.vg.moveTo(dialogX + s, bannerY + bannerHeight - s)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight - s)
-  win.vg.strokeColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
-  win.vg.strokeWidth(s)
-  win.vg.stroke()
-
-  let title = "Details"
-  let titleColor = glfw_nanovg.Color(
-    r: ui.theme.buttonText.r,
-    g: ui.theme.buttonText.g,
-    b: ui.theme.buttonText.b,
-    a: bgAlpha
-  )
-  win.vg.fontSize(InfoDialogTitleFontSize * s)
-  win.vg.fontFace("inter-bold")
-  win.vg.fillColor(titleColor)
-  win.vg.textAlign(haCenter, vaMiddle)
-  discard win.vg.text(dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, title)
-
-  let pathColor = glfw_nanovg.Color(
-    r: ui.theme.textSecondary.r,
-    g: ui.theme.textSecondary.g,
-    b: ui.theme.textSecondary.b,
-    a: bgAlpha
-  )
   let contentStartY = bannerY + bannerHeight + 16.0 * s
   var displayPath = ui.infoDialog.projectPath
   let maxPathWidth = dialogW - InfoDialogContentPadding * 2 * s
@@ -711,14 +632,7 @@ proc drawInfoDialog(ui: UI) =
     let maxChars = (maxPathWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayPath = "..." & displayPath[^maxChars..^1]
-  drawText(win.vg, dialogX + InfoDialogContentPadding * s, contentStartY, displayPath, InfoDialogPathFontSize * s, pathColor, pathFont)
-
-  let descColor = glfw_nanovg.Color(
-    r: ui.theme.textPrimary.r,
-    g: ui.theme.textPrimary.g,
-    b: ui.theme.textPrimary.b,
-    a: bgAlpha
-  )
+  drawText(win.vg, dialogX + InfoDialogContentPadding * s, contentStartY, displayPath, InfoDialogPathFontSize * s, ui.theme.textSecondary.withAlpha(bgAlpha), pathFont)
   let descY = contentStartY + 25.0 * s
   let maxDescWidth = dialogW - InfoDialogContentPadding * 2 * s
 
@@ -742,7 +656,7 @@ proc drawInfoDialog(ui: UI) =
         displayLine = displayLine[0..^2]
       displayLine.add("...")
 
-    drawText(win.vg, dialogX + InfoDialogContentPadding * s, lineY, displayLine, InfoDialogDescFontSize * s, descColor, lineFont)
+    drawText(win.vg, dialogX + InfoDialogContentPadding * s, lineY, displayLine, InfoDialogDescFontSize * s, ui.theme.textPrimary.withAlpha(bgAlpha), lineFont)
     lineY += InfoDialogLineHeight * s
     lineCount += 1
   
@@ -782,78 +696,21 @@ proc drawConfirmDialog(ui: UI) =
   let dialogX = (w - dialogW) / 2
   let dialogY = (h - dialogH) / 2
 
-  let overlayAlpha = DialogOverlayAlpha * anim
-  let overlayColor = glfw_nanovg.Color(r: DialogOverlayColor, g: DialogOverlayColor, b: DialogOverlayColor, a: overlayAlpha)
-  drawRect(win.vg, 0, 0, w, h, overlayColor)
-
   let bgAlpha = anim
-  let dialogBg = glfw_nanovg.Color(
-    r: ui.theme.dialogBackground.r,
-    g: ui.theme.dialogBackground.g,
-    b: ui.theme.dialogBackground.b,
-    a: bgAlpha
-  )
-  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, dialogBg)
-
-  let borderColor = glfw_nanovg.Color(
-    r: ui.theme.separator.r,
-    g: ui.theme.separator.g,
-    b: ui.theme.separator.b,
-    a: bgAlpha
-  )
-  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, borderColor)
+  drawRect(win.vg, 0, 0, w, h, ui.theme.overlay.withAlpha(bgAlpha))
+  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, ui.theme.dialogBackground.withAlpha(bgAlpha))
+  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, ui.theme.separator.withAlpha(bgAlpha))
 
   let bannerHeight = InfoDialogBannerHeight * s
   let bannerY = dialogY + InfoDialogBannerYOffset * s
   let notchSize = InfoDialogNotchSize * s
   let ribbonColor = ui.theme.accent
 
-  win.vg.beginPath()
-  win.vg.moveTo(dialogX, bannerY)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s, bannerY + bannerHeight * 0.5)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight)
-  win.vg.lineTo(dialogX, bannerY + bannerHeight)
-  win.vg.closePath()
+  drawRibbonBanner(win.vg, dialogX, bannerY, dialogW, bannerHeight, notchSize, InfoDialogRibbonRightOffset * s, s, ribbonColor, bgAlpha)
 
-  let ribbonPaint = win.vg.linearGradient(dialogX, bannerY, dialogX, bannerY + bannerHeight,
-    glfw_nanovg.Color(r: ribbonColor.r, g: ribbonColor.g, b: ribbonColor.b, a: bgAlpha),
-    glfw_nanovg.Color(r: ribbonColor.r * 0.85, g: ribbonColor.g * 0.85, b: ribbonColor.b * 0.85, a: bgAlpha))
-  win.vg.fillPaint(ribbonPaint)
-  win.vg.fill()
+  let titleColor = ui.theme.buttonText.withAlpha(bgAlpha)
+  drawCenteredText(win.vg, dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, ui.confirmDialog.title, ConfirmDialogTitleFontSize * s, titleColor, getFontForText(ui.confirmDialog.title, preferBold=true))
 
-  win.vg.beginPath()
-  win.vg.moveTo(dialogX + s, bannerY + s)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + s)
-  win.vg.strokeColor(glfw_nanovg.Color(r: 1.0, g: 1.0, b: 1.0, a: 0.4 * bgAlpha))
-  win.vg.strokeWidth(s)
-  win.vg.stroke()
-
-  win.vg.beginPath()
-  win.vg.moveTo(dialogX + s, bannerY + bannerHeight - s)
-  win.vg.lineTo(dialogX + dialogW - InfoDialogRibbonRightOffset * s - notchSize, bannerY + bannerHeight - s)
-  win.vg.strokeColor(glfw_nanovg.Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
-  win.vg.strokeWidth(s)
-  win.vg.stroke()
-
-  let titleColor = glfw_nanovg.Color(
-    r: ui.theme.buttonText.r,
-    g: ui.theme.buttonText.g,
-    b: ui.theme.buttonText.b,
-    a: bgAlpha
-  )
-  win.vg.fontSize(ConfirmDialogTitleFontSize * s)
-  win.vg.fontFace("inter-bold")
-  win.vg.fillColor(titleColor)
-  win.vg.textAlign(haCenter, vaMiddle)
-  discard win.vg.text(dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, ui.confirmDialog.title)
-
-  let msgColor = glfw_nanovg.Color(
-    r: ui.theme.textSecondary.r,
-    g: ui.theme.textSecondary.g,
-    b: ui.theme.textSecondary.b,
-    a: bgAlpha
-  )
   let contentStartY = bannerY + bannerHeight + ConfirmDialogContentPadding * s
   var displayMsg = ui.confirmDialog.message
   let maxMsgWidth = dialogW - ConfirmDialogContentPadding * 2 * s
@@ -864,10 +721,10 @@ proc drawConfirmDialog(ui: UI) =
     let maxChars = (maxMsgWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayMsg = displayMsg[0..maxChars] & "..."
-  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY, displayMsg, ConfirmDialogMsgFontSize * s, msgColor, msgFont)
+  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY, displayMsg, ConfirmDialogMsgFontSize * s, ui.theme.textSecondary.withAlpha(bgAlpha), msgFont)
 
   let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
-  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY + 20.0 * s, sizeText, ConfirmDialogSizeFontSize * s, msgColor, getFontForText(sizeText, preferBold=false))
+  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY + 20.0 * s, sizeText, ConfirmDialogSizeFontSize * s, ui.theme.textSecondary.withAlpha(bgAlpha), getFontForText(sizeText, preferBold=false))
 
   let btnW = ConfirmDialogButtonWidth * s
   let btnH = ConfirmDialogButtonHeight * s

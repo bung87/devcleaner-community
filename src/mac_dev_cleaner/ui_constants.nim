@@ -44,8 +44,6 @@ const
 
   DialogCornerRadius* = 12.0
   DialogBorderWidth* = 1.0
-  DialogOverlayAlpha* = 0.4
-  DialogOverlayColor* = 0.1
 
   InfoDialogWidth* = 500.0
   InfoDialogMinMargin* = 60.0

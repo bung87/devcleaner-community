@@ -138,3 +138,51 @@ proc drawImage*(vg: NVGContext, img: nanovg.Image, x, y, w, h: float32) =
   vg.rect(x, y, w, h)
   vg.fillPaint(paint)
   vg.fill()
+
+proc drawRibbonBanner*(vg: NVGContext, x, y, w, h, notchSize, rightOffset, scale: float32,
+                       color: Color, bgAlpha: float32) =
+  ## Draw a ribbon banner with notch and gradient fill
+  let notchX = x + w - rightOffset * scale - notchSize
+  let notchTipX = x + w - rightOffset * scale
+  let centerY = y + h * 0.5
+
+  vg.beginPath()
+  vg.moveTo(x, y)
+  vg.lineTo(notchX, y)
+  vg.lineTo(notchTipX, centerY)
+  vg.lineTo(notchX, y + h)
+  vg.lineTo(x, y + h)
+  vg.closePath()
+
+  let ribbonPaint = vg.linearGradient(x, y, x, y + h,
+    color.withAlpha(bgAlpha),
+    Color(r: color.r * 0.85, g: color.g * 0.85, b: color.b * 0.85, a: bgAlpha))
+  vg.fillPaint(ribbonPaint)
+  vg.fill()
+
+  # Top highlight line
+  vg.beginPath()
+  vg.moveTo(x + scale, y + scale)
+  vg.lineTo(notchX, y + scale)
+  vg.strokeColor(Color(r: 1.0, g: 1.0, b: 1.0, a: 0.4 * bgAlpha))
+  vg.strokeWidth(scale)
+  vg.stroke()
+
+  # Bottom shadow line
+  vg.beginPath()
+  vg.moveTo(x + scale, y + h - scale)
+  vg.lineTo(notchX, y + h - scale)
+  vg.strokeColor(Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
+  vg.strokeWidth(scale)
+  vg.stroke()
+
+proc drawCenteredText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32,
+                       color: Color, font: Font) =
+  ## Draw centered text with specified font (helper for dialog titles)
+  vg.fontSize(fontSize)
+  if font != NoFont:
+    vg.fontFace(font)
+  vg.fillColor(color)
+  vg.textAlign(haCenter, vaMiddle)
+  discard vg.text(x, y, text)
+  vg.textAlign(haLeft, vaBaseline)
