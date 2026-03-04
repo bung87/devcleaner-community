@@ -4,6 +4,8 @@
 
 import nanovg
 import ./theme
+import ./ui_constants
+import ./rendering
 
 export nanovg.Color
 
@@ -56,3 +58,33 @@ proc drawStyledButton*(vg: NVGContext, x, y, w, h: float32, text: string, hovere
   vg.fillColor(textColor)
   vg.textAlign(haCenter, vaMiddle)
   discard vg.text(x + w / 2, y + h / 2 + 1.0 * scale, text)
+
+proc drawDialogFrame*(vg: NVGContext, screenW, screenH, x, y, w, h, scale, bgAlpha: float32,
+                     theme: ThemeColors) =
+  ## Draw common dialog frame: overlay, background, border, ribbon banner
+  ## Content should be drawn by the caller after this
+  
+  # Draw full-screen overlay
+  drawRect(vg, 0, 0, screenW, screenH, theme.overlay.withAlpha(bgAlpha))
+  
+  # Draw dialog background
+  drawRoundedRect(vg, x, y, w, h, DialogCornerRadius * scale, theme.dialogBackground.withAlpha(bgAlpha))
+  
+  # Draw dialog border
+  drawRoundedRectStroke(vg, x, y, w, h, DialogCornerRadius * scale, DialogBorderWidth * scale, 
+                        theme.separator.withAlpha(bgAlpha))
+  
+  # Draw ribbon banner
+  let bannerHeight = InfoDialogBannerHeight * scale
+  let bannerY = y + InfoDialogBannerYOffset * scale
+  let notchSize = InfoDialogNotchSize * scale
+  drawRibbonBanner(vg, x, bannerY, w, bannerHeight, notchSize, InfoDialogRibbonRightOffset * scale, 
+                   scale, theme.accent, bgAlpha)
+
+proc drawDialogTitle*(vg: NVGContext, x, y, w, bannerHeight, scale, bgAlpha: float32,
+                     theme: ThemeColors, title: string, font: Font) =
+  ## Draw dialog title centered on the ribbon banner
+  let titleColor = theme.buttonText.withAlpha(bgAlpha)
+  let titleX = x + (w - InfoDialogRibbonRightOffset * scale) / 2
+  let titleY = y + bannerHeight / 2 + scale
+  drawCenteredText(vg, titleX, titleY, title, InfoDialogTitleFontSize * scale, titleColor, font)

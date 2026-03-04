@@ -606,21 +606,15 @@ proc drawInfoDialog(ui: UI) =
   let dialogH = InfoDialogHeight * s
   let dialogX = (w - dialogW) / 2
   let dialogY = (h - dialogH) / 2
-
   let bgAlpha = anim
-  drawRect(win.vg, 0, 0, w, h, ui.theme.overlay.withAlpha(bgAlpha))
-  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, ui.theme.dialogBackground.withAlpha(bgAlpha))
-  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, ui.theme.separator.withAlpha(bgAlpha))
 
+  # Draw dialog frame (overlay, background, border, ribbon banner)
+  drawDialogFrame(win.vg, w, h, dialogX, dialogY, dialogW, dialogH, s, bgAlpha, ui.theme)
+
+  # Draw dialog title
   let bannerHeight = InfoDialogBannerHeight * s
   let bannerY = dialogY + InfoDialogBannerYOffset * s
-  let notchSize = InfoDialogNotchSize * s
-  let ribbonColor = ui.theme.accent
-
-  drawRibbonBanner(win.vg, dialogX, bannerY, dialogW, bannerHeight, notchSize, InfoDialogRibbonRightOffset * s, s, ribbonColor, bgAlpha)
-
-  let titleColor = ui.theme.buttonText.withAlpha(bgAlpha)
-  drawCenteredText(win.vg, dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, "Details", InfoDialogTitleFontSize * s, titleColor, getFontForText("Details", preferBold=true))
+  drawDialogTitle(win.vg, dialogX, bannerY, dialogW, bannerHeight, s, bgAlpha, ui.theme, "Details", getFontForText("Details", preferBold=true))
 
   let contentStartY = bannerY + bannerHeight + 16.0 * s
   var displayPath = ui.infoDialog.projectPath
@@ -695,21 +689,15 @@ proc drawConfirmDialog(ui: UI) =
   let dialogH = ConfirmDialogHeight * s
   let dialogX = (w - dialogW) / 2
   let dialogY = (h - dialogH) / 2
-
   let bgAlpha = anim
-  drawRect(win.vg, 0, 0, w, h, ui.theme.overlay.withAlpha(bgAlpha))
-  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, ui.theme.dialogBackground.withAlpha(bgAlpha))
-  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, DialogCornerRadius * s, DialogBorderWidth * s, ui.theme.separator.withAlpha(bgAlpha))
 
+  # Draw dialog frame (overlay, background, border, ribbon banner)
+  drawDialogFrame(win.vg, w, h, dialogX, dialogY, dialogW, dialogH, s, bgAlpha, ui.theme)
+
+  # Draw dialog title
   let bannerHeight = InfoDialogBannerHeight * s
   let bannerY = dialogY + InfoDialogBannerYOffset * s
-  let notchSize = InfoDialogNotchSize * s
-  let ribbonColor = ui.theme.accent
-
-  drawRibbonBanner(win.vg, dialogX, bannerY, dialogW, bannerHeight, notchSize, InfoDialogRibbonRightOffset * s, s, ribbonColor, bgAlpha)
-
-  let titleColor = ui.theme.buttonText.withAlpha(bgAlpha)
-  drawCenteredText(win.vg, dialogX + (dialogW - InfoDialogRibbonRightOffset * s) / 2, bannerY + bannerHeight / 2 + s, ui.confirmDialog.title, ConfirmDialogTitleFontSize * s, titleColor, getFontForText(ui.confirmDialog.title, preferBold=true))
+  drawDialogTitle(win.vg, dialogX, bannerY, dialogW, bannerHeight, s, bgAlpha, ui.theme, ui.confirmDialog.title, getFontForText(ui.confirmDialog.title, preferBold=true))
 
   let contentStartY = bannerY + bannerHeight + ConfirmDialogContentPadding * s
   var displayMsg = ui.confirmDialog.message
