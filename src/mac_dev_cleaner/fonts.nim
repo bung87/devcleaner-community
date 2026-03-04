@@ -89,9 +89,9 @@ const
   ]
 
 var
-  InterFontHandles*: array[InterFont, Font]  ## Loaded font handles for each variant
-  CJKFontId*: Font = NoFont             ## System CJK font handle (NoFont if not loaded)
-  EmojiFontId*: Font = NoFont           ## System emoji font handle (NoFont if not loaded)
+  InterFontHandles: array[InterFont, Font]  ## Loaded font handles for each variant
+  CJKFontId: Font = NoFont             ## System CJK font handle (NoFont if not loaded)
+  EmojiFontId: Font = NoFont           ## System emoji font handle (NoFont if not loaded)
 
 proc fontSupportsChar(ctFont: CTFont, codepoint: uint32): bool =
   ## Check if font supports a specific Unicode character
