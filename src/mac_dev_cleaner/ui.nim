@@ -464,9 +464,10 @@ proc drawAppList(ui: UI) =
       # Draw duration if available
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, getFontForText(durationStr, preferBold=false))
+        let durationFont = getFontForText(durationStr, preferBold=false)
+        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, durationFont)
         let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, getFontForText(durationStr, preferBold=false))
+        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, durationFont)
     elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
       # Show cache size - calculate total from cache entries
       var totalSize: int64 = 0
@@ -477,9 +478,10 @@ proc drawAppList(ui: UI) =
       # Draw duration if available
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, getFontForText(durationStr, preferBold=false))
+        let durationFont = getFontForText(durationStr, preferBold=false)
+        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, durationFont)
         let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, getFontForText(durationStr, preferBold=false))
+        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, durationFont)
       
       # Draw trash icon and chevron on the right
       let iconY = currentY + currentItemHeight / 2 - 10.0 * s
@@ -842,14 +844,15 @@ proc drawInfoDialog(ui: UI) =
   let contentStartY = bannerY + bannerHeight + 16.0 * s
   var displayPath = ui.infoDialog.projectPath
   let maxPathWidth = dialogW - 40.0 * s
-  let pathWidth = measureText(win.vg, displayPath, 11.0 * s, getFontForText(displayPath, preferBold=false))
+  let pathFont = getFontForText(displayPath, preferBold=false)
+  let pathWidth = measureText(win.vg, displayPath, 11.0 * s, pathFont)
   if pathWidth > maxPathWidth:
     # Truncate from the beginning
     let avgCharWidth = pathWidth / displayPath.len.float32
     let maxChars = (maxPathWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayPath = "..." & displayPath[^maxChars..^1]
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayPath, 11.0 * s, pathColor, getFontForText(displayPath, preferBold=false))
+  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayPath, 11.0 * s, pathColor, pathFont)
   
   # Description
   let descColor = glfw_nanovg.Color(
@@ -879,14 +882,15 @@ proc drawInfoDialog(ui: UI) =
     # For tree lines, preserve them as-is (don't word wrap)
     # Just truncate if too long
     var displayLine = line
-    let lineWidth = measureText(win.vg, displayLine, 13.0 * s, getFontForText(displayLine, preferBold=false))
+    let lineFont = getFontForText(displayLine, preferBold=false)
+    let lineWidth = measureText(win.vg, displayLine, 13.0 * s, lineFont)
     if lineWidth > maxDescWidth:
       # Truncate with ellipsis
-      while displayLine.len > 0 and measureText(win.vg, displayLine & "...", 13.0 * s, getFontForText(displayLine & "...", preferBold=false)) > maxDescWidth:
+      while displayLine.len > 0 and measureText(win.vg, displayLine & "...", 13.0 * s, lineFont) > maxDescWidth:
         displayLine = displayLine[0..^2]
       displayLine.add("...")
-    
-    drawText(win.vg, dialogX + 20.0 * s, lineY, displayLine, 13.0 * s, descColor, getFontForText(displayLine, preferBold=false))
+
+    drawText(win.vg, dialogX + 20.0 * s, lineY, displayLine, 13.0 * s, descColor, lineFont)
     lineY += 18.0 * s
     lineCount += 1
   
@@ -1033,13 +1037,14 @@ proc drawConfirmDialog(ui: UI) =
   let contentStartY = bannerY + bannerHeight + 20.0 * s
   var displayMsg = ui.confirmDialog.message
   let maxMsgWidth = dialogW - 40.0 * s
-  let msgWidth = measureText(win.vg, displayMsg, 13.0 * s, getFontForText(displayMsg, preferBold=false))
+  let msgFont = getFontForText(displayMsg, preferBold=false)
+  let msgWidth = measureText(win.vg, displayMsg, 13.0 * s, msgFont)
   if msgWidth > maxMsgWidth:
     let avgCharWidth = msgWidth / displayMsg.len.float32
     let maxChars = (maxMsgWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayMsg = displayMsg[0..maxChars] & "..."
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayMsg, 13.0 * s, msgColor, getFontForText(displayMsg, preferBold=false))
+  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayMsg, 13.0 * s, msgColor, msgFont)
   
   # Size info
   let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
