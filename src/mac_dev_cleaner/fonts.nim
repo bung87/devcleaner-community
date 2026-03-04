@@ -260,22 +260,16 @@ proc textNeedsEmojiFont*(text: string): bool =
       return true
   return false
 
-proc getFontForText*(text: string, preferBold: bool = false): string =
-  ## Get the best font name for rendering the given text.
-  ## Returns Inter font name by default.
+proc getFontForText*(text: string, preferBold: bool = false): InterFont =
+  ## Get the best Inter font variant for rendering the given text.
+  ## Returns Inter Regular or Bold by default.
   ## Note: NanoVG's font fallback chain handles CJK/emoji automatically.
   ## 
   ## Usage:
-  ##   vg.fontFace(getFontForText("Hello 世界").cstring)
-  ##   vg.fontFace(getFontForText("Hello").cstring)
+  ##   vg.fontFace(getFontForText("Hello 世界"))
+  ##   let textWidth = win.measureText("Hello 世界", 14.0, getFontForText("Hello 世界"))
   
   # Return appropriate Inter variant - the font fallback chain will handle CJK
   if preferBold:
-    return InterFontNames[ifBold]
-  return InterFontNames[ifRegular]
-
-proc setFontForText*(vg: NVGContext, text: string, preferBold: bool = false) =
-  ## Set the font face based on text content.
-  ## Uses Inter font - NanoVG's fallback chain handles CJK/emoji automatically.
-  let fontName = getFontForText(text, preferBold)
-  vg.fontFace(fontName.cstring)
+    return ifBold
+  return ifRegular

@@ -116,119 +116,119 @@ proc initTasks(ui: UI)
 proc scanAll*(ui: UI)
 proc cleanAll*(ui: UI)
 
-proc drawSpinner*(win: Window, x, y, size: float32, progress: float32, col: glfw_nanovg.Color) =
+proc drawSpinner*(vg: NVGContext, x, y, size: float32, progress: float32, col: glfw_nanovg.Color) =
   ## Draw a loading spinner at position (x, y)
   let numSegments = 8
   let angleStep = 2.0 * PI / numSegments.float32
   let radius = size / 2.0
-  
+
   for i in 0..<numSegments:
     let angle = i.float32 * angleStep + progress * 2.0 * PI
     let alpha = (i.float32 / numSegments.float32) * col.a
     let segmentColor = glfw_nanovg.Color(r: col.r, g: col.g, b: col.b, a: alpha)
-    
+
     let sx = x + radius + cos(angle) * radius * 0.7
     let sy = y + radius + sin(angle) * radius * 0.7
-    
-    win.fillColor(segmentColor)
-    win.beginPath()
-    win.circle(sx, sy, size * 0.08)
-    win.fill()
 
-proc drawTrashIcon*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+    vg.fillColor(segmentColor)
+    vg.beginPath()
+    vg.circle(sx, sy, size * 0.08)
+    vg.fill()
+
+proc drawTrashIcon*(vg: NVGContext, x, y, size: float32, col: glfw_nanovg.Color) =
   ## Draw a trash can icon at position (x, y)
   let s = size / 24.0  # Scale factor based on 24x24 viewBox
-  
-  win.strokeColor(col)
-  win.strokeWidth(1.5 * s)
-  win.lineCap(1)  # Round
-  win.lineJoin(0)  # Round
-  
-  # Trash can body
-  win.beginPath()
-  win.moveTo(x + 6*s, y + 8*s)
-  win.lineTo(x + 6*s, y + 20*s)
-  win.lineTo(x + 18*s, y + 20*s)
-  win.lineTo(x + 18*s, y + 8*s)
-  win.stroke()
-  
-  # Trash can lid
-  win.beginPath()
-  win.moveTo(x + 4*s, y + 6*s)
-  win.lineTo(x + 20*s, y + 6*s)
-  win.stroke()
-  
-  # Lid handle
-  win.beginPath()
-  win.moveTo(x + 10*s, y + 6*s)
-  win.lineTo(x + 10*s, y + 3*s)
-  win.lineTo(x + 14*s, y + 3*s)
-  win.lineTo(x + 14*s, y + 6*s)
-  win.stroke()
-  
-  # Vertical lines inside
-  win.beginPath()
-  win.moveTo(x + 10*s, y + 10*s)
-  win.lineTo(x + 10*s, y + 16*s)
-  win.moveTo(x + 14*s, y + 10*s)
-  win.lineTo(x + 14*s, y + 16*s)
-  win.stroke()
 
-proc drawInfoIcon*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+  vg.strokeColor(col)
+  vg.strokeWidth(1.5 * s)
+  vg.lineCap(lcjRound)
+  vg.lineJoin(lcjRound)
+
+  # Trash can body
+  vg.beginPath()
+  vg.moveTo(x + 6*s, y + 8*s)
+  vg.lineTo(x + 6*s, y + 20*s)
+  vg.lineTo(x + 18*s, y + 20*s)
+  vg.lineTo(x + 18*s, y + 8*s)
+  vg.stroke()
+
+  # Trash can lid
+  vg.beginPath()
+  vg.moveTo(x + 4*s, y + 6*s)
+  vg.lineTo(x + 20*s, y + 6*s)
+  vg.stroke()
+
+  # Lid handle
+  vg.beginPath()
+  vg.moveTo(x + 10*s, y + 6*s)
+  vg.lineTo(x + 10*s, y + 3*s)
+  vg.lineTo(x + 14*s, y + 3*s)
+  vg.lineTo(x + 14*s, y + 6*s)
+  vg.stroke()
+
+  # Vertical lines inside
+  vg.beginPath()
+  vg.moveTo(x + 10*s, y + 10*s)
+  vg.lineTo(x + 10*s, y + 16*s)
+  vg.moveTo(x + 14*s, y + 10*s)
+  vg.lineTo(x + 14*s, y + 16*s)
+  vg.stroke()
+
+proc drawInfoIcon*(vg: NVGContext, x, y, size: float32, col: glfw_nanovg.Color) =
   ## Draw an info icon (circle with 'i') at position (x, y)
   let s = size / 24.0  # Scale factor based on 24x24 viewBox
   let centerX = x + 12*s
   let centerY = y + 12*s
   let radius = 10*s
-  
-  # Draw circle
-  win.strokeColor(col)
-  win.strokeWidth(1.5 * s)
-  win.beginPath()
-  win.circle(centerX, centerY, radius)
-  win.stroke()
-  
-  # Draw 'i' dot
-  win.fillColor(col)
-  win.beginPath()
-  win.circle(centerX, centerY - 4*s, 1.5*s)
-  win.fill()
-  
-  # Draw 'i' stem
-  win.fillColor(col)
-  win.beginPath()
-  win.rect(centerX - 1*s, centerY - 1*s, 2*s, 6*s)
-  win.fill()
 
-proc drawChevronDown*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+  # Draw circle
+  vg.strokeColor(col)
+  vg.strokeWidth(1.5 * s)
+  vg.beginPath()
+  vg.circle(centerX, centerY, radius)
+  vg.stroke()
+
+  # Draw 'i' dot
+  vg.fillColor(col)
+  vg.beginPath()
+  vg.circle(centerX, centerY - 4*s, 1.5*s)
+  vg.fill()
+
+  # Draw 'i' stem
+  vg.fillColor(col)
+  vg.beginPath()
+  vg.rect(centerX - 1*s, centerY - 1*s, 2*s, 6*s)
+  vg.fill()
+
+proc drawChevronDown*(vg: NVGContext, x, y, size: float32, col: glfw_nanovg.Color) =
   ## Draw a chevron down icon at position (x, y)
   let s = size / 24.0
-  
-  win.strokeColor(col)
-  win.strokeWidth(2.0 * s)
-  win.lineCap(1)  # Round
-  win.lineJoin(0)  # Round
-  
-  win.beginPath()
-  win.moveTo(x + 6*s, y + 9*s)
-  win.lineTo(x + 12*s, y + 15*s)
-  win.lineTo(x + 18*s, y + 9*s)
-  win.stroke()
 
-proc drawChevronRight*(win: Window, x, y, size: float32, col: glfw_nanovg.Color) =
+  vg.strokeColor(col)
+  vg.strokeWidth(2.0 * s)
+  vg.lineCap(lcjRound)
+  vg.lineJoin(lcjRound)
+
+  vg.beginPath()
+  vg.moveTo(x + 6*s, y + 9*s)
+  vg.lineTo(x + 12*s, y + 15*s)
+  vg.lineTo(x + 18*s, y + 9*s)
+  vg.stroke()
+
+proc drawChevronRight*(vg: NVGContext, x, y, size: float32, col: glfw_nanovg.Color) =
   ## Draw a chevron right icon at position (x, y)
   let s = size / 24.0
-  
-  win.strokeColor(col)
-  win.strokeWidth(2.0 * s)
-  win.lineCap(1)  # Round
-  win.lineJoin(0)  # Round
-  
-  win.beginPath()
-  win.moveTo(x + 9*s, y + 6*s)
-  win.lineTo(x + 15*s, y + 12*s)
-  win.lineTo(x + 9*s, y + 18*s)
-  win.stroke()
+
+  vg.strokeColor(col)
+  vg.strokeWidth(2.0 * s)
+  vg.lineCap(lcjRound)
+  vg.lineJoin(lcjRound)
+
+  vg.beginPath()
+  vg.moveTo(x + 9*s, y + 6*s)
+  vg.lineTo(x + 15*s, y + 12*s)
+  vg.lineTo(x + 9*s, y + 18*s)
+  vg.stroke()
 
 proc initTasks(ui: UI) =
   ## Initialize tasks from pre-parsed builtin configs
@@ -475,12 +475,12 @@ proc drawAppList(ui: UI) =
   win.drawText(durationHeaderX, headerY, "Duration", 12.0 * s, ifBold, ui.theme.subtitle)
 
   # Draw underline
-  win.strokeColor(ui.theme.separator)
-  win.strokeWidth(1.0 * s)
-  win.beginPath()
-  win.moveTo(margin + 10.0 * s, startY + headerHeight + 4.0 * s)
-  win.lineTo(w - margin - 10.0 * s, startY + headerHeight + 4.0 * s)
-  win.stroke()
+  win.vg.strokeColor(ui.theme.separator)
+  win.vg.strokeWidth(1.0 * s)
+  win.vg.beginPath()
+  win.vg.moveTo(margin + 10.0 * s, startY + headerHeight + 4.0 * s)
+  win.vg.lineTo(w - margin - 10.0 * s, startY + headerHeight + 4.0 * s)
+  win.vg.stroke()
 
   # Calculate total content height for scrolling
   var totalContentHeight = 0.0
@@ -550,10 +550,10 @@ proc drawAppList(ui: UI) =
 
     # Draw alternating row background (full width, no side margins)
     if i mod 2 == 0:
-      win.fillColor(ui.theme.rowBackgroundAlt)
-      win.beginPath()
-      win.rect(margin, currentY, containerWidth, currentItemHeight)
-      win.fill()
+      win.vg.fillColor(ui.theme.rowBackgroundAlt)
+      win.vg.beginPath()
+      win.vg.rect(margin, currentY, containerWidth, currentItemHeight)
+      win.vg.fill()
 
     # Draw app name (vertically centered)
     win.drawText(margin + 15.0 * s, currentY + currentItemHeight / 2, app.name, 13.0 * s, ifRegular, ui.theme.textPrimary)
@@ -569,7 +569,7 @@ proc drawAppList(ui: UI) =
       let spinnerX = statusX + 70.0 * s
       let spinnerY = statusY - 6.0 * s
       let progress = (epochTime() mod 1.0).float32
-      win.drawSpinner(spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
+      drawSpinner(win.vg, spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
     elif app.status == "Nothing found":
       # Show "Nothing found"
       win.drawText(statusX, statusY, app.status, 12.0 * s, ifRegular, ui.theme.textPrimary)
@@ -604,7 +604,7 @@ proc drawAppList(ui: UI) =
       
       # Only show trash icon if there's something to clean
       if app.task != nil and app.task.cache.len > 0:
-        win.drawTrashIcon(trashX, iconY, 20.0 * s, trashColor)
+        drawTrashIcon(win.vg, trashX, iconY, 20.0 * s, trashColor)
       
       # Draw chevron with rotation animation based on expandAnim
       # expandAnim: 0.0 = right (collapsed), 1.0 = down (expanded)
@@ -612,7 +612,7 @@ proc drawAppList(ui: UI) =
       win.vg.save()
       win.vg.translate(chevronX + 10.0 * s, iconY + 10.0 * s)
       win.vg.rotate(chevronAngle * 3.14159 / 180.0)
-      win.drawChevronRight(-10.0 * s, -10.0 * s, 20.0 * s, chevronColor)
+      drawChevronRight(win.vg, -10.0 * s, -10.0 * s, 20.0 * s, chevronColor)
       win.vg.restore()
       
       # Draw expanded details with height animation
@@ -670,12 +670,12 @@ proc drawAppList(ui: UI) =
           b: ui.theme.separator.b,
           a: separatorAlpha
         )
-        win.strokeColor(sepColor)
-        win.strokeWidth(1.0 * s)
-        win.beginPath()
-        win.moveTo(margin + 15.0 * s, expandedY)
-        win.lineTo(w - margin - 15.0 * s, expandedY)
-        win.stroke()
+        win.vg.strokeColor(sepColor)
+        win.vg.strokeWidth(1.0 * s)
+        win.vg.beginPath()
+        win.vg.moveTo(margin + 15.0 * s, expandedY)
+        win.vg.lineTo(w - margin - 15.0 * s, expandedY)
+        win.vg.stroke()
         
         # Clip the expanded content area for smooth animation
         # Ensure scissor doesn't overflow above listContentStart
@@ -734,10 +734,10 @@ proc drawAppList(ui: UI) =
           )
           
           # Draw trash icon (first)
-          win.drawTrashIcon(trashX, iconY, 16.0 * s, trashColorWithAlpha)
-          
+          drawTrashIcon(win.vg, trashX, iconY, 16.0 * s, trashColorWithAlpha)
+
           # Draw info icon (circle with 'i') (second)
-          win.drawInfoIcon(infoX, iconY, 16.0 * s, infoColorWithAlpha)
+          drawInfoIcon(win.vg, infoX, iconY, 16.0 * s, infoColorWithAlpha)
           
           detailY += expandedItemHeight
         
@@ -748,12 +748,12 @@ proc drawAppList(ui: UI) =
     # Draw separator line between items (except for last)
     if i < ui.apps.len - 1 and app.fadeOutAnim < 1.0:
       let separatorY = currentY + currentItemHeight - 1.0 * s
-      win.strokeColor(ui.theme.separator)
-      win.strokeWidth(0.5 * s)
-      win.beginPath()
-      win.moveTo(margin + 10.0 * s, separatorY)
-      win.lineTo(w - margin - 10.0 * s, separatorY)
-      win.stroke()
+      win.vg.strokeColor(ui.theme.separator)
+      win.vg.strokeWidth(0.5 * s)
+      win.vg.beginPath()
+      win.vg.moveTo(margin + 10.0 * s, separatorY)
+      win.vg.lineTo(w - margin - 10.0 * s, separatorY)
+      win.vg.stroke()
 
     currentY += currentItemHeight + fullExpandedHeight
 
@@ -861,10 +861,10 @@ proc drawInfoDialog(ui: UI) =
   # Background overlay - semi-transparent dark
   let overlayAlpha = 0.4 * anim
   let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
-  win.fillColor(overlayColor)
-  win.beginPath()
-  win.rect(0, 0, w, h)
-  win.fill()
+  win.vg.fillColor(overlayColor)
+  win.vg.beginPath()
+  win.vg.rect(0, 0, w, h)
+  win.vg.fill()
   
   # Dialog background
   let bgAlpha = anim
@@ -874,10 +874,10 @@ proc drawInfoDialog(ui: UI) =
     b: ui.theme.dialogBackground.b,
     a: bgAlpha
   )
-  win.fillColor(dialogBg)
-  win.beginPath()
-  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.fill()
+  win.vg.fillColor(dialogBg)
+  win.vg.beginPath()
+  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.vg.fill()
   
   # Dialog border
   let borderColor = glfw_nanovg.Color(
@@ -886,11 +886,11 @@ proc drawInfoDialog(ui: UI) =
     b: ui.theme.separator.b,
     a: bgAlpha
   )
-  win.strokeColor(borderColor)
-  win.strokeWidth(1.0 * s)
-  win.beginPath()
-  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.stroke()
+  win.vg.strokeColor(borderColor)
+  win.vg.strokeWidth(1.0 * s)
+  win.vg.beginPath()
+  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.vg.stroke()
   
   # Gift ribbon style title banner (same as confirm dialog)
   let bannerHeight = 32.0 * s
@@ -1046,10 +1046,10 @@ proc drawConfirmDialog(ui: UI) =
   # Background overlay
   let overlayAlpha = 0.4 * anim
   let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
-  win.fillColor(overlayColor)
-  win.beginPath()
-  win.rect(0, 0, w, h)
-  win.fill()
+  win.vg.fillColor(overlayColor)
+  win.vg.beginPath()
+  win.vg.rect(0, 0, w, h)
+  win.vg.fill()
   
   # Dialog background
   let bgAlpha = anim
@@ -1059,10 +1059,10 @@ proc drawConfirmDialog(ui: UI) =
     b: ui.theme.dialogBackground.b,
     a: bgAlpha
   )
-  win.fillColor(dialogBg)
-  win.beginPath()
-  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.fill()
+  win.vg.fillColor(dialogBg)
+  win.vg.beginPath()
+  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.vg.fill()
   
   # Dialog border
   let borderColor = glfw_nanovg.Color(
@@ -1071,11 +1071,11 @@ proc drawConfirmDialog(ui: UI) =
     b: ui.theme.separator.b,
     a: bgAlpha
   )
-  win.strokeColor(borderColor)
-  win.strokeWidth(1.0 * s)
-  win.beginPath()
-  win.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.stroke()
+  win.vg.strokeColor(borderColor)
+  win.vg.strokeWidth(1.0 * s)
+  win.vg.beginPath()
+  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
+  win.vg.stroke()
   
   # Gift ribbon style title banner
   let bannerHeight = 32.0 * s
@@ -1203,10 +1203,10 @@ proc draw*(ui: UI) =
 
   # Clear background with theme color
   let bgColor = ui.theme.background
-  win.fillColor(bgColor)
-  win.beginPath()
-  win.rect(0.0f, 0.0f, w, h)
-  win.fill()
+  win.vg.fillColor(bgColor)
+  win.vg.beginPath()
+  win.vg.rect(0.0f, 0.0f, w, h)
+  win.vg.fill()
 
   # Draw UI components
   when not defined(macosx):

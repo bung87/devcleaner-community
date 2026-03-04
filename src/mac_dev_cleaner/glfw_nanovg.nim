@@ -8,6 +8,7 @@ import ./fonts
 
 export glfwWrapper
 export Color
+export nanovg.Font, nanovg.NoFont
 
 # GLFW native access for macOS (statically linked)
 proc glfwGetCocoaWindow(window: pointer): pointer {.cdecl, importc.}
@@ -169,45 +170,6 @@ proc getAndClearScrollDelta*(win: GNVGWindow, pixelRatio: float32): (float32, fl
   win.wheelY = 0
   result = (rawDeltaX.float32 * 3.0, rawDeltaY.float32 * 3.0)
 
-proc createFont*(win: GNVGWindow, name, path: string): int =
-  let fontId = win.vg.createFont(name, path)
-  if fontId == NoFont:
-    return -1
-  return fontId.int
-
-proc fontSize*(win: GNVGWindow, size: float32) =
-  win.vg.fontSize(size)
-
-proc fontFace*(win: GNVGWindow, font: string) =
-  win.vg.fontFace(font)
-
-proc textAlign*(win: GNVGWindow, alignBits: int) =
-  var ha: HorizontalAlign = haLeft
-  var va: VerticalAlign = vaBaseline
-  
-  if (alignBits and 2) != 0: ha = haCenter
-  elif (alignBits and 4) != 0: ha = haRight
-  
-  if (alignBits and 8) != 0: va = vaTop
-  elif (alignBits and 16) != 0: va = vaMiddle
-  elif (alignBits and 32) != 0: va = vaBottom
-  elif (alignBits and 64) != 0: va = vaBaseline
-  
-  win.vg.textAlign(ha, va)
-
-proc text*(win: GNVGWindow, x, y: float32, text: string): float32 =
-  win.vg.text(x, y, text)
-
-proc textBounds*(win: GNVGWindow, x, y: float32, text: string): (float32, float32, float32, float32) =
-  let (bounds, _) = win.vg.textBounds(x, y, text)
-  result = (bounds.x1.float32, bounds.y1.float32, bounds.x2.float32, bounds.y2.float32)
-
-proc measureText*(win: GNVGWindow, text: string, fontSize: float32, font: InterFont): float32 =
-  win.vg.fontSize(fontSize)
-  win.vg.fontFace(InterFontNames[font])
-  let (bounds, _) = win.vg.textBounds(0, 0, text)
-  return bounds.x2.float32 - bounds.x1.float32
-
 proc beginFrame*(win: GNVGWindow) =
   win.vg.beginFrame(win.framebufferWidth.float32, win.framebufferHeight.float32, win.pixelRatio)
 
@@ -226,119 +188,12 @@ proc restore*(win: GNVGWindow) =
 proc reset*(win: GNVGWindow) =
   win.vg.reset()
 
-proc strokeColor*(win: GNVGWindow, color: nvgWrapper.Color) =
-  win.vg.strokeColor(color)
-
-proc fillColor*(win: GNVGWindow, color: nvgWrapper.Color) =
-  win.vg.fillColor(color)
-
-proc strokeWidth*(win: GNVGWindow, width: float32) =
-  win.vg.strokeWidth(width)
-
-proc lineCap*(win: GNVGWindow, cap: int) =
-  let lc = case cap
-    of 0: lcjButt
-    of 1: lcjRound
-    of 2: lcjSquare
-    else: lcjButt
-  win.vg.lineCap(lc)
-
-proc lineJoin*(win: GNVGWindow, join: int) =
-  let lj = case join
-    of 0: lcjRound
-    of 1: lcjBevel
-    of 2: lcjMiter
-    else: lcjRound
-  win.vg.lineJoin(lj)
-
-proc beginPath*(win: GNVGWindow) =
-  win.vg.beginPath()
-
-proc moveTo*(win: GNVGWindow, x, y: float32) =
-  win.vg.moveTo(x, y)
-
-proc lineTo*(win: GNVGWindow, x, y: float32) =
-  win.vg.lineTo(x, y)
-
-proc rect*(win: GNVGWindow, x, y, w, h: float32) =
-  win.vg.rect(x, y, w, h)
-
-proc roundedRect*(win: GNVGWindow, x, y, w, h, r: float32) =
-  win.vg.roundedRect(x, y, w, h, r)
-
-proc circle*(win: GNVGWindow, cx, cy, r: float32) =
-  win.vg.circle(cx, cy, r)
-
-proc arc*(win: GNVGWindow, cx, cy, r, a0, a1: float32, dir: int) =
-  let w = if dir == 1: pwCCW else: pwCW
-  win.vg.arc(cx, cy, r, a0, a1, w)
-
-proc closePath*(win: GNVGWindow) =
-  win.vg.closePath()
-
-proc fill*(win: GNVGWindow) =
-  win.vg.fill()
-
-proc stroke*(win: GNVGWindow) =
-  win.vg.stroke()
-
-proc drawRect*(win: GNVGWindow, x, y, w, h: float32, color: Color) =
-  win.vg.beginPath()
-  win.vg.rect(x, y, w, h)
-  win.vg.fillColor(color)
-  win.vg.fill()
-
+# High-level drawing functions (used by UI)
 proc drawRoundedRect*(win: GNVGWindow, x, y, w, h, r: float32, color: Color) =
   win.vg.beginPath()
   win.vg.roundedRect(x, y, w, h, r)
   win.vg.fillColor(color)
   win.vg.fill()
-
-proc drawRoundedRectGradient*(win: GNVGWindow, x, y, w, h, r: float32, colorTop, colorBottom: Color) =
-  ## Draw a rounded rectangle with vertical gradient fill
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h, r)
-  let paint = win.vg.linearGradient(x, y, x, y + h, colorTop, colorBottom)
-  win.vg.fillPaint(paint)
-  win.vg.fill()
-
-proc drawRoundedRectVarying*(win: GNVGWindow, x, y, w, h: float32,
-                             radTopLeft, radTopRight, radBottomRight, radBottomLeft: float32,
-                             color: Color) =
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h, radTopLeft, radTopRight, radBottomRight, radBottomLeft)
-  win.vg.fillColor(color)
-  win.vg.fill()
-
-proc drawRoundedRectStroke*(win: GNVGWindow, x, y, w, h, r, strokeWidth: float32, color: Color) =
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h, r)
-  win.vg.strokeColor(color)
-  win.vg.strokeWidth(strokeWidth)
-  win.vg.stroke()
-
-proc drawRoundedRectVaryingStroke*(win: GNVGWindow, x, y, w, h: float32,
-                                   radTopLeft, radTopRight, radBottomRight, radBottomLeft: float32,
-                                   strokeWidth: float32, color: Color) =
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h, radTopLeft, radTopRight, radBottomRight, radBottomLeft)
-  win.vg.strokeColor(color)
-  win.vg.strokeWidth(strokeWidth)
-  win.vg.stroke()
-
-proc drawCircle*(win: GNVGWindow, cx, cy, r: float32, color: Color) =
-  win.vg.beginPath()
-  win.vg.circle(cx, cy, r)
-  win.vg.fillColor(color)
-  win.vg.fill()
-
-proc drawLine*(win: GNVGWindow, x1, y1, x2, y2, width: float32, color: Color) =
-  win.vg.beginPath()
-  win.vg.moveTo(x1, y1)
-  win.vg.lineTo(x2, y2)
-  win.vg.strokeColor(color)
-  win.vg.strokeWidth(width)
-  win.vg.stroke()
 
 proc drawText*(win: GNVGWindow, x, y: float32, text: string, fontSize: float32, font: InterFont, color: Color, alignCenter: bool = false) =
   win.vg.fontSize(fontSize)
@@ -349,6 +204,12 @@ proc drawText*(win: GNVGWindow, x, y: float32, text: string, fontSize: float32, 
   else:
     win.vg.textAlign(haLeft, vaMiddle)
   discard win.vg.text(x, y, text)
+
+proc measureText*(win: GNVGWindow, text: string, fontSize: float32, font: InterFont): float32 =
+  win.vg.fontSize(fontSize)
+  win.vg.fontFace(InterFontNames[font])
+  let (bounds, _) = win.vg.textBounds(0, 0, text)
+  return bounds.x2.float32 - bounds.x1.float32
 
 proc scissor*(win: GNVGWindow, x, y, w, h: float32) =
   win.vg.scissor(x, y, w, h)
