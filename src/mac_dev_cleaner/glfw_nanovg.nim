@@ -175,18 +175,6 @@ proc endFrame*(win: GNVGWindow) =
 proc save*(win: GNVGWindow) =
   win.vg.save()
 
-proc restore*(win: GNVGWindow) =
-  win.vg.restore()
-
-proc reset*(win: GNVGWindow) =
-  win.vg.reset()
-
-proc scissor*(win: GNVGWindow, x, y, w, h: float32) =
-  win.vg.scissor(x, y, w, h)
-
-proc resetScissor*(win: GNVGWindow) =
-  win.vg.resetScissor()
-
 proc loadImage*(win: GNVGWindow, path: string): nanovg.Image =
   ## Load an image from file (PNG, JPG, etc.)
   result = nanovg.NoImage
@@ -212,15 +200,6 @@ proc loadImage*(win: GNVGWindow, path: string): nanovg.Image =
     result = rendering.createImageFromRGBA(win.vg, width, height, data)
   except:
     result = nanovg.NoImage
-
-proc resetTransform*(win: GNVGWindow) =
-  win.vg.resetTransform()
-
-proc translate*(win: GNVGWindow, x, y: float32) =
-  win.vg.translate(x, y)
-
-proc scale*(win: GNVGWindow, x, y: float32) =
-  win.vg.scale(x, y)
 
 proc globalScrollCb(handle: glfwWrapper.Window, xOffset, yOffset: cdouble) {.cdecl.} =
   if handle in gWindowTable:
