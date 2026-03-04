@@ -6,6 +6,7 @@ import nanovg
 import ./glfw_nanovg
 import ./rendering
 import ./icons
+import ./ui_widgets
 
 type
   AboutDialogState = enum
@@ -672,57 +673,6 @@ proc drawAppList(ui: UI) =
     win.vg.fillColor(Color(r: ui.theme.textMuted.r, g: ui.theme.textMuted.g, b: ui.theme.textMuted.b, a: 0.6))
     win.vg.fill()
 
-
-proc drawStyledButton*(win: GNVGWindow, x, y, w, h: float32, text: string, hovered: bool,
-                       theme: ThemeColors, scale: float32, cornerRadius: float32 = 6.0,
-                       customBgColor: Color = Color(r: 0, g: 0, b: 0, a: 0)) =
-  ## Draw a macOS-style styled button with gradient and proper states
-  ## If customBgColor is provided (a > 0), use it instead of theme.accent
-  let bgColor = if customBgColor.a > 0:
-      customBgColor
-    elif hovered:
-      theme.accentHover
-    else:
-      theme.accent
-  let textColor = theme.buttonText
-  
-  let r = cornerRadius * scale
-  
-  # Draw button shadow for depth (slightly larger, softer)
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y + 2.0 * scale, w, h, r)
-  win.vg.fillColor(Color(r: 0, g: 0, b: 0, a: 0.08))
-  win.vg.fill()
-  
-  # Draw button background with gradient
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h, r)
-  let bgPaint = win.vg.linearGradient(x, y, x, y + h, 
-    Color(r: bgColor.r, g: bgColor.g, b: bgColor.b, a: 1.0),
-    Color(r: bgColor.r * 0.9, g: bgColor.g * 0.9, b: bgColor.b * 0.9, a: 1.0))
-  win.vg.fillPaint(bgPaint)
-  win.vg.fill()
-  
-  # Draw top highlight line for 3D effect (full width, same corner radius)
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h * 0.55, r)
-  win.vg.fillColor(Color(r: 1.0, g: 1.0, b: 1.0, a: 0.1))
-  win.vg.fill()
-  
-  # Draw subtle border (inset by 0.5px for crisp edges)
-  win.vg.beginPath()
-  win.vg.roundedRect(x + 0.5, y + 0.5, w - 1.0, h - 1.0, r - 0.5)
-  win.vg.strokeColor(Color(r: 0, g: 0, b: 0, a: 0.1))
-  win.vg.strokeWidth(1.0)
-  win.vg.stroke()
-
-  # Draw button text
-  win.vg.fontSize(13 * scale)
-  win.vg.fontFace("inter-regular")
-  win.vg.fillColor(textColor)
-  win.vg.textAlign(haCenter, vaMiddle)
-  discard win.vg.text(x + w / 2, y + h / 2 + 1.0 * scale, text)
-
 proc drawInfoDialog(ui: UI) =
   ## Draw the info dialog showing project description
   if ui.infoDialog.state == idsHidden:
@@ -907,7 +857,7 @@ proc drawInfoDialog(ui: UI) =
                        ui.theme.buttonSecondaryHover
                      else:
                        ui.theme.buttonSecondary
-  win.drawStyledButton(btnX, btnY, btnW, btnH, "Close", ui.infoDialog.closeButtonHovered,
+  drawStyledButton(win.vg, btnX, btnY, btnW, btnH, "Close", ui.infoDialog.closeButtonHovered,
                        ui.theme, s, 6.0, closeBgColor)
 
 proc drawConfirmDialog(ui: UI) =
@@ -1066,16 +1016,16 @@ proc drawConfirmDialog(ui: UI) =
                         ui.theme.buttonSecondaryHover
                       else:
                         ui.theme.buttonSecondary
-  win.drawStyledButton(cancelBtnX, btnY, btnW, btnH, "Cancel", 
+  drawStyledButton(win.vg, cancelBtnX, btnY, btnW, btnH, "Cancel",
                        ui.confirmDialog.cancelButtonHovered, ui.theme, s, 6.0, cancelBgColor)
-  
+
   # Confirm button (right) - destructive action
   let confirmBtnX = btnStartX + btnW + btnSpacing
   let confirmBgColor = if ui.confirmDialog.confirmButtonHovered:
                          ui.theme.buttonDestructiveHover
                        else:
                          ui.theme.buttonDestructive
-  win.drawStyledButton(confirmBtnX, btnY, btnW, btnH, "Move to Trash",
+  drawStyledButton(win.vg, confirmBtnX, btnY, btnW, btnH, "Move to Trash",
                        ui.confirmDialog.confirmButtonHovered, ui.theme, s, 6.0, confirmBgColor)
 
 proc draw*(ui: UI) =
