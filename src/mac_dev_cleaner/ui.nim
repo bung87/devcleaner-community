@@ -98,9 +98,6 @@ type
     infoDialog: InfoDialog  # Dialog for showing project description
     confirmDialog: ConfirmDialog  # Dialog for trash confirmation
     appVersion: string
-    theme: ThemeColors
-    isDarkMode: bool
-    lastThemeCheck: float64
     fbWidth: int32       # Framebuffer width (actual pixels for Retina)
     fbHeight: int32      # Framebuffer height (actual pixels for Retina)
     scale: float32
@@ -229,15 +226,11 @@ proc newUI*(width, height: int32): UI =
     aboutDialog: adsHidden,
     aboutDialogAnim: 0.0,
     infoDialog: InfoDialog(state: idsHidden),
+    confirmDialog: ConfirmDialog(state: cdsHidden),
     appVersion: Version,
-    isDarkMode: true,
-    lastThemeCheck: epochTime(),
     appState: asScan,
     lastCursorWasHand: false
   )
-  
-  # Initialize theme (force dark theme for testing)
-  result.theme = getCurrentTheme()
 
   # Create window using glfw_nanovg wrapper
   result.window = glfw_nanovg.createWindow(width, height, AppName, resizable = true)
@@ -280,13 +273,7 @@ proc destroyUI*(ui: UI) =
   if ui.window != nil:
     ui.window.destroy()
 
-proc updateTheme(ui: UI) =
-  ## Update theme based on system dark mode
-  let newDarkMode = isDarkMode()
-  if newDarkMode != ui.isDarkMode:
-    ui.isDarkMode = newDarkMode
-    ui.theme = getCurrentTheme()
-    debug "Theme updated"
+template theme(ui: UI): ThemeColors = getCurrentTheme()
 
 proc updateAnimations(ui: UI) =
   ## Update all animations (fade-out and expand/collapse)
@@ -744,11 +731,6 @@ proc draw*(ui: UI) =
   let win = ui.window
   let w = ui.fbWidth.float32
   let h = ui.fbHeight.float32
-
-  let now = epochTime()
-  if now - ui.lastThemeCheck > ThemeCheckInterval:
-    ui.lastThemeCheck = now
-    ui.updateTheme()
 
   # Update window size info
   win.updateSize()

@@ -76,6 +76,7 @@ proc drawText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, c
   discard vg.text(x, y, text)
   vg.textAlign(haLeft, vaBaseline)
 
+
 proc drawTextCentered*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font) =
   ## Draw centered text with specified font
   vg.fontSize(fontSize)
@@ -176,13 +177,3 @@ proc drawRibbonBanner*(vg: NVGContext, x, y, w, h, notchSize, rightOffset, scale
   vg.strokeWidth(scale)
   vg.stroke()
 
-proc drawCenteredText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32,
-                       color: Color, font: Font) =
-  ## Draw centered text with specified font (helper for dialog titles)
-  vg.fontSize(fontSize)
-  if font != NoFont:
-    vg.fontFace(font)
-  vg.fillColor(color)
-  vg.textAlign(haCenter, vaMiddle)
-  discard vg.text(x, y, text)
-  vg.textAlign(haLeft, vaBaseline)

@@ -93,4 +93,4 @@ proc drawDialogTitle*(vg: NVGContext, x, y, w, bannerHeight, scale, bgAlpha: flo
   let titleColor = theme.buttonText.withAlpha(bgAlpha)
   let titleX = x + (w - InfoDialogRibbonRightOffset * scale) / 2
   let titleY = y + bannerHeight / 2 + scale
-  drawCenteredText(vg, titleX, titleY, title, InfoDialogTitleFontSize * scale, titleColor, font)
+  drawTextCentered(vg, titleX, titleY, title, InfoDialogTitleFontSize * scale, titleColor, font)
