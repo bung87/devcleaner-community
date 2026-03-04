@@ -1,6 +1,6 @@
-import std/[os, strutils]
+import std/os
 import chronicles
-import mac_dev_cleaner/[constants, ui, macos_utils, utils]
+import mac_dev_cleaner/[constants, ui, utils]
 
 
 proc main() =

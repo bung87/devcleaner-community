@@ -75,7 +75,7 @@ proc createWindow*(width, height: int, title: string, resizable: bool = true): G
   let (fbw, fbh) = result.glfwWindow.framebufferSize
   result.framebufferWidth = fbw.int
   result.framebufferHeight = fbh.int
-  let (ww, wh) = result.glfwWindow.size
+  let (ww, _) = result.glfwWindow.size
   result.pixelRatio = fbw.float32 / ww.float32
 
 var gWindowTable*: Table[glfwWrapper.Window, GNVGWindow]

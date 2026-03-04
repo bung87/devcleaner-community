@@ -1,4 +1,4 @@
-import std/[os, osproc]
+import std/os
 import chronicles
 import darwin/foundation
 import ./[filesize, types, macos_utils]

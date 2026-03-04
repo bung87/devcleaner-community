@@ -1,6 +1,6 @@
 import std/[os, strutils, options, times, pathnorm]
 import nregex, chronicles
-import ./[types, config_parser, task, utils, constants, readme_summarizer]
+import ./[types, config_parser, task, utils, constants]
 
 proc getLastAccessedTime(dir: string): string =
   ## Get formatted last accessed time for a directory

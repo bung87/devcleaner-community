@@ -1280,7 +1280,6 @@ proc updateButtonState(ui: UI) =
   else:
     let startY = 140.0 * s
   let itemHeight = 34.0 * s
-  let containerWidth = w - margin * 2
   let headerHeight = 24.0 * s
   let listContentStart = startY + headerHeight + 8.0 * s
   let listContentHeight = h - startY - margin - headerHeight - 16.0 * s
@@ -1357,12 +1356,10 @@ proc updateButtonState(ui: UI) =
     currentY += currentItemHeight
     
     # Check for expanded row icons (info and trash for each path)
-    # Use animated height for hit testing since we need to match what's visually displayed
     if app.expanded and app.task != nil and app.task.cache.len > 0:
       let expandedItemHeight = 22.0 * s
       let expandedY = currentY  # Start of expanded area (currentY is already at the end of main row)
-      let animatedExpandedHeight = fullExpandedHeight * app.expandAnim
-      
+
       for j in 0 ..< app.task.cache.len:
         let rowY = expandedY + 4.0 * s + j.float32 * expandedItemHeight
         let iconY = rowY + expandedItemHeight / 2 - 8.0 * s
