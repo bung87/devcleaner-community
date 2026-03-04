@@ -364,12 +364,8 @@ proc drawAppList(ui: UI) =
   drawText(win.vg, durationHeaderX, headerY, "Duration", 12.0 * s, ui.theme.subtitle, getFontForText("Duration", preferBold=true))
 
   # Draw underline
-  win.vg.strokeColor(ui.theme.separator)
-  win.vg.strokeWidth(1.0 * s)
-  win.vg.beginPath()
-  win.vg.moveTo(margin + 10.0 * s, startY + headerHeight + 4.0 * s)
-  win.vg.lineTo(w - margin - 10.0 * s, startY + headerHeight + 4.0 * s)
-  win.vg.stroke()
+  drawLine(win.vg, margin + 10.0 * s, startY + headerHeight + 4.0 * s,
+           w - margin - 10.0 * s, startY + headerHeight + 4.0 * s, 1.0 * s, ui.theme.separator)
 
   # Calculate total content height for scrolling
   var totalContentHeight = 0.0
@@ -442,10 +438,7 @@ proc drawAppList(ui: UI) =
 
     # Draw alternating row background (full width, no side margins)
     if i mod 2 == 0:
-      win.vg.fillColor(ui.theme.rowBackgroundAlt)
-      win.vg.beginPath()
-      win.vg.rect(margin, currentY, containerWidth, currentItemHeight)
-      win.vg.fill()
+      drawRect(win.vg, margin, currentY, containerWidth, currentItemHeight, ui.theme.rowBackgroundAlt)
 
     # Draw app name (vertically centered)
     drawText(win.vg, margin + 15.0 * s, currentY + currentItemHeight / 2, app.name, 13.0 * s, ui.theme.textPrimary, getFontForText(app.name, preferBold=false))
@@ -562,12 +555,7 @@ proc drawAppList(ui: UI) =
           b: ui.theme.separator.b,
           a: separatorAlpha
         )
-        win.vg.strokeColor(sepColor)
-        win.vg.strokeWidth(1.0 * s)
-        win.vg.beginPath()
-        win.vg.moveTo(margin + 15.0 * s, expandedY)
-        win.vg.lineTo(w - margin - 15.0 * s, expandedY)
-        win.vg.stroke()
+        drawLine(win.vg, margin + 15.0 * s, expandedY, w - margin - 15.0 * s, expandedY, 1.0 * s, sepColor)
         
         # Clip the expanded content area for smooth animation
         # Ensure scissor doesn't overflow above listContentStart
@@ -641,12 +629,7 @@ proc drawAppList(ui: UI) =
     # Draw separator line between items (except for last)
     if i < ui.apps.len - 1 and app.fadeOutAnim < 1.0:
       let separatorY = currentY + currentItemHeight - 1.0 * s
-      win.vg.strokeColor(ui.theme.separator)
-      win.vg.strokeWidth(0.5 * s)
-      win.vg.beginPath()
-      win.vg.moveTo(margin + 10.0 * s, separatorY)
-      win.vg.lineTo(w - margin - 10.0 * s, separatorY)
-      win.vg.stroke()
+      drawLine(win.vg, margin + 10.0 * s, separatorY, w - margin - 10.0 * s, separatorY, 0.5 * s, ui.theme.separator)
 
     currentY += currentItemHeight + fullExpandedHeight
 
@@ -662,16 +645,12 @@ proc drawAppList(ui: UI) =
     let scrollbarY = listContentStart + (ui.scrollOffset / maxScroll) * maxScrollbarY
     
     # Draw scrollbar track (subtle background)
-    win.vg.beginPath()
-    win.vg.roundedRect(scrollbarX - 1.0 * s, listContentStart, scrollbarWidth + 2.0 * s, listContentHeight, scrollbarWidth / 2)
-    win.vg.fillColor(Color(r: ui.theme.separator.r, g: ui.theme.separator.g, b: ui.theme.separator.b, a: 0.3))
-    win.vg.fill()
-    
+    drawRoundedRect(win.vg, scrollbarX - 1.0 * s, listContentStart, scrollbarWidth + 2.0 * s, listContentHeight, scrollbarWidth / 2,
+                    Color(r: ui.theme.separator.r, g: ui.theme.separator.g, b: ui.theme.separator.b, a: 0.3))
+
     # Draw scrollbar thumb
-    win.vg.beginPath()
-    win.vg.roundedRect(scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, scrollbarWidth / 2)
-    win.vg.fillColor(Color(r: ui.theme.textMuted.r, g: ui.theme.textMuted.g, b: ui.theme.textMuted.b, a: 0.6))
-    win.vg.fill()
+    drawRoundedRect(win.vg, scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, scrollbarWidth / 2,
+                    Color(r: ui.theme.textMuted.r, g: ui.theme.textMuted.g, b: ui.theme.textMuted.b, a: 0.6))
 
 proc drawInfoDialog(ui: UI) =
   ## Draw the info dialog showing project description
@@ -703,11 +682,8 @@ proc drawInfoDialog(ui: UI) =
   # Background overlay - semi-transparent dark
   let overlayAlpha = 0.4 * anim
   let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
-  win.vg.fillColor(overlayColor)
-  win.vg.beginPath()
-  win.vg.rect(0, 0, w, h)
-  win.vg.fill()
-  
+  drawRect(win.vg, 0, 0, w, h, overlayColor)
+
   # Dialog background
   let bgAlpha = anim
   let dialogBg = glfw_nanovg.Color(
@@ -716,11 +692,8 @@ proc drawInfoDialog(ui: UI) =
     b: ui.theme.dialogBackground.b,
     a: bgAlpha
   )
-  win.vg.fillColor(dialogBg)
-  win.vg.beginPath()
-  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.vg.fill()
-  
+  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, dialogBg)
+
   # Dialog border
   let borderColor = glfw_nanovg.Color(
     r: ui.theme.separator.r,
@@ -728,11 +701,7 @@ proc drawInfoDialog(ui: UI) =
     b: ui.theme.separator.b,
     a: bgAlpha
   )
-  win.vg.strokeColor(borderColor)
-  win.vg.strokeWidth(1.0 * s)
-  win.vg.beginPath()
-  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.vg.stroke()
+  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, 1.0 * s, borderColor)
   
   # Gift ribbon style title banner (same as confirm dialog)
   let bannerHeight = 32.0 * s
@@ -890,11 +859,8 @@ proc drawConfirmDialog(ui: UI) =
   # Background overlay
   let overlayAlpha = 0.4 * anim
   let overlayColor = glfw_nanovg.Color(r: 0.1, g: 0.1, b: 0.1, a: overlayAlpha)
-  win.vg.fillColor(overlayColor)
-  win.vg.beginPath()
-  win.vg.rect(0, 0, w, h)
-  win.vg.fill()
-  
+  drawRect(win.vg, 0, 0, w, h, overlayColor)
+
   # Dialog background
   let bgAlpha = anim
   let dialogBg = glfw_nanovg.Color(
@@ -903,11 +869,8 @@ proc drawConfirmDialog(ui: UI) =
     b: ui.theme.dialogBackground.b,
     a: bgAlpha
   )
-  win.vg.fillColor(dialogBg)
-  win.vg.beginPath()
-  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.vg.fill()
-  
+  drawRoundedRect(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, dialogBg)
+
   # Dialog border
   let borderColor = glfw_nanovg.Color(
     r: ui.theme.separator.r,
@@ -915,11 +878,7 @@ proc drawConfirmDialog(ui: UI) =
     b: ui.theme.separator.b,
     a: bgAlpha
   )
-  win.vg.strokeColor(borderColor)
-  win.vg.strokeWidth(1.0 * s)
-  win.vg.beginPath()
-  win.vg.roundedRect(dialogX, dialogY, dialogW, dialogH, 12.0 * s)
-  win.vg.stroke()
+  drawRoundedRectStroke(win.vg, dialogX, dialogY, dialogW, dialogH, 12.0 * s, 1.0 * s, borderColor)
   
   # Gift ribbon style title banner
   let bannerHeight = 32.0 * s
