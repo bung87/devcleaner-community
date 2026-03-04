@@ -1,20 +1,7 @@
 import std/[os, strutils]
 import chronicles
-import mac_dev_cleaner/[constants, ui, macos_utils]
+import mac_dev_cleaner/[constants, ui, macos_utils, utils]
 
-proc setupPath() =
-  ## Ensure PATH is set correctly when running from .app bundle
-  ## macOS .apps don't inherit the user's shell PATH
-  when defined(macosx):
-    let currentPath = getEnv("PATH")
-    if currentPath.len == 0 or not currentPath.contains("/usr/local/bin"):
-      # Set a reasonable default PATH that includes common locations
-      let defaultPath = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/opt/local/bin"
-      if currentPath.len > 0:
-        putEnv("PATH", currentPath & ":" & defaultPath)
-      else:
-        putEnv("PATH", defaultPath)
-      info "PATH was empty or incomplete, set to", path = getEnv("PATH")
 
 proc main() =
 

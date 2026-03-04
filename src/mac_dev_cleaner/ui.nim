@@ -495,10 +495,10 @@ proc drawAppList(ui: UI) =
     let currentItemHeight = itemHeight * fadeScale
     if currentItemHeight >= 1.0:
       totalContentHeight += currentItemHeight
-      # Add expanded content height
+      # Add full expanded content height (not animated) for stable scroll bounds
       if app.expanded and app.task != nil and app.task.cache.len > 0:
         let expandedItemHeight = 22.0 * s
-        totalContentHeight += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
+        totalContentHeight += app.task.cache.len.float32 * expandedItemHeight + 8.0 * s
 
   # Calculate visible content area (below header)
   let listContentStart = startY + headerHeight + 8.0 * s
@@ -533,13 +533,19 @@ proc drawAppList(ui: UI) =
     if currentItemHeight < 1.0:
       continue
 
-    # Skip if item is completely outside visible area
-    if currentY + currentItemHeight < listContentStart or currentY > listContentStart + listContentHeight:
-      currentY += currentItemHeight
-      # Still need to account for expanded height in Y calculation
-      if app.expanded and app.task != nil and app.task.cache.len > 0:
-        let expandedItemHeight = 22.0 * s
-        currentY += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
+    # Calculate full expanded height for scroll tracking (not animated)
+    var fullExpandedHeight = 0.0
+    var expandedHeight = 0.0
+    if app.expanded and app.task != nil and app.task.cache.len > 0:
+      let expandedItemHeight = 22.0 * s
+      fullExpandedHeight = app.task.cache.len.float32 * expandedItemHeight + 8.0 * s
+      expandedHeight = fullExpandedHeight * app.expandAnim
+    
+    # Skip if item is completely outside visible area (using full height for culling)
+    # This ensures we don't skip items where only the expanded content is visible
+    let totalItemHeight = currentItemHeight + fullExpandedHeight
+    if currentY + totalItemHeight < listContentStart or currentY > listContentStart + listContentHeight:
+      currentY += currentItemHeight + fullExpandedHeight
       continue
 
     # Draw alternating row background (full width, no side margins)
@@ -672,8 +678,11 @@ proc drawAppList(ui: UI) =
         win.stroke()
         
         # Clip the expanded content area for smooth animation
+        # Ensure scissor doesn't overflow above listContentStart
+        let scissorY = max(expandedY, listContentStart)
+        let scissorHeight = max(0.0, totalExpandedHeight - (scissorY - expandedY))
         win.vg.save()
-        win.vg.scissor(margin, expandedY, containerWidth, totalExpandedHeight)
+        win.vg.scissor(margin, scissorY, containerWidth, scissorHeight)
         
         # Draw paths, sizes, last accessed times, and action icons
         var detailY = expandedY + 4.0 * s
@@ -733,8 +742,6 @@ proc drawAppList(ui: UI) =
           detailY += expandedItemHeight
         
         win.vg.restore()
-        
-        currentY += totalExpandedHeight
     elif app.status.len > 0:
       win.drawText(statusX, statusY + 3.0 * s, app.status, 12.0 * s, ifRegular, ui.theme.textMuted)
 
@@ -748,7 +755,7 @@ proc drawAppList(ui: UI) =
       win.lineTo(w - margin - 10.0 * s, separatorY)
       win.stroke()
 
-    currentY += currentItemHeight
+    currentY += currentItemHeight + fullExpandedHeight
 
   # Restore scissor
   win.vg.restore()
@@ -1397,20 +1404,21 @@ proc updateButtonState(ui: UI) =
       let t = 1.0 - app.fadeOutAnim
       t * t
     
+    # Calculate full expanded height for consistent scroll tracking
+    var fullExpandedHeight = 0.0
+    if app.expanded and app.task != nil and app.task.cache.len > 0:
+      let expandedItemHeight = 22.0 * s
+      fullExpandedHeight = app.task.cache.len.float32 * expandedItemHeight + 8.0 * s
+    
     let currentItemHeight = itemHeight * fadeScale
     if currentItemHeight < 1.0:
-      currentY += currentItemHeight
-      if app.expanded and app.task != nil and app.task.cache.len > 0:
-        let expandedItemHeight = 22.0 * s
-        currentY += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
+      currentY += currentItemHeight + fullExpandedHeight
       continue
 
-    # Skip if item is outside visible area (for hit testing)
-    if currentY + currentItemHeight < listContentStart or currentY > listContentStart + listContentHeight:
-      currentY += currentItemHeight
-      if app.expanded and app.task != nil and app.task.cache.len > 0:
-        let expandedItemHeight = 22.0 * s
-        currentY += (app.task.cache.len.float32 * expandedItemHeight + 8.0 * s) * app.expandAnim
+    # Skip if item is outside visible area (for hit testing - use full height)
+    let totalItemHeight = currentItemHeight + fullExpandedHeight
+    if currentY + totalItemHeight < listContentStart or currentY > listContentStart + listContentHeight:
+      currentY += currentItemHeight + fullExpandedHeight
       continue
     
     # Check if this app has cache (has icons)
@@ -1454,9 +1462,11 @@ proc updateButtonState(ui: UI) =
     currentY += currentItemHeight
     
     # Check for expanded row icons (info and trash for each path)
+    # Use animated height for hit testing since we need to match what's visually displayed
     if app.expanded and app.task != nil and app.task.cache.len > 0:
       let expandedItemHeight = 22.0 * s
-      let expandedY = currentY - currentItemHeight + currentItemHeight  # Start of expanded area
+      let expandedY = currentY  # Start of expanded area (currentY is already at the end of main row)
+      let animatedExpandedHeight = fullExpandedHeight * app.expandAnim
       
       for j in 0 ..< app.task.cache.len:
         let rowY = expandedY + 4.0 * s + j.float32 * expandedItemHeight
@@ -1502,7 +1512,9 @@ proc updateButtonState(ui: UI) =
             ui.infoDialog.state = idsVisible
             ui.infoDialog.anim = 0.0
       
-      currentY += (app.task.cache.len.float32 * expandedItemHeight) + 8.0 * s
+      currentY += fullExpandedHeight
+    
+    # Note: currentY has been updated with both main item height and (if applicable) expanded height
   
   # Reset hover indices if not over list items
   if not overListItem:

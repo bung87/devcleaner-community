@@ -153,7 +153,7 @@ proc findRegexMatches(
             continue
           stack.add((path, currentLevel + 1))
     except CatchableError:
-      debug "Failed to walk directory", path = currentPath
+      error "Failed to walk directory", path = currentPath
 
 proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) =
   ## Get static directories and call onFound for each match immediately
@@ -187,7 +187,7 @@ proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) 
           else:
             onFound(normalizedPath)
     except CatchableError:
-      discard
+      error "Failed to walk dynamic directory", base = base
 
 type
   ScanContext = object
