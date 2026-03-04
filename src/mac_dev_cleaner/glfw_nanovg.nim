@@ -13,14 +13,6 @@ export nanovg.Font, nanovg.NoFont
 # GLFW native access for macOS (statically linked)
 proc glfwGetCocoaWindow(window: pointer): pointer {.cdecl, importc.}
 
-type
-  GNVGPaint* = nanovg.Paint
-  GNVGFontHandle* = cint
-  GNVGImage* = ref object
-    handle*: int
-    width*: int
-    height*: int
-
 type GNVGWindow* = ref object
   glfwWindow*: glfw.Window
   vg*: nanovg.NVGContext
@@ -194,29 +186,26 @@ proc scissor*(win: GNVGWindow, x, y, w, h: float32) =
 proc resetScissor*(win: GNVGWindow) =
   win.vg.resetScissor()
 
-proc createImageFromRGBA*(win: GNVGWindow, width, height: int, data: seq[uint8]): GNVGImage =
-  result = nil
+proc createImageFromRGBA*(win: GNVGWindow, width, height: int, data: seq[uint8]): nanovg.Image =
+  ## Create an image from RGBA data
+  result = nanovg.NoImage
   if data.len < width * height * 4:
-    return nil
-  
-  var dataCopy = data
-  let handle = win.vg.createImageRGBA(width, height, {}, dataCopy)
-  if handle == nvgWrapper.Image(0):
-    return nil
-  
-  result = GNVGImage(handle: handle.cint, width: width, height: height)
+    return nanovg.NoImage
 
-proc loadImage*(win: GNVGWindow, path: string): GNVGImage =
+  var dataCopy = data
+  result = win.vg.createImageRGBA(width, height, {}, dataCopy)
+
+proc loadImage*(win: GNVGWindow, path: string): nanovg.Image =
   ## Load an image from file (PNG, JPG, etc.)
-  result = nil
+  result = nanovg.NoImage
   if not fileExists(path):
-    return nil
-  
+    return nanovg.NoImage
+
   try:
     let img = pixie.readImage(path)
     let width = img.width
     let height = img.height
-    
+
     # Convert to RGBA data - pixie stores as RGBX (4 bytes per pixel)
     var data = newSeq[uint8](width * height * 4)
     for y in 0..<height:
@@ -227,10 +216,10 @@ proc loadImage*(win: GNVGWindow, path: string): GNVGImage =
         data[idx + 1] = color.g
         data[idx + 2] = color.b
         data[idx + 3] = color.a
-    
+
     result = win.createImageFromRGBA(width, height, data)
   except:
-    result = nil
+    result = nanovg.NoImage
 
 proc resetTransform*(win: GNVGWindow) =
   win.vg.resetTransform()
@@ -310,6 +299,3 @@ proc clearInputState*(win: GNVGWindow) =
   win.keysReleased.setLen(0)
   win.filesDropped = false
   win.droppedFiles.setLen(0)
-
-proc getTime*(): float64 =
-  glfw.getTime()

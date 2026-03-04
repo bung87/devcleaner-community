@@ -107,7 +107,7 @@ type
     fbHeight: int32      # Framebuffer height (actual pixels for Retina)
     scale: float32
     iconSize: int32
-    diskIcon: GNVGImage  # Disk icon image
+    diskIcon: nanovg.Image  # Disk icon image
     lastCursorWasHand: bool  # Track last cursor state to avoid redundant cursor calls
 
 # Forward declarations
@@ -375,7 +375,7 @@ proc newUI*(width, height: int32): UI =
   # Load disk icon
   let iconPath = getAppAssetsDir() / "/icons/Disk-HD-Apple-icon.png"
   result.diskIcon = result.window.loadImage(iconPath)
-  assert not result.diskIcon.isNil
+  assert result.diskIcon != nanovg.NoImage
 
   # Initialize disk info (no scan needed)
   result.diskInfo = getDiskSpaceInfo()
@@ -391,9 +391,9 @@ proc destroyUI*(ui: UI) =
   for app in ui.apps:
     if app.task != nil:
       app.task.closeChannel()
-  if not ui.diskIcon.isNil:
-    ui.window.vg.deleteImage(nanovg.Image(ui.diskIcon.handle))
-    ui.diskIcon = nil
+  if ui.diskIcon != nanovg.NoImage:
+    ui.window.vg.deleteImage(ui.diskIcon)
+    ui.diskIcon = nanovg.NoImage
   if ui.window != nil:
     ui.window.destroy()
 

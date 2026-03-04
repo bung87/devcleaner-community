@@ -5,7 +5,7 @@
 import nanovg
 import ./glfw_nanovg
 
-export glfw_nanovg.Color, glfw_nanovg.GNVGWindow, glfw_nanovg.GNVGImage
+export glfw_nanovg.Color, glfw_nanovg.GNVGWindow
 export glfw_nanovg.Font, glfw_nanovg.NoFont
 
 # Basic shape drawing procs
@@ -123,7 +123,7 @@ proc drawImage*(vg: NVGContext, img: nanovg.Image, x, y, w, h: float32) =
   ## Draw an image at the specified position and size using nanovg.Image handle
   if img == nanovg.NoImage:
     return
-  
+
   let paint = vg.imagePattern(x, y, w, h, 0.0, img, 1.0)
   vg.beginPath()
   vg.rect(x, y, w, h)
