@@ -232,21 +232,6 @@ proc loadImage*(win: GNVGWindow, path: string): GNVGImage =
   except:
     result = nil
 
-proc drawImage*(win: GNVGWindow, img: GNVGImage, x, y, w, h: float32) =
-  if img.isNil or img.handle == 0:
-    return
-  
-  let paint = win.vg.imagePattern(x, y, w, h, 0.0, nvgWrapper.Image(img.handle), 1.0)
-  win.vg.beginPath()
-  win.vg.rect(x, y, w, h)
-  win.vg.fillPaint(paint)
-  win.vg.fill()
-
-proc deleteImage*(win: GNVGWindow, img: GNVGImage) =
-  if not img.isNil and img.handle != 0:
-    win.vg.deleteImage(nvgWrapper.Image(img.handle))
-    img.handle = 0
-
 proc resetTransform*(win: GNVGWindow) =
   win.vg.resetTransform()
 

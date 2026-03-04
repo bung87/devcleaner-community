@@ -392,7 +392,7 @@ proc destroyUI*(ui: UI) =
     if app.task != nil:
       app.task.closeChannel()
   if not ui.diskIcon.isNil:
-    ui.window.deleteImage(ui.diskIcon)
+    ui.window.vg.deleteImage(nanovg.Image(ui.diskIcon.handle))
     ui.diskIcon = nil
   if ui.window != nil:
     ui.window.destroy()
