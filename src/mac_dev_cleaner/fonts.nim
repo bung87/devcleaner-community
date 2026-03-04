@@ -9,7 +9,7 @@ import ./utils
 import chronicles
 
 type
-  InterFont* = enum
+  InterFont = enum
     ## Inter font variants from Inter.ttc collection
     ifRegular                    ## 0: Inter Regular
     ifBlack                      ## 1: Inter Black
@@ -49,7 +49,7 @@ type
     ifDisplayExtraBoldItalic     ## 35: Inter Display ExtraBold Italic
 
 const
-  InterFontNames*: array[InterFont, string] = [
+  InterFontNames: array[InterFont, string] = [
     "inter-regular",
     "inter-black",
     "inter-black-italic",
@@ -203,20 +203,7 @@ proc loadFonts*(vg: NVGContext) =
       discard vg.addFallbackFont(defaultFont, EmojiFontId)
       info "Configured font fallback: Inter -> Emoji"
 
-proc getFontName*(font: InterFont): string =
-  ## Get the NanoVG font name for a given Inter font variant
-  InterFontNames[font]
-
-proc getFontHandle*(font: InterFont): Font =
-  ## Get the loaded font handle for a given Inter font variant.
-  ## Returns NoFont if the font failed to load.
-  InterFontHandles[font]
-
-proc setFont*(vg: NVGContext, font: InterFont) =
-  ## Set the current font face to the specified Inter variant
-  vg.fontFace(InterFontNames[font].cstring)
-
-proc isCJKCodepoint*(codepoint: int): bool =
+proc isCJKCodepoint(codepoint: int): bool =
   ## Check if a codepoint is a CJK character
   if (codepoint >= 0x4E00 and codepoint <= 0x9FFF) or      # CJK Unified Ideographs
      (codepoint >= 0x3400 and codepoint <= 0x4DBF) or      # CJK Extension A
@@ -229,7 +216,7 @@ proc isCJKCodepoint*(codepoint: int): bool =
     return true
   return false
 
-proc isEmojiCodepoint*(codepoint: int): bool =
+proc isEmojiCodepoint(codepoint: int): bool =
   ## Check if a codepoint is an emoji
   if (codepoint >= 0x1F600 and codepoint <= 0x1F64F) or  # Emoticons
      (codepoint >= 0x1F300 and codepoint <= 0x1F5FF) or  # Misc Symbols and Pictographs
@@ -241,7 +228,7 @@ proc isEmojiCodepoint*(codepoint: int): bool =
     return true
   return false
 
-proc textNeedsCJKFont*(text: string): bool =
+proc textNeedsCJKFont(text: string): bool =
   ## Check if text contains CJK characters that need CJK font
   if CJKFontId == NoFont: return false  # No CJK font available
   for r in text.runes:
@@ -249,7 +236,7 @@ proc textNeedsCJKFont*(text: string): bool =
       return true
   return false
 
-proc textNeedsEmojiFont*(text: string): bool =
+proc textNeedsEmojiFont(text: string): bool =
   ## Check if text contains emoji that need emoji font
   if EmojiFontId == NoFont: return false  # No emoji font available
   for r in text.runes:
