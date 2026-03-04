@@ -7,6 +7,13 @@ import ./glfw_nanovg
 import ./rendering
 import ./icons
 import ./ui_widgets
+import ./state_machine_lib
+
+type
+  AppStateEvent = enum
+    aseStartScan
+    aseScanComplete
+    aseStartClean
 
 type
   AboutDialogState = enum
@@ -79,7 +86,7 @@ type
 
   UI* = ref object
     window*: Window
-    appState: AppState
+    appStateMachine: StateMechine[AppState, AppStateEvent]
     apps: seq[AppEntry]
     pendingScans: HashSet[string]  # Track apps currently being scanned
     diskInfo: DiskInfo
@@ -104,6 +111,9 @@ type
     iconSize: int32
     diskIcon: nanovg.Image  # Disk icon image
     lastCursorWasHand: bool  # Track last cursor state to avoid redundant cursor calls
+
+# Helper template to access current app state
+template appState(ui: UI): AppState = ui.appStateMachine.state
 
 # Forward declarations
 proc draw*(ui: UI)
@@ -153,10 +163,7 @@ proc initTasks(ui: UI) =
           # Remove from pending scans and update button if all done
           ui.pendingScans.excl(state.name)
           if ui.pendingScans.len == 0 and ui.appState == asScanning:
-            ui.appState = asClean
-            when defined(macosx):
-              updateToolbarButton(tbsClean)
-              playCompletionSound()
+            ui.appStateMachine.event(aseScanComplete)
         of ttClean:
           for i, app in ui.apps:
             if app.name == state.name:
@@ -228,9 +235,33 @@ proc newUI*(width, height: int32): UI =
     infoDialog: InfoDialog(state: idsHidden),
     confirmDialog: ConfirmDialog(state: cdsHidden),
     appVersion: Version,
-    appState: asScan,
     lastCursorWasHand: false
   )
+
+  # Initialize app state machine
+  result.appStateMachine.init()
+  
+  # Define transitions: asScan -> asScanning -> asClean -> asScan
+  result.appStateMachine.transition(aseStartScan, asScan, asScanning)
+  result.appStateMachine.transition(aseScanComplete, asScanning, asClean)
+  result.appStateMachine.transition(aseStartClean, asClean, asScan)
+  
+  # Set initial state
+  result.appStateMachine.curState = int16(asScan)
+  
+  # Add state handlers for toolbar updates
+  result.appStateMachine.state(asScanning) do ():
+    when defined(macosx):
+      updateToolbarButton(tbsScanning)
+  
+  result.appStateMachine.state(asClean) do ():
+    when defined(macosx):
+      updateToolbarButton(tbsClean)
+      playCompletionSound()
+  
+  result.appStateMachine.state(asScan) do ():
+    when defined(macosx):
+      updateToolbarButton(tbsScan)
 
   # Create window using glfw_nanovg wrapper
   result.window = glfw_nanovg.createWindow(width, height, AppName, resizable = true)
@@ -1103,9 +1134,7 @@ proc run*(ui: UI) =
 
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
-  ui.appState = asScanning
-  when defined(macosx):
-    updateToolbarButton(tbsScanning)
+  ui.appStateMachine.event(aseStartScan)
   ui.pendingScans.clear()
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:
@@ -1119,6 +1148,4 @@ proc cleanAll*(ui: UI) =
     if app.detected and app.task != nil and app.task.cache.len > 0:
       app.task.startCleanAsync()
   # Reset to scan state after clean
-  ui.appState = asScan
-  when defined(macosx):
-    updateToolbarButton(tbsScan)
+  ui.appStateMachine.event(aseStartClean)
