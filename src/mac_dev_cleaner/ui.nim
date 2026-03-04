@@ -15,11 +15,16 @@ type
     aseScanComplete
     aseStartClean
 
+  DialogEvent = enum
+    deShow
+    deClose
+    deHide
+
 type
-  AboutDialogState = enum
-    adsHidden
-    adsVisible
-    adsClosing
+  DialogState = enum
+    dsHidden
+    dsVisible
+    dsClosing
 
 type
   Window* = glfw_nanovg.GNVGWindow
@@ -48,26 +53,16 @@ type
     cacheVersion: int  # Incremented when cache changes to trigger recalculation
 
   # Info dialog for showing project description
-  InfoDialogState = enum
-    idsHidden
-    idsVisible
-    idsClosing
-
   InfoDialog = object
-    state: InfoDialogState
+    state: DialogState
     anim: float32  # Animation progress 0.0-1.0
     projectPath: string
     description: string
     closeButtonHovered: bool  # Track hover state for close button
 
   # Confirmation dialog for trash actions
-  ConfirmDialogState = enum
-    cdsHidden
-    cdsVisible
-    cdsClosing
-
   ConfirmDialog = object
-    state: ConfirmDialogState
+    state: DialogState
     anim: float32  # Animation progress 0.0-1.0
     title: string
     message: string
@@ -100,7 +95,7 @@ type
     hoverInfoAppIndex: int  # Index of the app being hovered for info (-1 if none)
     hoverTrashPathIndex: int  # Index of the path item for trash (-1 if none)
     hoverTrashAppIndex: int  # Index of the app for trash (-1 if none)
-    aboutDialog: AboutDialogState
+    aboutDialog: DialogState
     aboutDialogAnim: float32  # Animation progress 0.0-1.0
     infoDialog: InfoDialog  # Dialog for showing project description
     confirmDialog: ConfirmDialog  # Dialog for trash confirmation
@@ -214,7 +209,7 @@ when defined(macosx):
     gUIInstance.confirmDialog.itemSize = totalSize
     gUIInstance.confirmDialog.appIndex = -1  # -1 indicates all apps
     gUIInstance.confirmDialog.pathIndex = -1  # -1 indicates full clean
-    gUIInstance.confirmDialog.state = cdsVisible
+    gUIInstance.confirmDialog.state = dsVisible
     gUIInstance.confirmDialog.anim = 0.0
 
 proc newUI*(width, height: int32): UI =
@@ -230,10 +225,10 @@ proc newUI*(width, height: int32): UI =
     hoverInfoAppIndex: -1,
     hoverTrashPathIndex: -1,
     hoverTrashAppIndex: -1,
-    aboutDialog: adsHidden,
+    aboutDialog: dsHidden,
     aboutDialogAnim: 0.0,
-    infoDialog: InfoDialog(state: idsHidden),
-    confirmDialog: ConfirmDialog(state: cdsHidden),
+    infoDialog: InfoDialog(state: dsHidden),
+    confirmDialog: ConfirmDialog(state: dsHidden),
     appVersion: Version,
     lastCursorWasHand: false
   )
@@ -602,7 +597,7 @@ proc drawAppList(ui: UI) =
                     ui.theme.textMuted.withAlpha(ScrollbarThumbAlpha))
 
 proc drawInfoDialog(ui: UI) =
-  if ui.infoDialog.state == idsHidden:
+  if ui.infoDialog.state == dsHidden:
     return
 
   let win = ui.window
@@ -610,12 +605,12 @@ proc drawInfoDialog(ui: UI) =
   let h = ui.fbHeight.float32
   let s = ui.scale
 
-  if ui.infoDialog.state == idsVisible:
+  if ui.infoDialog.state == dsVisible:
     ui.infoDialog.anim = min(1.0, ui.infoDialog.anim + InfoDialogAnimSpeed)
   else:
     ui.infoDialog.anim = max(0.0, ui.infoDialog.anim - InfoDialogAnimSpeed)
     if ui.infoDialog.anim <= 0.0:
-      ui.infoDialog.state = idsHidden
+      ui.infoDialog.state = dsHidden
       return
 
   let anim = ui.infoDialog.anim
@@ -685,7 +680,7 @@ proc drawInfoDialog(ui: UI) =
                        ui.theme, s, 6.0, closeBgColor)
 
 proc drawConfirmDialog(ui: UI) =
-  if ui.confirmDialog.state == cdsHidden:
+  if ui.confirmDialog.state == dsHidden:
     return
 
   let win = ui.window
@@ -693,12 +688,12 @@ proc drawConfirmDialog(ui: UI) =
   let h = ui.fbHeight.float32
   let s = ui.scale
 
-  if ui.confirmDialog.state == cdsVisible:
+  if ui.confirmDialog.state == dsVisible:
     ui.confirmDialog.anim = min(1.0, ui.confirmDialog.anim + ConfirmDialogAnimSpeed)
   else:
     ui.confirmDialog.anim = max(0.0, ui.confirmDialog.anim - ConfirmDialogAnimSpeed)
     if ui.confirmDialog.anim <= 0.0:
-      ui.confirmDialog.state = cdsHidden
+      ui.confirmDialog.state = dsHidden
       return
 
   let anim = ui.confirmDialog.anim
@@ -812,7 +807,7 @@ proc updateButtonState(ui: UI) =
 
   # Check if mouse is over main button
   
-  if ui.infoDialog.state == idsVisible:
+  if ui.infoDialog.state == dsVisible:
     let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
     let dialogH = InfoDialogHeight * s
     let dialogX = (w - dialogW) / 2
@@ -831,13 +826,13 @@ proc updateButtonState(ui: UI) =
         ui.window.setCursor(csHand)
         ui.lastCursorWasHand = true
       if ui.window.mouseReleased:
-        ui.infoDialog.state = idsClosing
+        ui.infoDialog.state = dsClosing
         return
     else:
       # Check overlay click (outside dialog)
       let overDialog = mx >= dialogX and mx <= dialogX + dialogW and my >= dialogY and my <= dialogY + dialogH
       if not overDialog and ui.window.mouseReleased:
-        ui.infoDialog.state = idsClosing
+        ui.infoDialog.state = dsClosing
         return
       # Reset cursor if not over close button
       if ui.lastCursorWasHand:
@@ -848,7 +843,7 @@ proc updateButtonState(ui: UI) =
     ui.buttonState = bsNormal
     return
   
-  if ui.confirmDialog.state == cdsVisible:
+  if ui.confirmDialog.state == dsVisible:
     let dialogW = ConfirmDialogWidth * s
     let dialogH = ConfirmDialogHeight * s
     let dialogX = (w - dialogW) / 2
@@ -876,7 +871,7 @@ proc updateButtonState(ui: UI) =
         ui.lastCursorWasHand = true
       if ui.window.mouseReleased:
         if overCancel:
-          ui.confirmDialog.state = cdsClosing
+          ui.confirmDialog.state = dsClosing
         else:
           # Perform the trash action
           let i = ui.confirmDialog.appIndex
@@ -913,13 +908,13 @@ proc updateButtonState(ui: UI) =
                 ui.apps[i].status = fileSizeHumanReadable(newTotal)
               # Update disk info
               ui.diskInfo = getDiskSpaceInfo()
-          ui.confirmDialog.state = cdsClosing
+          ui.confirmDialog.state = dsClosing
         return
     else:
       # Check overlay click (outside dialog)
       let overDialog = mx >= dialogX and mx <= dialogX + dialogW and my >= dialogY and my <= dialogY + dialogH
       if not overDialog and ui.window.mouseReleased:
-        ui.confirmDialog.state = cdsClosing
+        ui.confirmDialog.state = dsClosing
         return
       # Reset cursor
       if ui.lastCursorWasHand:
@@ -930,7 +925,7 @@ proc updateButtonState(ui: UI) =
     ui.buttonState = bsNormal
     return
   
-  if ui.aboutDialog == adsVisible:
+  if ui.aboutDialog == dsVisible:
     ui.buttonState = bsNormal
     ui.hoverTrashIndex = -1
     ui.hoverArrowIndex = -1
@@ -998,7 +993,7 @@ proc updateButtonState(ui: UI) =
           ui.confirmDialog.itemSize = totalSize
           ui.confirmDialog.appIndex = i
           ui.confirmDialog.pathIndex = -1
-          ui.confirmDialog.state = cdsVisible
+          ui.confirmDialog.state = dsVisible
           ui.confirmDialog.anim = 0.0
       elif mx >= chevronX and mx <= chevronX + ChevronIconSize * s and my >= iconY and my <= iconY + ChevronIconSize * s:
         overListItem = true
@@ -1037,7 +1032,7 @@ proc updateButtonState(ui: UI) =
             ui.confirmDialog.itemSize = sizeCleaned
             ui.confirmDialog.appIndex = i
             ui.confirmDialog.pathIndex = j
-            ui.confirmDialog.state = cdsVisible
+            ui.confirmDialog.state = dsVisible
             ui.confirmDialog.anim = 0.0
 
         elif mx >= infoX and mx <= infoX + DetailInfoIconSize * s and my >= iconY and my <= iconY + DetailInfoIconSize * s:
@@ -1052,7 +1047,7 @@ proc updateButtonState(ui: UI) =
             let description = getProjectDescription(projectDir)
             ui.infoDialog.projectPath = app.task.cache[j].name
             ui.infoDialog.description = if description.len > 0: description else: generateFileTree(app.task.cache[j].name)
-            ui.infoDialog.state = idsVisible
+            ui.infoDialog.state = dsVisible
             ui.infoDialog.anim = 0.0
 
       currentY += fullExpandedHeight
