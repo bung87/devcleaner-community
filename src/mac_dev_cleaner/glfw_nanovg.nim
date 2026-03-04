@@ -77,7 +77,7 @@ proc createWindow*(width, height: int, title: string, resizable: bool = true): G
   if result.vg == nil:
     raise newException(OSError, "Failed to create NanoVG context")
 
-  discard loadFonts(result.vg)
+  loadFonts(result.vg)
 
   let (fbw, fbh) = result.glfwWindow.framebufferSize
   result.framebufferWidth = fbw.int
@@ -187,29 +187,6 @@ proc restore*(win: GNVGWindow) =
 
 proc reset*(win: GNVGWindow) =
   win.vg.reset()
-
-# High-level drawing functions (used by UI)
-proc drawRoundedRect*(win: GNVGWindow, x, y, w, h, r: float32, color: Color) =
-  win.vg.beginPath()
-  win.vg.roundedRect(x, y, w, h, r)
-  win.vg.fillColor(color)
-  win.vg.fill()
-
-proc drawText*(win: GNVGWindow, x, y: float32, text: string, fontSize: float32, font: InterFont, color: Color, alignCenter: bool = false) =
-  win.vg.fontSize(fontSize)
-  win.vg.fontFace(InterFontNames[font])
-  win.vg.fillColor(color)
-  if alignCenter:
-    win.vg.textAlign(haCenter, vaMiddle)
-  else:
-    win.vg.textAlign(haLeft, vaMiddle)
-  discard win.vg.text(x, y, text)
-
-proc measureText*(win: GNVGWindow, text: string, fontSize: float32, font: InterFont): float32 =
-  win.vg.fontSize(fontSize)
-  win.vg.fontFace(InterFontNames[font])
-  let (bounds, _) = win.vg.textBounds(0, 0, text)
-  return bounds.x2.float32 - bounds.x1.float32
 
 proc scissor*(win: GNVGWindow, x, y, w, h: float32) =
   win.vg.scissor(x, y, w, h)

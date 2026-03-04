@@ -89,9 +89,9 @@ const
   ]
 
 var
-  LoadedFonts*: array[InterFont, int]  ## Loaded font IDs for each variant
-  CJKFontId*: int = -1                 ## System CJK font ID (-1 if not loaded)
-  EmojiFontId*: int = -1               ## System emoji font ID (-1 if not loaded)
+  InterFontHandles*: array[InterFont, Font]  ## Loaded font handles for each variant
+  CJKFontId*: Font = NoFont             ## System CJK font handle (NoFont if not loaded)
+  EmojiFontId*: Font = NoFont           ## System emoji font handle (NoFont if not loaded)
 
 proc fontSupportsChar(ctFont: CTFont, codepoint: uint32): bool =
   ## Check if font supports a specific Unicode character
@@ -114,9 +114,9 @@ proc getFontPathFromCTFont(ctFont: CTFont): string =
   if not path.isNil:
     result = $path
 
-proc loadSystemCJKFont(vg: NVGContext): int =
+proc loadSystemCJKFont(vg: NVGContext): Font =
   ## Try to load a system CJK font
-  ## Returns font ID or -1 if failed
+  ## Returns font handle or NoFont if failed
   let cjkFontNames = @[
     "PingFangSC-Regular",      # macOS Chinese (现代)
     "PingFangSC-Medium",
@@ -145,15 +145,15 @@ proc loadSystemCJKFont(vg: NVGContext): int =
     let fontId = vg.createFont(fontName, path)
     if fontId != NoFont:
       info "Loaded CJK font", name = fontName, path = path
-      return fontId.int
+      return fontId
   
   warn "No CJK font found - Chinese/Japanese/Korean text may not render correctly"
-  return -1
+  return NoFont
 
-proc loadSystemEmojiFont(vg: NVGContext): int =
+proc loadSystemEmojiFont(vg: NVGContext): Font =
   ## Try to load a system emoji font
   ## Note: NanoVG can't render Apple's bitmap emoji well, but we try anyway
-  ## Returns font ID or -1 if failed
+  ## Returns font handle or NoFont if failed
   let emojiFontNames = @[
     "Apple Color Emoji",
   ]
@@ -172,48 +172,45 @@ proc loadSystemEmojiFont(vg: NVGContext): int =
     let fontId = vg.createFont(fontName, path)
     if fontId != NoFont:
       info "Loaded emoji font", name = fontName, path = path
-      return fontId.int
+      return fontId
   
-  return -1
+  return NoFont
 
-proc loadFonts*(vg: NVGContext): int =
+proc loadFonts*(vg: NVGContext) =
   ## Load all Inter font variants from the bundled Inter.ttc collection.
   ## Also loads system CJK and emoji fonts for fallback.
-  ## Returns the font ID of the default font (Inter Regular).
   let fontPath = getAppAssetsDir() / "fonts" / "Inter.ttc"
 
   for font in InterFont:
     let fontIndex = font.ord
     let fontName = InterFontNames[font]
     # Use wrapper directly to avoid nanovg.nim createFontAtIndex recursion bug
-    LoadedFonts[font] = nvgWrapper.createFontAtIndex(vg, fontName.cstring, fontPath.cstring, fontIndex.cint).int
+    InterFontHandles[font] = nvgWrapper.createFontAtIndex(vg, fontName.cstring, fontPath.cstring, fontIndex.cint)
 
   # Load system CJK font for fallback
   CJKFontId = loadSystemCJKFont(vg)
-  
+
   # Load system emoji font for fallback
   EmojiFontId = loadSystemEmojiFont(vg)
-  
-  # Set up font fallback chain
-  let defaultFont = LoadedFonts[ifRegular]
-  if defaultFont != -1:
-    if CJKFontId != -1:
-      discard vg.addFallbackFont(defaultFont.Font, CJKFontId.Font)
-      info "Configured font fallback: Inter -> CJK"
-    if EmojiFontId != -1:
-      discard vg.addFallbackFont(defaultFont.Font, EmojiFontId.Font)
-      info "Configured font fallback: Inter -> Emoji"
 
-  result = defaultFont
+  # Set up font fallback chain
+  let defaultFont = InterFontHandles[ifRegular]
+  if defaultFont != NoFont:
+    if CJKFontId != NoFont:
+      discard vg.addFallbackFont(defaultFont, CJKFontId)
+      info "Configured font fallback: Inter -> CJK"
+    if EmojiFontId != NoFont:
+      discard vg.addFallbackFont(defaultFont, EmojiFontId)
+      info "Configured font fallback: Inter -> Emoji"
 
 proc getFontName*(font: InterFont): string =
   ## Get the NanoVG font name for a given Inter font variant
   InterFontNames[font]
 
-proc getFontId*(font: InterFont): int =
-  ## Get the loaded font ID for a given Inter font variant.
-  ## Returns -1 if the font failed to load.
-  LoadedFonts[font]
+proc getFontHandle*(font: InterFont): Font =
+  ## Get the loaded font handle for a given Inter font variant.
+  ## Returns NoFont if the font failed to load.
+  InterFontHandles[font]
 
 proc setFont*(vg: NVGContext, font: InterFont) =
   ## Set the current font face to the specified Inter variant
@@ -246,7 +243,7 @@ proc isEmojiCodepoint*(codepoint: int): bool =
 
 proc textNeedsCJKFont*(text: string): bool =
   ## Check if text contains CJK characters that need CJK font
-  if CJKFontId == -1: return false  # No CJK font available
+  if CJKFontId == NoFont: return false  # No CJK font available
   for r in text.runes:
     if isCJKCodepoint(r.int):
       return true
@@ -254,22 +251,32 @@ proc textNeedsCJKFont*(text: string): bool =
 
 proc textNeedsEmojiFont*(text: string): bool =
   ## Check if text contains emoji that need emoji font
-  if EmojiFontId == -1: return false  # No emoji font available
+  if EmojiFontId == NoFont: return false  # No emoji font available
   for r in text.runes:
     if isEmojiCodepoint(r.int):
       return true
   return false
 
-proc getFontForText*(text: string, preferBold: bool = false): InterFont =
-  ## Get the best Inter font variant for rendering the given text.
-  ## Returns Inter Regular or Bold by default.
-  ## Note: NanoVG's font fallback chain handles CJK/emoji automatically.
-  ## 
+proc getFontForText*(text: string, preferBold: bool = false): Font =
+  ## Get the best font handle for rendering the given text.
+  ## Analyzes text content and returns appropriate font for the script type.
+  ## For CJK text, returns CJK font if available.
+  ## For emoji text, returns emoji font if available.
+  ## Otherwise returns Inter Regular or Bold.
+  ##
   ## Usage:
-  ##   vg.fontFace(getFontForText("Hello 世界"))
-  ##   let textWidth = win.measureText("Hello 世界", 14.0, getFontForText("Hello 世界"))
-  
-  # Return appropriate Inter variant - the font fallback chain will handle CJK
+  ##   drawText(vg, x, y, "Hello 世界", 14.0, color, getFontForText("Hello 世界"))
+  ##   let textWidth = measureText(vg, "Hello 世界", 14.0, getFontForText("Hello 世界"))
+
+  # Check if text contains CJK characters
+  if CJKFontId != NoFont and textNeedsCJKFont(text):
+    return CJKFontId
+
+  # Check if text contains emoji
+  if EmojiFontId != NoFont and textNeedsEmojiFont(text):
+    return EmojiFontId
+
+  # Return appropriate Inter variant for Latin text
   if preferBold:
-    return ifBold
-  return ifRegular
+    return InterFontHandles[ifBold]
+  return InterFontHandles[ifRegular]
