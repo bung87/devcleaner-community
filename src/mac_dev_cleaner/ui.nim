@@ -356,11 +356,11 @@ proc drawAppList(ui: UI) =
   let headerY = startY + headerHeight / 2 + 6.0 * s
 
   # Draw header text
-  drawText(win.vg, margin + 15.0 * s, headerY, "App", 12.0 * s, ui.theme.subtitle, InterFontHandles[ifBold])
-  drawText(win.vg, margin + 120.0 * s, headerY, "Status", 12.0 * s, ui.theme.subtitle, InterFontHandles[ifBold])
-  let durationHeaderWidth = measureText(win.vg, "Duration", 12.0 * s, InterFontHandles[ifBold])
+  drawText(win.vg, margin + 15.0 * s, headerY, "App", 12.0 * s, ui.theme.subtitle, getFontForText("App", preferBold=true))
+  drawText(win.vg, margin + 120.0 * s, headerY, "Status", 12.0 * s, ui.theme.subtitle, getFontForText("Status", preferBold=true))
+  let durationHeaderWidth = measureText(win.vg, "Duration", 12.0 * s, getFontForText("Duration", preferBold=true))
   let durationHeaderX = w - margin - 90.0 * s - durationHeaderWidth
-  drawText(win.vg, durationHeaderX, headerY, "Duration", 12.0 * s, ui.theme.subtitle, InterFontHandles[ifBold])
+  drawText(win.vg, durationHeaderX, headerY, "Duration", 12.0 * s, ui.theme.subtitle, getFontForText("Duration", preferBold=true))
 
   # Draw underline
   win.vg.strokeColor(ui.theme.separator)
@@ -444,7 +444,7 @@ proc drawAppList(ui: UI) =
       win.vg.fill()
 
     # Draw app name (vertically centered)
-    drawText(win.vg, margin + 15.0 * s, currentY + currentItemHeight / 2, app.name, 13.0 * s, ui.theme.textPrimary, InterFontHandles[ifRegular])
+    drawText(win.vg, margin + 15.0 * s, currentY + currentItemHeight / 2, app.name, 13.0 * s, ui.theme.textPrimary, getFontForText(app.name, preferBold=false))
 
     # Draw status based on state
     let statusX = margin + 120.0 * s
@@ -452,7 +452,7 @@ proc drawAppList(ui: UI) =
     
     if app.task != nil and app.task.isScanning:
       # Show "scanning..." with spinner
-      drawText(win.vg, statusX, statusY, "scanning...", 12.0 * s, ui.theme.textPrimary, InterFontHandles[ifRegular])
+      drawText(win.vg, statusX, statusY, "scanning...", 12.0 * s, ui.theme.textPrimary, getFontForText("scanning...", preferBold=false))
       # Draw spinner
       let spinnerX = statusX + 70.0 * s
       let spinnerY = statusY - 6.0 * s
@@ -460,26 +460,26 @@ proc drawAppList(ui: UI) =
       drawSpinner(win.vg, spinnerX, spinnerY, 12.0 * s, progress, ui.theme.accent)
     elif app.status == "Nothing found":
       # Show "Nothing found"
-      drawText(win.vg, statusX, statusY, app.status, 12.0 * s, ui.theme.textPrimary, InterFontHandles[ifRegular])
+      drawText(win.vg, statusX, statusY, app.status, 12.0 * s, ui.theme.textPrimary, getFontForText(app.status, preferBold=false))
       # Draw duration if available
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, InterFontHandles[ifRegular])
+        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, getFontForText(durationStr, preferBold=false))
         let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, InterFontHandles[ifRegular])
+        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, getFontForText(durationStr, preferBold=false))
     elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
       # Show cache size - calculate total from cache entries
       var totalSize: int64 = 0
       for entry in app.task.cache:
         totalSize += entry.size
       let sizeText = fileSizeHumanReadable(totalSize)
-      drawText(win.vg, statusX, statusY, sizeText, 12.0 * s, ui.theme.textPrimary, InterFontHandles[ifRegular])
+      drawText(win.vg, statusX, statusY, sizeText, 12.0 * s, ui.theme.textPrimary, getFontForText(sizeText, preferBold=false))
       # Draw duration if available
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, InterFontHandles[ifRegular])
+        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, getFontForText(durationStr, preferBold=false))
         let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, InterFontHandles[ifRegular])
+        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, getFontForText(durationStr, preferBold=false))
       
       # Draw trash icon and chevron on the right
       let iconY = currentY + currentItemHeight / 2 - 10.0 * s
@@ -542,7 +542,7 @@ proc drawAppList(ui: UI) =
             let projectDir = parentDir(entry.name)
             ui.apps[i].cachedProjectDir.add(projectDir)
             
-            let pathWidth = measureText(win.vg, displayPath, detailFontSize, InterFontHandles[ifRegular])
+            let pathWidth = measureText(win.vg, displayPath, detailFontSize, getFontForText(displayPath, preferBold=false))
             if pathWidth > ui.apps[i].cachedMaxPathWidth:
               ui.apps[i].cachedMaxPathWidth = pathWidth
         
@@ -594,9 +594,9 @@ proc drawAppList(ui: UI) =
             a: rowAlpha
           )
           
-          drawText(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, InterFontHandles[ifRegular])
-          drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, InterFontHandles[ifRegular])
-          drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, mutedColor, InterFontHandles[ifRegular])
+          drawText(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, getFontForText(ui.apps[i].cachedDisplayPaths[j], preferBold=false))
+          drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, getFontForText(ui.apps[i].cachedSizeTexts[j], preferBold=false))
+          drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, mutedColor, getFontForText(ui.apps[i].cachedLastAccessed[j], preferBold=false))
           
           # Draw trash and info icons on the right (trash first, then info)
           let iconY = detailY + expandedItemHeight / 2 - 8.0 * s
@@ -631,7 +631,7 @@ proc drawAppList(ui: UI) =
         
         win.vg.restore()
     elif app.status.len > 0:
-      drawText(win.vg, statusX, statusY + 3.0 * s, app.status, 12.0 * s, ui.theme.textMuted, InterFontHandles[ifRegular])
+      drawText(win.vg, statusX, statusY + 3.0 * s, app.status, 12.0 * s, ui.theme.textMuted, getFontForText(app.status, preferBold=false))
 
     # Draw separator line between items (except for last)
     if i < ui.apps.len - 1 and app.fadeOutAnim < 1.0:
@@ -842,14 +842,14 @@ proc drawInfoDialog(ui: UI) =
   let contentStartY = bannerY + bannerHeight + 16.0 * s
   var displayPath = ui.infoDialog.projectPath
   let maxPathWidth = dialogW - 40.0 * s
-  let pathWidth = measureText(win.vg, displayPath, 11.0 * s, InterFontHandles[ifRegular])
+  let pathWidth = measureText(win.vg, displayPath, 11.0 * s, getFontForText(displayPath, preferBold=false))
   if pathWidth > maxPathWidth:
     # Truncate from the beginning
     let avgCharWidth = pathWidth / displayPath.len.float32
     let maxChars = (maxPathWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayPath = "..." & displayPath[^maxChars..^1]
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayPath, 11.0 * s, pathColor, InterFontHandles[ifRegular])
+  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayPath, 11.0 * s, pathColor, getFontForText(displayPath, preferBold=false))
   
   # Description
   let descColor = glfw_nanovg.Color(
@@ -879,14 +879,14 @@ proc drawInfoDialog(ui: UI) =
     # For tree lines, preserve them as-is (don't word wrap)
     # Just truncate if too long
     var displayLine = line
-    let lineWidth = measureText(win.vg, displayLine, 13.0 * s, InterFontHandles[ifRegular])
+    let lineWidth = measureText(win.vg, displayLine, 13.0 * s, getFontForText(displayLine, preferBold=false))
     if lineWidth > maxDescWidth:
       # Truncate with ellipsis
-      while displayLine.len > 0 and measureText(win.vg, displayLine & "...", 13.0 * s, InterFontHandles[ifRegular]) > maxDescWidth:
+      while displayLine.len > 0 and measureText(win.vg, displayLine & "...", 13.0 * s, getFontForText(displayLine & "...", preferBold=false)) > maxDescWidth:
         displayLine = displayLine[0..^2]
       displayLine.add("...")
     
-    drawText(win.vg, dialogX + 20.0 * s, lineY, displayLine, 13.0 * s, descColor, InterFontHandles[ifRegular])
+    drawText(win.vg, dialogX + 20.0 * s, lineY, displayLine, 13.0 * s, descColor, getFontForText(displayLine, preferBold=false))
     lineY += 18.0 * s
     lineCount += 1
   
@@ -1033,17 +1033,17 @@ proc drawConfirmDialog(ui: UI) =
   let contentStartY = bannerY + bannerHeight + 20.0 * s
   var displayMsg = ui.confirmDialog.message
   let maxMsgWidth = dialogW - 40.0 * s
-  let msgWidth = measureText(win.vg, displayMsg, 13.0 * s, InterFontHandles[ifRegular])
+  let msgWidth = measureText(win.vg, displayMsg, 13.0 * s, getFontForText(displayMsg, preferBold=false))
   if msgWidth > maxMsgWidth:
     let avgCharWidth = msgWidth / displayMsg.len.float32
     let maxChars = (maxMsgWidth / avgCharWidth).int - 3
     if maxChars > 10:
       displayMsg = displayMsg[0..maxChars] & "..."
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayMsg, 13.0 * s, msgColor, InterFontHandles[ifRegular])
+  drawText(win.vg, dialogX + 20.0 * s, contentStartY, displayMsg, 13.0 * s, msgColor, getFontForText(displayMsg, preferBold=false))
   
   # Size info
   let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
-  drawText(win.vg, dialogX + 20.0 * s, contentStartY + 20.0 * s, sizeText, 12.0 * s, msgColor, InterFontHandles[ifRegular])
+  drawText(win.vg, dialogX + 20.0 * s, contentStartY + 20.0 * s, sizeText, 12.0 * s, msgColor, getFontForText(sizeText, preferBold=false))
   
   # Buttons
   let btnW = 100.0 * s
