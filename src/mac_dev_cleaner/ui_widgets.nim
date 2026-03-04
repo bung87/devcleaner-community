@@ -64,8 +64,14 @@ proc drawDialogFrame*(vg: NVGContext, screenW, screenH, x, y, w, h, scale, bgAlp
   ## Draw common dialog frame: overlay, background, border, ribbon banner
   ## Content should be drawn by the caller after this
   
-  # Draw full-screen overlay
-  drawRect(vg, 0, 0, screenW, screenH, theme.overlay.withAlpha(bgAlpha))
+  # Draw full-screen overlay (multiply overlay alpha with animation progress)
+  let overlayColor = Color(
+    r: theme.overlay.r,
+    g: theme.overlay.g,
+    b: theme.overlay.b,
+    a: theme.overlay.a * bgAlpha
+  )
+  drawRect(vg, 0, 0, screenW, screenH, overlayColor)
   
   # Draw dialog background
   drawRoundedRect(vg, x, y, w, h, DialogCornerRadius * scale, theme.dialogBackground.withAlpha(bgAlpha))
