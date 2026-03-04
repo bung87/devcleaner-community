@@ -108,9 +108,6 @@ proc updateDiskInfoLabels*() =
   gTotalLabel.setStringValue(@totalText)
   gFreeLabel.setStringValue(@freeText)
 
-# ============================================================================
-# Private Implementation
-# ============================================================================
 proc mdcScanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
   if gScanCallback != nil:
     let cb = cast[proc() {.cdecl.}](gScanCallback)
@@ -138,7 +135,7 @@ proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cde
 proc createScanButton(item: NSToolbarItem): NSButton =
   ## Create the scan/clean button for the toolbar
   let button = NSButton.alloc()
-  discard button.initWithFrame(NSMakeRect(0, 0, 80, 32))
+  discard button.initWithFrame(NSMakeRect(0, 0, 120, 32))
   
   button.setBezelStyle(11.NSInteger)
   button.setButtonType(NSButtonType.NSButtonTypeMomentaryLight)
@@ -159,8 +156,6 @@ proc createScanButton(item: NSToolbarItem): NSButton =
   gScanToolbarItem = item
   
   item.setView(button)
-  item.setMinSize(NSSize(width: 80, height: 32))
-  item.setMaxSize(NSSize(width: 120, height: 32))
   item.setToolTip(@"Scan for dependencies and build caches")
   item.setPaletteLabel(@"Scan")
   

@@ -1,5 +1,5 @@
-import std/[times, sets, os, strutils, sequtils]
-import ./[task, disk_info, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, macos_utils]
+import std/[times, sets, os, strutils]
+import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer]
 import chronicles
 import pixie except Color
 import nanovg
