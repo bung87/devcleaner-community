@@ -404,7 +404,7 @@ proc drawAppList(ui: UI) =
   var currentY = listContentStart - ui.scrollOffset
 
   # Pre-compute font for Latin-only text (duration strings like "1.5s")
-  let latinFont = getFontForText("0.0s", preferBold=false)
+  let latinFont = getLatinFont(preferBold=false)
 
   for i, app in ui.apps:
     # Skip rendering if fully faded out

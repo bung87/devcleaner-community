@@ -267,3 +267,15 @@ proc getFontForText*(text: string, preferBold: bool = false): Font =
   if preferBold:
     return InterFontHandles[ifBold]
   return InterFontHandles[ifRegular]
+
+proc getLatinFont*(preferBold: bool = false): Font =
+  ## Get the Latin font handle directly (Inter Regular or Bold).
+  ## This is more efficient than getFontForText when you know the text
+  ## only contains Latin characters.
+  ##
+  ## Usage:
+  ##   let font = getLatinFont(preferBold=false)  # For duration strings like "1.5s"
+  ##   drawText(vg, x, y, "1.5s", 12.0, color, font)
+  if preferBold:
+    return InterFontHandles[ifBold]
+  return InterFontHandles[ifRegular]
