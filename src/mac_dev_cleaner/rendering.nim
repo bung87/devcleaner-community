@@ -120,7 +120,7 @@ proc truncateText*(vg: NVGContext, text: string, fontSize: float32, font: Font, 
 
 # Image drawing proc
 proc drawImage*(vg: NVGContext, img: nanovg.Image, x, y, w, h: float32) =
-  ## Draw an image at the specified position and size
+  ## Draw an image at the specified position and size using nanovg.Image handle
   if img == nanovg.NoImage:
     return
   
