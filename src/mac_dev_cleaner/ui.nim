@@ -598,8 +598,9 @@ proc drawAppList(ui: UI) =
           )
           
           drawText(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, getFontForText(ui.apps[i].cachedDisplayPaths[j], preferBold=false))
-          drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, getFontForText(ui.apps[i].cachedSizeTexts[j], preferBold=false))
-          drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, mutedColor, getFontForText(ui.apps[i].cachedLastAccessed[j], preferBold=false))
+          # Use latinFont for formatted size and date (guaranteed Latin-only)
+          drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, latinFont)
+          drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, mutedColor, latinFont)
           
           # Draw trash and info icons on the right (trash first, then info)
           let iconY = detailY + expandedItemHeight / 2 - 8.0 * s
