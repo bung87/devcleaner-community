@@ -1,5 +1,6 @@
 import std/[os, strutils, json, options, algorithm]
 import chronicles
+import ./apple_intelligence
 
 ## README Summarizer Module - Apple Intelligence + Local Fallback
 ##
