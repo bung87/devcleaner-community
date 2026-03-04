@@ -5,6 +5,7 @@ import nanovg
 import nanovg/wrapper as nvgWrapper
 import pixie except Color
 import ./fonts
+import ./rendering
 
 export glfwWrapper
 export Color
@@ -186,15 +187,6 @@ proc scissor*(win: GNVGWindow, x, y, w, h: float32) =
 proc resetScissor*(win: GNVGWindow) =
   win.vg.resetScissor()
 
-proc createImageFromRGBA*(win: GNVGWindow, width, height: int, data: seq[uint8]): nanovg.Image =
-  ## Create an image from RGBA data
-  result = nanovg.NoImage
-  if data.len < width * height * 4:
-    return nanovg.NoImage
-
-  var dataCopy = data
-  result = win.vg.createImageRGBA(width, height, {}, dataCopy)
-
 proc loadImage*(win: GNVGWindow, path: string): nanovg.Image =
   ## Load an image from file (PNG, JPG, etc.)
   result = nanovg.NoImage
@@ -217,7 +209,7 @@ proc loadImage*(win: GNVGWindow, path: string): nanovg.Image =
         data[idx + 2] = color.b
         data[idx + 3] = color.a
 
-    result = win.createImageFromRGBA(width, height, data)
+    result = rendering.createImageFromRGBA(win.vg, width, height, data)
   except:
     result = nanovg.NoImage
 

@@ -3,10 +3,8 @@
 ## Adapted from bookmarkey/src/bookmarkey/rendering.nim
 
 import nanovg
-import ./glfw_nanovg
 
-export glfw_nanovg.Color, glfw_nanovg.GNVGWindow
-export glfw_nanovg.Font, glfw_nanovg.NoFont
+export nanovg.Color, nanovg.Font, nanovg.NoFont
 
 # Basic shape drawing procs
 proc drawRect*(vg: NVGContext, x, y, w, h: float32, color: Color) =
@@ -118,7 +116,16 @@ proc truncateText*(vg: NVGContext, text: string, fontSize: float32, font: Font, 
   else:
     result = "..."
 
-# Image drawing proc
+# Image creation and drawing procs
+proc createImageFromRGBA*(vg: NVGContext, width, height: int, data: seq[uint8]): nanovg.Image =
+  ## Create an image from RGBA data
+  result = nanovg.NoImage
+  if data.len < width * height * 4:
+    return nanovg.NoImage
+
+  var dataCopy = data
+  result = vg.createImageRGBA(width, height, {}, dataCopy)
+
 proc drawImage*(vg: NVGContext, img: nanovg.Image, x, y, w, h: float32) =
   ## Draw an image at the specified position and size using nanovg.Image handle
   if img == nanovg.NoImage:
