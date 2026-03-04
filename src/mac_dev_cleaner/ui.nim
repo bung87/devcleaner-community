@@ -403,6 +403,9 @@ proc drawAppList(ui: UI) =
   # Draw list items with scroll offset
   var currentY = listContentStart - ui.scrollOffset
 
+  # Pre-compute font for Latin-only text (duration strings like "1.5s")
+  let latinFont = getFontForText("0.0s", preferBold=false)
+
   for i, app in ui.apps:
     # Skip rendering if fully faded out
     if app.fadeOutAnim >= 1.0:
@@ -461,13 +464,12 @@ proc drawAppList(ui: UI) =
     elif app.status == "Nothing found":
       # Show "Nothing found"
       drawText(win.vg, statusX, statusY, app.status, 12.0 * s, ui.theme.textPrimary, getFontForText(app.status, preferBold=false))
-      # Draw duration if available
+      # Draw duration if available (uses pre-computed latinFont since format is always "X.Xs")
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationFont = getFontForText(durationStr, preferBold=false)
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, durationFont)
+        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, latinFont)
         let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, durationFont)
+        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, latinFont)
     elif app.status.len > 0 and app.task != nil and app.task.cache.len > 0:
       # Show cache size - calculate total from cache entries
       var totalSize: int64 = 0
@@ -475,13 +477,12 @@ proc drawAppList(ui: UI) =
         totalSize += entry.size
       let sizeText = fileSizeHumanReadable(totalSize)
       drawText(win.vg, statusX, statusY, sizeText, 12.0 * s, ui.theme.textPrimary, getFontForText(sizeText, preferBold=false))
-      # Draw duration if available
+      # Draw duration if available (uses pre-computed latinFont since format is always "X.Xs")
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
-        let durationFont = getFontForText(durationStr, preferBold=false)
-        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, durationFont)
+        let durationWidth = measureText(win.vg, durationStr, 12.0 * s, latinFont)
         let durationX = w - margin - 90.0 * s - durationWidth
-        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, durationFont)
+        drawText(win.vg, durationX, statusY, durationStr, 12.0 * s, ui.theme.textMuted, latinFont)
       
       # Draw trash icon and chevron on the right
       let iconY = currentY + currentItemHeight / 2 - 10.0 * s
