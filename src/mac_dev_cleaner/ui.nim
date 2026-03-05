@@ -967,6 +967,9 @@ proc run*(ui: UI) =
     # Update window size
     ui.updateWindowSize()
 
+    # Update theme from system (follows dark/light mode changes)
+    updateThemeFromSystem()
+
     # Handle scroll input (respects system scroll direction setting)
     let (_, scrollDeltaY) = ui.window.getAndClearScrollDelta(ui.scale)
     if scrollDeltaY != 0:
