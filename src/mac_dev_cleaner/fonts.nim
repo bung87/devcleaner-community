@@ -5,6 +5,7 @@ import nanovg, nanovg/wrapper as nvgWrapper
 import darwin/core_text
 import darwin/core_foundation/[cfbase, cfstring, cfcharacterset]
 import darwin/foundation
+import darwin/objc/runtime
 import ./utils
 import chronicles
 
@@ -48,6 +49,20 @@ type
     ifDisplayExtraBold           ## 34: Inter Display ExtraBold
     ifDisplayExtraBoldItalic     ## 35: Inter Display ExtraBold Italic
 
+  FontCategory* = enum
+    fcMonospace     # Code/spreadsheet cells
+    fcSansSerif     # UI elements, headers
+    fcCJK           # Chinese, Japanese, Korean
+    fcArabic        # Arabic, Hebrew (RTL)
+    fcEmoji         # Emoji and symbols
+    fcFallback      # Last resort fallback
+
+  FontInfo* = object
+    name*: string
+    path*: string
+    category*: FontCategory
+    handle*: Font
+
 const
   InterFontNames: array[InterFont, string] = [
     "inter-regular",
@@ -90,8 +105,17 @@ const
 
 var
   InterFontHandles: array[InterFont, Font]  ## Loaded font handles for each variant
-  CJKFontId: Font = NoFont             ## System CJK font handle (NoFont if not loaded)
-  EmojiFontId: Font = NoFont           ## System emoji font handle (NoFont if not loaded)
+  gFonts*: seq[FontInfo] = @[]
+  gDefaultFont*: Font = NoFont
+  gMonospaceFont*: Font = NoFont
+  gCJKFont*: Font = NoFont
+  gEmojiFont*: Font = NoFont
+
+proc isMonospaceFont(ctFont: CTFont): bool =
+  (getSymbolicTraits(ctFont) and kCTFontTraitMonoSpace) != 0
+
+proc hasColorGlyphs(ctFont: CTFont): bool =
+  (getSymbolicTraits(ctFont) and kCTFontTraitColorGlyphs) != 0
 
 proc fontSupportsChar(ctFont: CTFont, codepoint: uint32): bool =
   ## Check if font supports a specific Unicode character
@@ -100,183 +124,298 @@ proc fontSupportsChar(ctFont: CTFont, codepoint: uint32): bool =
   defer: charSet.release()
   return isLongCharacterMember(charSet, codepoint).toBool
 
+proc detectCategory(ctFont: CTFont): FontCategory =
+  ## Detect font category based on capabilities
+  # Skip emoji fonts - NanoVG can't render Apple's bitmap emoji
+  if hasColorGlyphs(ctFont):
+    return fcFallback
+
+  if isMonospaceFont(ctFont):
+    return fcMonospace
+
+  # Check CJK support using representative characters
+  if fontSupportsChar(ctFont, 0x4E2D'u32) or
+     fontSupportsChar(ctFont, 0x3042'u32) or
+     fontSupportsChar(ctFont, 0xAC00'u32):
+    return fcCJK
+
+  # Check Arabic support using Alif (U+0627)
+  if fontSupportsChar(ctFont, 0x0627'u32):
+    return fcArabic
+
+  return fcSansSerif
+
 proc getFontPathFromCTFont(ctFont: CTFont): string =
-  ## Get file path from CTFont
   result = ""
   if ctFont.isNil: return
-  
+
   let urlRef = copyAttribute(ctFont, kCTFontURLAttribute)
   if urlRef.isNil: return
   defer: urlRef.release()
-  
+
   let url = cast[NSURL](urlRef)
   let path = url.fileSystemRepresentation()
   if not path.isNil:
     result = $path
 
-proc loadSystemCJKFont(vg: NVGContext): Font =
-  ## Try to load a system CJK font
-  ## Returns font handle or NoFont if failed
-  let cjkFontNames = @[
-    "PingFangSC-Regular",      # macOS Chinese (现代)
-    "PingFangSC-Medium",
-    "PingFangSC-Light",
-    "HiraginoSans-W3",         # macOS Japanese
-    "HiraginoSansGB-W3",       # 冬青黑体简体中文
-    "AppleSDGothicNeo-Regular", # macOS Korean
-    "STHeitiSC-Light",         # Legacy macOS Chinese
-    "Heiti SC",                # 黑体
-  ]
-  
-  for fontName in cjkFontNames:
-    let cfName = CFStringCreate(fontName)
-    let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
-    cfName.release()
-    
-    if ctFont.isNil: continue
-    defer: ctFont.release()
-    
-    # Verify this font supports CJK (check for 中 U+4E2D)
-    if not fontSupportsChar(ctFont, 0x4E2D'u32): continue
-    
-    let path = getFontPathFromCTFont(ctFont)
-    if path.len == 0: continue
-    
-    let fontId = vg.createFont(fontName, path)
-    if fontId != NoFont:
-      info "Loaded CJK font", name = fontName, path = path
-      return fontId
-  
-  warn "No CJK font found - Chinese/Japanese/Korean text may not render correctly"
-  return NoFont
+# Untyped CFArray for font enumeration
+type CFArrayRef = ptr object of CFPropertyList
+proc CFArrayGetCount*(a: CFArrayRef): CFIndex {.importc.}
+proc CFArrayGetValueAtIndex*(a: CFArrayRef, i: CFIndex): pointer {.importc.}
+proc CTFontDescriptorCreateMatchingFontDescriptorsRaw(desc: CTFontDescriptor, attrs: pointer): CFArrayRef {.importc: "CTFontDescriptorCreateMatchingFontDescriptors".}
 
-proc loadSystemEmojiFont(vg: NVGContext): Font =
-  ## Try to load a system emoji font
-  ## Note: NanoVG can't render Apple's bitmap emoji well, but we try anyway
-  ## Returns font handle or NoFont if failed
-  let emojiFontNames = @[
-    "Apple Color Emoji",
-  ]
-  
-  for fontName in emojiFontNames:
-    let cfName = CFStringCreate(fontName)
-    let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
-    cfName.release()
-    
-    if ctFont.isNil: continue
-    defer: ctFont.release()
-    
-    let path = getFontPathFromCTFont(ctFont)
-    if path.len == 0: continue
-    
-    let fontId = vg.createFont(fontName, path)
-    if fontId != NoFont:
-      info "Loaded emoji font", name = fontName, path = path
-      return fontId
-  
-  return NoFont
+proc tryLoadFont(vg: NVGContext, ctFont: CTFont, name: string = ""): bool =
+  if ctFont.isNil: return false
+  let path = getFontPathFromCTFont(ctFont)
+  if path.len == 0: return false
+  let fontName = if name.len > 0: name else: $cast[NSString](copyPostScriptName(ctFont))
+  let category = detectCategory(ctFont)
 
-proc loadFonts*(vg: NVGContext) =
-  ## Load all Inter font variants from the bundled Inter.ttc collection.
-  ## Also loads system CJK and emoji fonts for fallback.
+  let handle = vg.createFont(fontName, path)
+  if handle != NoFont:
+    gFonts.add(FontInfo(name: fontName, path: path, category: category, handle: handle))
+    info "Loaded font", name = fontName, path = path, category = category
+    return true
+  warn "Failed to load font", name = fontName, path = path
+  return false
+
+proc loadFontsDynamically*(vg: NVGContext) =
+  ## Load fonts dynamically from system
+  gFonts.setLen(0)
+
+  # 1. Load system UI font (sans-serif default)
+  var sysFont = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12.0, nil)
+  if tryLoadFont(vg, sysFont, "System UI"):
+    gDefaultFont = gFonts[^1].handle
+  if not sysFont.isNil: sysFont.release()
+
+  # If system UI font failed, try explicit font names
+  if gDefaultFont == NoFont:
+    let fallbackFonts = @[
+      "SFPro-Regular",
+      "SFProText-Regular",
+      "HelveticaNeue",
+      "Helvetica",
+      "Arial"
+    ]
+    for fontName in fallbackFonts:
+      let cfName = CFStringCreate(fontName)
+      let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
+      cfName.release()
+      if not ctFont.isNil:
+        if tryLoadFont(vg, ctFont, fontName):
+          gDefaultFont = gFonts[^1].handle
+          info "Loaded fallback default font", name = fontName
+        ctFont.release()
+        if gDefaultFont != NoFont:
+          break
+
+  # 2. Load system monospace font
+  var monoFont = CTFontCreateUIFontForLanguage(kCTFontUIFontUserFixedPitch, 12.0, nil)
+  if tryLoadFont(vg, monoFont, "System Monospace"):
+    gMonospaceFont = gFonts[^1].handle
+  if not monoFont.isNil: monoFont.release()
+
+  # 3. Enumerate all fonts and find best for each category
+  let allDesc = CTFontDescriptorCreateWithAttributes(nil)
+  if not allDesc.isNil:
+    defer: allDesc.release()
+    let descriptors = CTFontDescriptorCreateMatchingFontDescriptorsRaw(allDesc, nil)
+    if not descriptors.isNil:
+      defer: descriptors.release()
+      let count = CFArrayGetCount(descriptors)
+      var seen: seq[string] = @[]
+
+      for i in 0 ..< min(count, 200):
+        let desc = cast[CTFontDescriptor](CFArrayGetValueAtIndex(descriptors, i))
+        if desc.isNil: continue
+
+        let psNameRef = copyAttribute(desc, kCTFontPostScriptNameKey)
+        if psNameRef.isNil: continue
+        defer: psNameRef.release()
+
+        let psName = cast[CFString](psNameRef)
+        let fontName = $cast[NSString](psName)
+        if fontName in seen: continue
+        seen.add(fontName)
+
+        let cfName = CFStringCreate(fontName)
+        let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
+        cfName.release()
+        if ctFont.isNil: continue
+        defer: ctFont.release()
+
+        let category = detectCategory(ctFont)
+        let path = getFontPathFromCTFont(ctFont)
+
+        var shouldLoad = false
+        case category:
+        of fcCJK:
+          if gCJKFont == NoFont: shouldLoad = true
+        of fcMonospace:
+          if gMonospaceFont == NoFont: shouldLoad = true
+        of fcEmoji, fcFallback:
+          discard
+        else:
+          discard
+
+        if shouldLoad and path.len > 0:
+          let handle = vg.createFont(fontName, path)
+          if handle != NoFont:
+            gFonts.add(FontInfo(name: fontName, path: path, category: category, handle: handle))
+            info "Loaded font", name = fontName, path = path, category = category
+            case category:
+            of fcCJK: gCJKFont = handle
+            of fcMonospace: gMonospaceFont = handle
+            else: discard
+
+  # If no CJK font found in enumeration, try explicit CJK fonts
+  if gCJKFont == NoFont:
+    let cjkFallbackFonts = @[
+      "PingFangSC-Regular",
+      "PingFangSC-Medium",
+      "PingFangSC-Light",
+      "STHeitiSC-Light",
+      "Heiti SC",
+      "HiraginoSans-W3",
+      "HiraginoSansGB-W3",
+      "AppleSDGothicNeo-Regular",
+      "NotoSansCJK-Regular",
+      "SourceHanSans-Regular",
+    ]
+    for fontName in cjkFallbackFonts:
+      let cfName = CFStringCreate(fontName)
+      let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
+      cfName.release()
+      if not ctFont.isNil:
+        let category = detectCategory(ctFont)
+        if category == fcCJK:
+          if tryLoadFont(vg, ctFont, fontName):
+            gCJKFont = gFonts[^1].handle
+            info "Loaded fallback CJK font", name = fontName
+            ctFont.release()
+            break
+        ctFont.release()
+
+  # Configure font fallback chain
+  if gDefaultFont != NoFont and gCJKFont != NoFont:
+    discard vg.addFallbackFont(gDefaultFont, gCJKFont)
+    info "Configured font fallback: default -> CJK"
+
+  if gDefaultFont != NoFont and gMonospaceFont != NoFont:
+    discard vg.addFallbackFont(gMonospaceFont, gDefaultFont)
+    info "Configured font fallback: monospace -> default"
+
+  info "Font loading complete",
+    total = gFonts.len,
+    default = gDefaultFont.int,
+    monospace = gMonospaceFont.int,
+    cjk = gCJKFont.int
+
+proc loadInterFonts(vg: NVGContext) =
+  ## Load all Inter font variants from the bundled Inter.ttc collection
   let fontPath = getAppAssetsDir() / "fonts" / "Inter.ttc"
 
   for font in InterFont:
     let fontIndex = font.ord
     let fontName = InterFontNames[font]
-    # Use wrapper directly to avoid nanovg.nim createFontAtIndex recursion bug
     InterFontHandles[font] = nvgWrapper.createFontAtIndex(vg, fontName.cstring, fontPath.cstring, fontIndex.cint)
 
-  # Load system CJK font for fallback
-  CJKFontId = loadSystemCJKFont(vg)
+proc loadFonts*(vg: NVGContext) =
+  ## Load all fonts - Inter for UI and system fonts for CJK/emoji
+  loadInterFonts(vg)
+  loadFontsDynamically(vg)
 
-  # Load system emoji font for fallback
-  EmojiFontId = loadSystemEmojiFont(vg)
+proc detectScript*(text: string): FontCategory =
+  ## Detect the primary script of text
+  if text.len == 0: return fcSansSerif
 
-  # Set up font fallback chain
-  let defaultFont = InterFontHandles[ifRegular]
-  if defaultFont != NoFont:
-    if CJKFontId != NoFont:
-      discard vg.addFallbackFont(defaultFont, CJKFontId)
-      info "Configured font fallback: Inter -> CJK"
-    if EmojiFontId != NoFont:
-      discard vg.addFallbackFont(defaultFont, EmojiFontId)
-      info "Configured font fallback: Inter -> Emoji"
+  var hasCJK = false
+  var hasEmoji = false
+  var hasArabic = false
+  var nonAsciiCount = 0
 
-proc isCJKCodepoint(codepoint: int): bool =
-  ## Check if a codepoint is a CJK character
-  if (codepoint >= 0x4E00 and codepoint <= 0x9FFF) or      # CJK Unified Ideographs
-     (codepoint >= 0x3400 and codepoint <= 0x4DBF) or      # CJK Extension A
-     (codepoint >= 0x20000 and codepoint <= 0x2A6DF) or    # CJK Extension B
-     (codepoint >= 0x3040 and codepoint <= 0x309F) or      # Hiragana
-     (codepoint >= 0x30A0 and codepoint <= 0x30FF) or      # Katakana
-     (codepoint >= 0xAC00 and codepoint <= 0xD7AF) or      # Korean Hangul
-     (codepoint >= 0x3100 and codepoint <= 0x312F) or      # Bopomofo
-     (codepoint >= 0x31F0 and codepoint <= 0x31FF):        # Katakana Phonetic Extensions
-    return true
-  return false
-
-proc isEmojiCodepoint(codepoint: int): bool =
-  ## Check if a codepoint is an emoji
-  if (codepoint >= 0x1F600 and codepoint <= 0x1F64F) or  # Emoticons
-     (codepoint >= 0x1F300 and codepoint <= 0x1F5FF) or  # Misc Symbols and Pictographs
-     (codepoint >= 0x2600 and codepoint <= 0x26FF) or    # Misc symbols
-     (codepoint >= 0x2700 and codepoint <= 0x27BF) or    # Dingbats
-     (codepoint >= 0x1F900 and codepoint <= 0x1F9FF) or  # Supplemental Symbols
-     (codepoint >= 0x1F680 and codepoint <= 0x1F6FF) or  # Transport and Map
-     (codepoint >= 0x2B50 and codepoint <= 0x2B55):      # Stars
-    return true
-  return false
-
-proc textNeedsCJKFont(text: string): bool =
-  ## Check if text contains CJK characters that need CJK font
-  if CJKFontId == NoFont: return false  # No CJK font available
   for r in text.runes:
-    if isCJKCodepoint(r.int):
-      return true
-  return false
+    let ru = r.int
 
-proc textNeedsEmojiFont(text: string): bool =
-  ## Check if text contains emoji that need emoji font
-  if EmojiFontId == NoFont: return false  # No emoji font available
-  for r in text.runes:
-    if isEmojiCodepoint(r.int):
-      return true
-  return false
+    if ru < 128:
+      continue
+
+    inc nonAsciiCount
+
+    if (ru >= 0x1F600 and ru <= 0x1F64F) or
+       (ru >= 0x1F300 and ru <= 0x1F5FF) or
+       (ru >= 0x2600 and ru <= 0x26FF) or
+       (ru >= 0x2700 and ru <= 0x27BF) or
+       (ru >= 0x1F900 and ru <= 0x1F9FF) or
+       (ru >= 0x1F680 and ru <= 0x1F6FF) or
+       (ru >= 0x2B50 and ru <= 0x2B55):
+      hasEmoji = true
+
+    if (ru >= 0x4E00 and ru <= 0x9FFF) or
+       (ru >= 0x3400 and ru <= 0x4DBF) or
+       (ru >= 0x20000 and ru <= 0x2A6DF) or
+       (ru >= 0x3040 and ru <= 0x309F) or
+       (ru >= 0x30A0 and ru <= 0x30FF) or
+       (ru >= 0xAC00 and ru <= 0xD7AF) or
+       (ru >= 0x3100 and ru <= 0x312F) or
+       (ru >= 0x31F0 and ru <= 0x31FF):
+      hasCJK = true
+
+    if (ru >= 0x0600 and ru <= 0x06FF) or
+       (ru >= 0x0750 and ru <= 0x077F) or
+       (ru >= 0x0590 and ru <= 0x05FF) or
+       (ru >= 0xFB50 and ru <= 0xFDFF):
+      hasArabic = true
+
+    if hasCJK and nonAsciiCount >= 3:
+      break
+
+  if hasCJK: return fcCJK
+  if hasArabic: return fcArabic
+  if hasEmoji: return fcEmoji
+  return fcSansSerif
 
 proc getFontForText*(text: string, preferBold: bool = false): Font =
-  ## Get the best font handle for rendering the given text.
-  ## Analyzes text content and returns appropriate font for the script type.
-  ## For CJK text, returns CJK font if available.
-  ## For emoji text, returns emoji font if available.
-  ## Otherwise returns Inter Regular or Bold.
-  ##
-  ## Usage:
-  ##   drawText(vg, x, y, "Hello 世界", 14.0, color, getFontForText("Hello 世界"))
-  ##   let textWidth = measureText(vg, "Hello 世界", 14.0, getFontForText("Hello 世界"))
+  ## Get the best font handle for rendering the given text
+  let script = detectScript(text)
 
-  # Check if text contains CJK characters
-  if CJKFontId != NoFont and textNeedsCJKFont(text):
-    return CJKFontId
+  case script:
+  of fcCJK:
+    if gCJKFont != NoFont: return gCJKFont
+  of fcArabic:
+    if gDefaultFont != NoFont: return gDefaultFont
+  else:
+    discard
 
-  # Check if text contains emoji
-  if EmojiFontId != NoFont and textNeedsEmojiFont(text):
-    return EmojiFontId
+  # Check if text contains emoji (for Inter font fallback)
+  if gCJKFont != NoFont:
+    for r in text.runes:
+      let ru = r.int
+      if (ru >= 0x4E00 and ru <= 0x9FFF) or
+         (ru >= 0x3400 and ru <= 0x4DBF) or
+         (ru >= 0x3040 and ru <= 0x309F) or
+         (ru >= 0x30A0 and ru <= 0x30FF) or
+         (ru >= 0xAC00 and ru <= 0xD7AF):
+        return gCJKFont
 
-  # Return appropriate Inter variant for Latin text
   if preferBold:
     return InterFontHandles[ifBold]
   return InterFontHandles[ifRegular]
 
 proc getLatinFont*(preferBold: bool = false): Font =
-  ## Get the Latin font handle directly (Inter Regular or Bold).
-  ## Use this for formatted values like durations ("1.5s"), file sizes ("1.2 MB"),
-  ## or timestamps that are guaranteed to contain only Latin characters.
-  ## For user-facing text that may contain CJK or emoji, use getFontForText instead.
-  ##
-  ## Usage:
-  ##   let font = getLatinFont(preferBold=false)  # Pre-compute once before a loop
-  ##   drawText(vg, x, y, durationStr, 12.0, color, font)
+  ## Get the Latin font handle directly (Inter Regular or Bold)
   if preferBold:
     return InterFontHandles[ifBold]
   return InterFontHandles[ifRegular]
+
+proc getDefaultFont*(): Font =
+  if gDefaultFont != NoFont: return gDefaultFont
+  return InterFontHandles[ifRegular]
+
+proc getMonospaceFont*(): Font =
+  if gMonospaceFont != NoFont: return gMonospaceFont
+  return getDefaultFont()
+
+proc hasFontLoaded*(): bool =
+  gFonts.len > 0 or InterFontHandles[ifRegular] != NoFont
