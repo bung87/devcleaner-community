@@ -103,6 +103,44 @@ proc showFullDiskAccessDialog*() =
   
   alert.release()
 
+proc hasDocumentsAccess*(): bool =
+  ## Check if the app has access to Documents folder
+  ## Returns true if access is granted
+  when not defined(macosx):
+    return true
+  
+  let documentsDir = getHomeDir() / "Documents"
+  if not dirExists(documentsDir):
+    return true  # If Documents doesn't exist, no need for permission
+  
+  try:
+    # Try to list the directory - this will fail without permission
+    for kind, path in walkDir(documentsDir):
+      discard
+    return true
+  except CatchableError:
+    return false
+
+proc showDocumentsAccessDialog*(): bool =
+  ## Show a dialog asking the user to grant Documents folder access
+  ## Returns true if user clicked "Authorize", false if "Cancel"
+  when not defined(macosx):
+    return true
+  
+  let alert = NSAlert.alloc().init()
+  if alert == nil:
+    return false
+  
+  alert.setMessageText(@"Documents Access Required")
+  alert.setInformativeText(@"Mac Dev Cleaner needs access to your Documents folder to scan for development cache files. Please authorize access when prompted.")
+  alert.addButtonWithTitle(@"Authorize")
+  alert.addButtonWithTitle(@"Cancel")
+  
+  let response = alert.runModal()
+  alert.release()
+  
+  return response == NSAlertFirstButtonReturn
+
 proc requestTCCAccess*() =
   ## Request TCC access for Documents folder
   ## Accesses the directory to trigger the system permission dialog

@@ -1066,13 +1066,21 @@ proc run*(ui: UI) =
 
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
+  
+  # Check Documents access permission first (macOS only)
+  when defined(macosx):
+    if not hasDocumentsAccess():
+      # Show authorization dialog
+      if not showDocumentsAccessDialog():
+        # User cancelled, don't start scanning
+        return
+      # User clicked Authorize, trigger the permission dialog
+      # But don't start scanning yet - wait for next scan button click
+      requestTCCAccess()
+      return
+  
   setAppState(asScanning)
   ui.showEmptyState = false  # Clear empty state message
-  
-  # Request TCC access upfront to avoid multiple permission dialogs from threads
-  # Once permission is granted, all subsequent accesses won't trigger dialogs
-  when defined(macosx):
-    requestTCCAccess()
   
   ui.pendingScans.clear()
   
