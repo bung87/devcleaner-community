@@ -1070,6 +1070,11 @@ proc scanAll*(ui: UI) =
   # Note: First launch folder selection is now handled in main() before GLFW window creation
   # This avoids conflicts between NSOpenPanel and GLFW's event loop
   
+  # Pre-check Documents access on macOS before starting threads
+  # This prevents multiple TCC prompts from different scan threads
+  when defined(macosx):
+    preflightDocumentsAccess()  # Trigger TCC dialog once in main thread
+  
   setAppState(asScanning)
   ui.showEmptyState = false  # Clear empty state message
   

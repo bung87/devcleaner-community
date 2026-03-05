@@ -24,7 +24,7 @@ fi
 # --deep signs all nested binaries
 # --options runtime enables Hardened Runtime (recommended even for ad-hoc)
 codesign --force --options runtime --deep --sign - \
-    --entitlements "app_no_sandbox.entitlements" \
+    --entitlements "app.entitlements" \
     "build/macos/Release/DevCleaner.app"
 
 echo "Build complete: build/macos/Release/DevCleaner.app"

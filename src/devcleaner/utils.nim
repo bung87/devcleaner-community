@@ -66,9 +66,29 @@ proc setupPath*() =
   ## macOS .apps don't inherit the user's shell PATH
   when defined(macosx):
     let currentPath = getEnv("PATH")
-    if currentPath.len == 0 or not currentPath.contains("/usr/local/bin"):
-      # Set a reasonable default PATH that includes common locations
-      let defaultPath = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/opt/local/bin"
+    let home = getHomeDir()
+    # Check if PATH needs updating (missing common bin directories)
+    let needsUpdate = currentPath.len == 0 or 
+                      (not currentPath.contains("/usr/local/bin") and 
+                       not currentPath.contains("/opt/homebrew/bin"))
+    if needsUpdate:
+      # Extended PATH including common development tool installation locations
+      let defaultPath = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/local/bin:" & 
+                        home & "/.local/bin:" &                    # pip user install
+                        home & "/.volta/bin:" &                     # Volta (Node.js version manager)
+                        home & "/.nimble/bin:" &                    # Nimble
+                        home & "/.cargo/bin:" &                     # Cargo (Rust)
+                        home & "/.rbenv/shims:" &                   # rbenv (Ruby)
+                        home & "/.rvm/bin:" &                       # RVM (Ruby)
+                        home & "/.pyenv/shims:" &                   # pyenv (Python)
+                        home & "/.nvm/versions/node/current/bin:" & # NVM default
+                        home & "/.yarn/bin:" &                      # Yarn
+                        home & "/.pnpm:" &                          # pnpm
+                        "/opt/local/bin:" &                         # MacPorts
+                        "/usr/local/opt/node@18/bin:" &             # Homebrew Node
+                        "/usr/local/opt/node@16/bin:" &             # Homebrew Node LTS
+                        "/usr/local/opt/python@3.11/bin:" &         # Homebrew Python
+                        "/usr/local/opt/ruby/bin"                   # Homebrew Ruby
       if currentPath.len > 0:
         putEnv("PATH", currentPath & ":" & defaultPath)
       else:

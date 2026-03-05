@@ -148,3 +148,19 @@ proc requestTCCAccess*() =
       discard getFileInfo(documentsDir)
     except:
       discard
+
+proc preflightDocumentsAccess*() =
+  ## Pre-flight check for Documents access
+  ## Call this once from main thread before starting scan threads
+  ## to avoid multiple TCC prompts
+  when defined(macosx):
+    let documentsDir = getHomeDir() / "Documents"
+    if dirExists(documentsDir):
+      try:
+        # Try to list directory - this will trigger TCC dialog if needed
+        # but only once per app launch
+        for kind, path in walkDir(documentsDir):
+          discard
+      except CatchableError:
+        # Access denied - threads will handle this gracefully
+        discard

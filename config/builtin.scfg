@@ -62,7 +62,7 @@ project maven {
 }
 
 project node {
-    bin npm
+    bin node
     search {
         type recursive
         base "~"
@@ -134,7 +134,6 @@ project nim {
 }
 
 project nimble {
-    bin nimble
     search {
         type static
         dirs "~/.nimble/pkgs" "~/.nimble/pkgcache"
@@ -142,7 +141,6 @@ project nimble {
 }
 
 project choosenim {
-    bin choosenim
     search {
         type static
         dirs "~/.choosenim/downloads"
@@ -150,7 +148,6 @@ project choosenim {
 }
 
 project yarn {
-    bin yarn
     search {
         type static
         dirs "~/Library/Caches/Yarn"
@@ -183,7 +180,6 @@ project ruby {
 }
 
 project bundler {
-    bin bundle
     search {
         type static
         dirs "~/.bundle/cache"
@@ -203,7 +199,6 @@ project go {
 }
 
 project cargo-cache {
-    bin cargo
     search {
         type static
         dirs "~/.cargo/registry/cache" "~/.cargo/git/checkouts"
@@ -211,7 +206,6 @@ project cargo-cache {
 }
 
 project docker {
-    bin docker
     search {
         type static
         dirs "~/.docker/buildx"
@@ -219,7 +213,6 @@ project docker {
 }
 
 project homebrew {
-    bin brew
     search {
         type static
         dirs "~/Library/Caches/Homebrew"
@@ -227,7 +220,6 @@ project homebrew {
 }
 
 project npm {
-    bin npm
     search {
         type static
         dirs "~/.npm"
@@ -235,7 +227,6 @@ project npm {
 }
 
 project pip {
-    bin pip
     search {
         type static
         dirs "~/Library/Caches/pip" "~/.cache/pip"
@@ -255,7 +246,6 @@ project cmake {
 }
 
 project xcode {
-    bin xcodebuild
     search {
         type static
         dirs "~/Library/Developer/Xcode/DerivedData" "~/Library/Developer/Xcode/Archives"
@@ -263,7 +253,6 @@ project xcode {
 }
 
 project nvm {
-    bin nvm
     search {
         type static
         dirs "~/.nvm/.cache"
@@ -271,7 +260,6 @@ project nvm {
 }
 
 project pyenv {
-    bin pyenv
     search {
         type static
         dirs "~/.pyenv/cache"
@@ -279,7 +267,6 @@ project pyenv {
 }
 
 project vscode {
-    bin code
     search {
         type static
         dirs "~/Library/Application Support/Code/Cache" "~/Library/Application Support/Code/CachedData"
@@ -374,7 +361,6 @@ system macos {
 }
 
 project deno {
-    bin deno
     search {
         type static
         dirs "~/Library/Caches/deno"
@@ -382,7 +368,6 @@ project deno {
 }
 
 project pnpm {
-    bin pnpm
     search {
         type static
         dirs "~/.pnpm-store"
@@ -404,7 +389,6 @@ project android-sdk {
 }
 
 project bazel {
-    bin bazel
     search {
         type static
         dirs "~/.cache/bazel"
