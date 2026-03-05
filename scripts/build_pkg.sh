@@ -1,18 +1,21 @@
 #!/bin/bash
 
 # ============================================================================
-# CERTIFICATE REQUIREMENTS:
+# RELEASE BUILD SCRIPT (for distribution outside App Store)
 # ============================================================================
-# For DIRECT DISTRIBUTION (outside App Store) - Current setup:
-#   - Developer ID Application: Sign the app
-#   - Developer ID Installer: Sign the installer package
+# USAGE:
+#   export SIGNING_IDENTITY="Developer ID Application: Your Name (TEAM_ID)"
+#   export INSTALLER_SIGNING_IDENTITY="Developer ID Installer: Your Name (TEAM_ID)"
+#   ./scripts/build_pkg.sh
 #
-# For MAC APP STORE submission:
-#   - "3rd Party Mac Developer Application": Sign the app
-#   - "3rd Party Mac Developer Installer": Sign the installer package
-#   Create these at: https://developer.apple.com/account/resources/certificates/list
-#   - Mac App Distribution (for application)
-#   - Mac Installer Distribution (for installer)
+# CODESIGN OPTIONS:
+#   --force: Replace any existing signature
+#   --options runtime: Enable Hardened Runtime (required for notarization)
+#   --deep: Sign all nested binaries and frameworks
+#   --sign: Specify the signing identity
+#   --entitlements: Apply entitlements from plist file
+#
+# NOTE: This script is for direct distribution, NOT App Store
 # ============================================================================
 
 # Sign the app with entitlements first (required for App Sandbox)
