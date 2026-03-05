@@ -300,8 +300,12 @@ proc handleStaticScanMessage*(ui: UI, msg: Message) =
           projectDescription: msg.projectDescription
         ))
         break
-  of mkScan, mkCleanDone:
+  of mkScan:
     discard
+  of mkCleanDone:
+    # Play trash sound when batch clean completes
+    when defined(macosx):
+      playTrashSound()
 
 proc newUI*(width, height: int32): UI =
   ## Create a new UI instance with GLFW window and NanoVG context
