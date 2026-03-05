@@ -78,6 +78,7 @@ const
   ExpandAnimationSpeed* = 0.15
   InfoDialogAnimSpeed* = 0.1
   ConfirmDialogAnimSpeed* = 0.15
+  AboutDialogAnimSpeed* = 0.1
   InactiveFadeThreshold* = -900.0
   FadeInactiveValue* = -999.0
 
