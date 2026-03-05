@@ -2,13 +2,10 @@
 ## Provides reusable UI widget drawing functions using NanoVG
 ## All functions take NVGContext as first parameter for easy composition
 
-import std/strutils
 import nanovg, nanovg/wrapper as nvgWrapper
-import pixie except Color
 import ./theme
 import ./ui_constants
 import ./rendering
-import ./filesize
 import ./fonts
 
 export nanovg.Color

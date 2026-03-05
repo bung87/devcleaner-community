@@ -1,4 +1,5 @@
 import std/[times, sets, os, strutils]
+import std/[times, sets, os, strutils]
 import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets]
 import chronicles
 import pixie except Color
@@ -6,7 +7,6 @@ import nanovg
 import ./glfw_nanovg
 import ./rendering
 import ./icons
-import ./ui_widgets
 
 type
   Window* = glfw_nanovg.GNVGWindow
