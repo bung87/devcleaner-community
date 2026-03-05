@@ -159,7 +159,7 @@ project yarn {
 
 
 project python {
-    bins python python3
+    bin python python3
     search {
         type recursive
         base "~"
@@ -363,10 +363,6 @@ system ios {
     search {
         type static
         dirs "~/Library/Developer/Xcode/iOS DeviceSupport" "~/Library/Developer/Xcode/DerivedData"
-        dynamic {
-            base "~/Library/Application Support/iPhone Simulator/"
-            subdir tmp
-        }
     }
 }
 
@@ -374,10 +370,6 @@ system macos {
     search {
         type static
         dirs "~/Library/Developer/CoreSimulator/Caches" "~/Library/Caches/com.apple.dt.Xcode"
-        dynamic {
-            base "~/Library/Containers/"
-            pattern "*/Data/Library/Caches"
-        }
     }
 }
 

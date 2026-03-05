@@ -8,7 +8,7 @@ proc main() =
   let logDir = getHomeDir() / "Library" / "Logs" / AppName
   createDir(logDir)
   let logFile = logDir / "mac_dev_cleaner.log"
-  assert defaultChroniclesStream.output.open(logFile, fmAppend)
+  doAssert defaultChroniclesStream.output.open(logFile, fmAppend)
 
   # Setup PATH before anything else
   setupPath()

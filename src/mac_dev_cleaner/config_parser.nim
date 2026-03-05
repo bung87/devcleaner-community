@@ -17,31 +17,10 @@ proc parseSearchType(s: string): SearchType =
   of "regex": stRegex
   else: stStatic
 
-proc parseDynamicDir(directive: Directive): DynamicDir =
-  var base = ""
-  var subdir: Option[string] = none(string)
-  var pattern: Option[string] = none(string)
-
-  for child in directive.children:
-    case child.name
-    of "base":
-      if child.params.len > 0:
-        base = child.params[0]
-    of "subdir":
-      if child.params.len > 0:
-        subdir = some(child.params[0])
-    of "pattern":
-      if child.params.len > 0:
-        pattern = some(child.params[0])
-    else: discard
-
-  result = DynamicDir(base: base, subdir: subdir, pattern: pattern)
-
 proc parseSearchConfigStatic(directive: Directive): SearchConfig =
   var base = ""
   var skipDirs: seq[string] = @[]
   var staticDirs: seq[string] = @[]
-  var dynamicDirs: seq[DynamicDir] = @[]
 
   for child in directive.children:
     case child.name
@@ -53,8 +32,6 @@ proc parseSearchConfigStatic(directive: Directive): SearchConfig =
     of "skip_dirs":
       for param in child.params:
         skipDirs.add(expandTilde(param))
-    of "dynamic":
-      dynamicDirs.add(parseDynamicDir(child))
     else: discard
 
   result = SearchConfig(
@@ -62,8 +39,7 @@ proc parseSearchConfigStatic(directive: Directive): SearchConfig =
     searchType: stStatic,
     base: base,
     skipDirs: skipDirs,
-    staticDirs: staticDirs,
-    dynamicDirs: dynamicDirs
+    staticDirs: staticDirs
   )
 
 proc parseSearchConfigRecursive(directive: Directive): SearchConfig =
@@ -168,11 +144,12 @@ proc parseTaskConfig(directive: Directive, configType: ConfigType = ctProject): 
       if child.params.len > 0:
         result.tool = child.params[0]
     of "bin":
+      # Single binary
       if child.params.len > 0:
-        result.bin = child.params[0]
+        result.bin.add(child.params[0])
     of "bins":
       # Multiple binaries - any match will show the app
-      result.bins = child.params
+      result.bin = child.params
     of "search":
       result.search = some(parseSearchConfig(child))
     else: discard

@@ -2,6 +2,7 @@
 ## Provides macOS-specific functionality using Darwin bindings
 
 import std/os
+import chronicles
 import darwin/objc/runtime
 import darwin/[app_kit, foundation]
 
@@ -37,36 +38,48 @@ proc hasFullDiskAccess*(): bool =
   ## We detect this by trying to access a protected file
   ## Returns true if access is granted or not needed
   when not defined(macosx):
+    debug "FDA Check: Not macOS, returning true"
     return true
   
   # Try to open a file in a protected location
   # Using Safari's directory as a test case
   let testPath = getHomeDir() / "Library" / "Safari" / "Bookmarks.plist"
+  debug "FDA Check: Test path", path = testPath
   
   # If the file doesn't exist, try another location
   if not fileExists(testPath):
+    debug "FDA Check: Bookmarks.plist not found"
     # Try to list the Safari directory itself
     let safariDir = getHomeDir() / "Library" / "Safari"
-    if dirExists(safariDir):
+    let dirExists = dirExists(safariDir)
+    debug "FDA Check: Safari dir status", path = safariDir, exists = dirExists
+    if dirExists:
       # Directory exists but we might not have access
       # Try to walk it - this will fail without FDA
       try:
+        var count = 0
         for kind, path in walkDir(safariDir):
-          discard
+          count.inc
+        debug "FDA Check: Successfully walked Safari dir", entries = count
         return true
-      except CatchableError:
+      except CatchableError as e:
+        debug "FDA Check: Failed to walk Safari dir", error = e.msg
         return false
     else:
       # Safari directory doesn't exist, assume we have access
       # (user might not use Safari)
+      debug "FDA Check: Safari dir not found, assuming access granted"
       return true
   
   # Try to open the file - this will fail without FDA
+  debug "FDA Check: Trying to open Bookmarks.plist"
   try:
     let f = open(testPath, fmRead)
     f.close()
+    debug "FDA Check: Successfully opened Bookmarks.plist"
     return true
-  except CatchableError:
+  except CatchableError as e:
+    debug "FDA Check: Failed to open Bookmarks.plist", error = e.msg
     return false
 
 proc showFullDiskAccessDialog*() =

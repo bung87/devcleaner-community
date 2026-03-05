@@ -67,6 +67,7 @@ type
     scale: float32
     iconSize: int32
     lastCursorWasHand: bool
+    showEmptyState*: bool  # Show "Nothing found" message in center of list
 
 # Helper template to access current app state
 template appState(ui: UI): AppState = getAppState()
@@ -171,14 +172,17 @@ proc initTasks(ui: UI) =
       if state.status == tsDone:
         case state.taskType
         of ttScan:
+          info "onTaskState received", app = state.name, total = state.total
           var needFadeOut: seq[int] = @[]  # Collect indices of apps to fade out
           for i, app in ui.apps:
             if app.name == state.name:
               ui.apps[i].duration = state.duration
               if state.total == 0:
+                info "Setting status to Nothing found", app = state.name
                 ui.apps[i].status = "Nothing found"
                 needFadeOut.add(i)
               else:
+                info "Setting status to size", app = state.name, size = fileSizeHumanReadable(state.total)
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
               break
 
@@ -192,6 +196,13 @@ proc initTasks(ui: UI) =
           ui.pendingScans.excl(state.name)
           if ui.pendingScans.len == 0 and ui.appState == asScanning:
             setAppState(asClean)
+            # Check if all apps have "Nothing found" status
+            var allEmpty = true
+            for app in ui.apps:
+              if app.status != "Nothing found":
+                allEmpty = false
+                break
+            ui.showEmptyState = allEmpty
         of ttClean:
           for i, app in ui.apps:
             if app.name == state.name:
@@ -210,6 +221,7 @@ when defined(macosx):
   
   proc toolbarScanCallback() {.cdecl.} =
     if gUIInstance != nil and getAppState() == asScan:
+      gUIInstance.showEmptyState = false  # Clear empty state message
       gUIInstance.scanAll()
   
   proc toolbarCleanCallback() {.cdecl.} =
@@ -583,6 +595,16 @@ proc drawAppList(ui: UI) =
 
   # Restore scissor
   win.vg.restore()
+
+  # Draw "Nothing found" message in center of list when all apps have no results
+  if ui.showEmptyState:
+    let emptyText = "Nothing found"
+    let emptyFont = getFontForText(emptyText, preferBold=false)
+    let textSize = 16.0 * s
+    let textWidth = measureText(win.vg, emptyText, textSize, emptyFont)
+    let textX = (w - textWidth) / 2
+    let textY = listContentStart + listContentHeight / 2
+    drawText(win.vg, textX, textY, emptyText, textSize, ui.theme.textMuted, emptyFont)
 
   if totalContentHeight > listContentHeight:
     let scrollbarWidth = ScrollbarWidth * s
@@ -991,6 +1013,7 @@ proc run*(ui: UI) =
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
   setAppState(asScanning)
+  ui.showEmptyState = false  # Clear empty state message
   ui.pendingScans.clear()
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:

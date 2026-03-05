@@ -1,6 +1,6 @@
 import std/[os, strutils, options, times, pathnorm]
 import nregex, chronicles
-import ./[types, config_parser, task, utils, constants]
+import ./[types, config_parser, task, utils, constants, filesize]
 
 proc getLastAccessedTime(dir: string): string =
   ## Get formatted last accessed time for a directory
@@ -162,33 +162,6 @@ proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) 
     if dirExists(expanded):
       onFound(expanded)
 
-  for dyn in config.dynamicDirs:
-    let base = normalizePath(expandTilde(dyn.base))
-    if base in config.skipDirs:
-      continue
-    if not dirExists(base):
-      continue
-
-    try:
-      for kind, path in walkDir(base):
-        if kind == pcDir:
-          let normalizedPath = normalizePath(expandTilde(path))
-          if normalizedPath in config.skipDirs:
-            continue
-          if dyn.subdir.isSome:
-            let subdirPath = normalizedPath / dyn.subdir.get()
-            if dirExists(subdirPath):
-              onFound(subdirPath)
-          elif dyn.pattern.isSome:
-            let pattern = re(dyn.pattern.get())
-            var m: RegexMatch
-            if nregex.find(normalizedPath, pattern, m):
-              onFound(normalizedPath)
-          else:
-            onFound(normalizedPath)
-    except CatchableError:
-      error "Failed to walk dynamic directory", base = base
-
 type
   ScanContext = object
     total: int64
@@ -295,7 +268,7 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
       config.search = some(searchConfig)
 
     total = scanProject(config, resultChannel)
-    info "Scan complete"
+    info "Scan complete", app = appName, total = fileSizeHumanReadable(total)
   except CatchableError:
     debug "Scan failed"
   finally:

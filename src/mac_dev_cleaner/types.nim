@@ -6,11 +6,6 @@ type
     stRecursive
     stRegex
 
-  DynamicDir* = object
-    base*: string
-    subdir*: Option[string]
-    pattern*: Option[string]
-
   SearchConfig* = object
     searchType*: SearchType
     base*: string
@@ -18,7 +13,6 @@ type
     case kind*: SearchType
     of stStatic:
       staticDirs*: seq[string]
-      dynamicDirs*: seq[DynamicDir]
     of stRecursive:
       recursiveTargets*: seq[string]
       recursiveMarkers*: seq[string]
@@ -36,8 +30,7 @@ type
     configType*: ConfigType
     name*: string
     tool*: string
-    bin*: string
-    bins*: seq[string]  # Multiple binaries to check (any match will show the app)
+    bin*: seq[string]  # Binaries to check (any match will show the app)
     search*: Option[SearchConfig]
 
 proc newTaskConfig*(name: string, configType: ConfigType = ctProject): TaskConfig =

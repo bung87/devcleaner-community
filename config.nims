@@ -19,7 +19,7 @@ when defined(macosx):
 
 
 # Set log level to INFO to capture scan results (debug is too verbose)
-# switch("define", "chronicles_log_level=INFO")
+switch("define", "chronicles_log_level=INFO")
 
 # Use textlines format for human-readable output
 # Note: The actual log file path is set at runtime in initApp() to:

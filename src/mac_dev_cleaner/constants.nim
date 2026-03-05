@@ -17,39 +17,13 @@ const BuiltinConfigContent* = staticRead(BuiltinConfigFile)
 
 const SkipDirs* = [
   "~/Downloads",
-  # System cache - System-wide cache shared by all users (avoid)
-  "/Library/Caches/",
-  # System logs - Diagnostic reports (keep for debugging)
-  "/Library/logs/DiagnosticReports",
-  "/Library/logs/CrashReporter",
-  # System logs - Various system services (avoid touching)
-  "/var/log/displaypolicy",
-  "/var/log/powermanagement",
-  "/var/log/asl",
-  "/var/log/DiagnosticMessages",
-  "/var/log/Bluetooth",
-  "/var/log/cups",
-  "/var/log/com.apple.wifivelocity",
-  # User data - iCloud (never touch)
-  "~/Library/Mobile Documents",
-  "~/Applications",
-  "/Applications",
-  # App containers - Reminders (avoid)
-  "~/Library/Containers/com.apple.reminders",
-  "~/Library/Containers/com.apple.calendar",
-  "~/Library/Containers/com.apple.photolibrary",
-  "~/Library/Containers",
-  "~/Library/Group Containers",
-  "~/Library/Calendars",
-  "~/Library/Reminders",
-  "~/Pictures",
-  "~/Pictures/Photos Library.photoslibrary",
   # System directories - avoid touching entirely
+  "/Library",  # System-wide cache, logs, and app data
   "/var/log",  # Unix-level system logs (kernel, system services)
   "/private/var/folders",  # macOS temp/sandbox cache (auto-managed)
-  "/Library/logs",  # System application logs
-  # User preferences - small settings files (not cache)
-  "~/Library/Preferences",
-  "~/Library/Caches",
-  "~/Library/Application Support",
+  # User directories
+  "~/Library",  # User app data, preferences, caches
+  "~/Applications",
+  "/Applications",
+  "~/Pictures"
 ]

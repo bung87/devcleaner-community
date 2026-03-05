@@ -12,17 +12,10 @@ proc shouldShowDirective*(config: TaskConfig): bool =
   of ctProject:
     # Project directives: show if any bin exists (when specified)
     if config.bin.len > 0:
-      let exePath = findExe(config.bin)
-      if exePath.len == 0:
-        debug "Binary not found", bin = config.bin
-      return exePath.len > 0
-
-    # Check multiple bins - show if any exists
-    if config.bins.len > 0:
-      for bin in config.bins:
-        if findExe(bin).len > 0:
+      for b in config.bin:
+        if findExe(b).len > 0:
           return true
-      debug "No binaries found", bins = config.bins
+      debug "No binaries found", bin = config.bin
       return false
 
     # No bin specified - check search configuration
@@ -31,15 +24,9 @@ proc shouldShowDirective*(config: TaskConfig): bool =
 
       # For static searches, check if any static directory exists
       if searchConfig.searchType == stStatic:
-        # Check static dirs
         for dir in searchConfig.staticDirs:
           let expanded = expandTilde(dir)
           if dirExists(expanded):
-            return true
-        # Check dynamic dirs
-        for dyn in searchConfig.dynamicDirs:
-          let base = expandTilde(dyn.base)
-          if dirExists(base):
             return true
         return false
 

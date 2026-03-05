@@ -35,7 +35,6 @@ suite "Mac Config Scan Tests":
     echo "Search config:"
     echo "  type: ", search.searchType
     echo "  staticDirs: ", search.staticDirs
-    echo "  dynamicDirs: ", search.dynamicDirs
 
   test "Scan mac system caches":
     let configs = loadConfigFile(builtinConfigPath)
