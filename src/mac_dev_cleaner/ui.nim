@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils]
-import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state_machine]
+import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets]
 import chronicles
 import pixie except Color
 import nanovg
@@ -28,66 +28,121 @@ type
     cachedMaxPathWidth: float32
     cacheVersion: int  # Incremented when cache changes to trigger recalculation
 
-  # Info dialog for showing project description
-  InfoDialog = object
-    sm: DialogStateMachine
-    btnHover: bool       # Is mouse hovering over button
-    btnPressed: bool     # Is mouse button pressed
-    projectPath: string
-    description: string
+  ButtonState* = enum bsNormal, bsHover, bsPressed
+  DialogState* = enum dsHidden, dsOpening, dsVisible, dsClosing
 
-  # Confirmation dialog for trash actions
-  ConfirmDialog = object
-    sm: DialogStateMachine
-    btnHover: bool       # Is mouse hovering over any button
-    btnPressed: bool     # Is mouse button pressed
-    btnTarget: int       # 0=none, 1=confirm(primary), 2=cancel(secondary)
-    title: string
-    message: string
-    itemPath: string
-    itemSize: int64
-    appIndex: int
-    pathIndex: int
-    onConfirm: proc()  # Callback when confirmed
-
-  ButtonState* = enum
-    bsNormal
-    bsHover
-    bsPressed
+  Dialog* = object
+    state*: DialogState
+    anim*: float32
+    title*: string
+    # Button layout (set during draw) - tuples are (x, y, w, h)
+    primaryBtn*: tuple[x, y, w, h: float32]
+    secondaryBtn*: tuple[x, y, w, h: float32]
+    hasSecondary*: bool
+    # Hover state
+    hoverPrimary*, hoverSecondary*: bool
+    # Click tracking
+    clickedPrimary*: bool
+    # Content
+    projectPath*, description*: string  # For info dialog
+    message*: string  # For confirm dialog
+    itemPath*: string
+    itemSize*: int64
+    appIndex*, pathIndex*: int  # -1 for "clean all"
 
   UI* = ref object
     window*: Window
-    appStateMachine*: AppStateMachine
     apps: seq[AppEntry]
-    pendingScans: HashSet[string]  # Track apps currently being scanned
+    pendingScans: HashSet[string]
     diskInfo: DiskInfo
     scrollOffset: float32
     onScan*, onClean*: proc()
     buttonState: ButtonState
-    mouseX, mouseY: float32
-    hoverTrashIndex: int  # -1 means no hover, otherwise index of app
-    hoverArrowIndex: int  # -1 means no hover
-    hoverInfoPathIndex: int  # Index of the path item being hovered for info (-1 if none)
-    hoverInfoAppIndex: int  # Index of the app being hovered for info (-1 if none)
-    hoverTrashPathIndex: int  # Index of the path item for trash (-1 if none)
-    hoverTrashAppIndex: int  # Index of the app for trash (-1 if none)
-    aboutDialog: DialogStateMachine
-    infoDialog: InfoDialog  # Dialog for showing project description
-    confirmDialog: ConfirmDialog  # Dialog for trash confirmation
+    hoverTrashIndex, hoverArrowIndex: int
+    hoverInfoPathIndex, hoverInfoAppIndex: int
+    hoverTrashPathIndex, hoverTrashAppIndex: int
+    infoDialog*, confirmDialog*: Dialog
     appVersion: string
-    fbWidth: int32       # Framebuffer width (actual pixels for Retina)
-    fbHeight: int32      # Framebuffer height (actual pixels for Retina)
+    fbWidth, fbHeight: int32
     scale: float32
     iconSize: int32
-    diskIcon: nanovg.Image  # Disk icon image
-    lastCursorWasHand: bool  # Track last cursor state to avoid redundant cursor calls
+    diskIcon: nanovg.Image
+    lastCursorWasHand: bool
 
 # Helper template to access current app state
-template appState(ui: UI): AppState = ui.appStateMachine.getState
+template appState(ui: UI): AppState = getAppState()
 
-# Helper template to check if any dialog is open
-template isAnyDialogOpen(ui: UI): bool = 
-  not ui.infoDialog.sm.isDialogHidden or not ui.confirmDialog.sm.isDialogHidden
+#==============================================================================
+# Dialog Methods
+#==============================================================================
+
+proc showDialog*(d: var Dialog) =
+  d.state = dsOpening
+  d.anim = 0.0
+
+proc close*(d: var Dialog) =
+  d.state = dsClosing
+
+proc isVisible*(d: Dialog): bool =
+  d.state in [dsOpening, dsVisible, dsClosing] and d.anim > 0
+
+proc update*(d: var Dialog, speed: float32): tuple[shouldDraw: bool, anim: float32] =
+  case d.state
+  of dsHidden:
+    result = (false, 0.0)
+  of dsOpening:
+    d.anim = min(1.0, d.anim + speed)
+    if d.anim >= 1.0:
+      d.state = dsVisible
+    result = (true, d.anim)
+  of dsVisible:
+    result = (true, 1.0)
+  of dsClosing:
+    d.anim = max(0.0, d.anim - speed)
+    if d.anim <= 0.0:
+      d.state = dsHidden
+    result = (d.anim > 0, d.anim)
+
+type
+  DialogInputResult* = enum dirNone, dirHoverBtn, dirClickBtn, dirClickOut
+  DialogBounds* = object
+    x*, y*, w*, h*: float32
+
+proc handleInput*(d: var Dialog, mx, my: float32, mouseReleased: bool, bounds: DialogBounds): DialogInputResult =
+  ## Handle dialog input - update hover state and return interaction result
+  if d.state in [dsHidden]:
+    return dirNone
+  
+  # Update hover state for buttons
+  let pb = d.primaryBtn
+  d.hoverPrimary = mx >= pb.x and mx <= pb.x + pb.w and my >= pb.y and my <= pb.y + pb.h
+  
+  if d.hasSecondary:
+    let sb = d.secondaryBtn
+    d.hoverSecondary = mx >= sb.x and mx <= sb.x + sb.w and my >= sb.y and my <= sb.y + sb.h
+  else:
+    d.hoverSecondary = false
+  
+  let overBtn = d.hoverPrimary or d.hoverSecondary
+  
+  if mouseReleased:
+    if overBtn:
+      d.clickedPrimary = d.hoverPrimary
+      d.state = dsClosing
+      return dirClickBtn
+    
+    # Check if clicked outside dialog
+    let overDialog = mx >= bounds.x and mx <= bounds.x + bounds.w and my >= bounds.y and my <= bounds.y + bounds.h
+    if not overDialog:
+      d.state = dsClosing
+      return dirClickOut
+  
+  if overBtn:
+    return dirHoverBtn
+  
+  return dirNone
+
+proc clickedPrimary*(d: Dialog): bool = d.clickedPrimary
 
 # Forward declarations
 proc draw*(ui: UI)
@@ -137,7 +192,7 @@ proc initTasks(ui: UI) =
           # Remove from pending scans and update button if all done
           ui.pendingScans.excl(state.name)
           if ui.pendingScans.len == 0 and ui.appState == asScanning:
-            ui.appStateMachine.sendEvent(aseScanComplete)
+            setAppState(asClean)
         of ttClean:
           for i, app in ui.apps:
             if app.name == state.name:
@@ -155,14 +210,15 @@ when defined(macosx):
   var gUIInstance: UI = nil
   
   proc toolbarScanCallback() {.cdecl.} =
-    if gUIInstance != nil and gUIInstance.appState == asScan:
+    if gUIInstance != nil and getAppState() == asScan:
       gUIInstance.scanAll()
   
   proc toolbarCleanCallback() {.cdecl.} =
-    debug "Toolbar clean callback triggered", appState = gUIInstance.appState
+    let state = getAppState()
+    debug "Toolbar clean callback triggered", appState = state
     assert gUIInstance != nil, "gUIInstance should not be nil during toolbar callback"
-    if gUIInstance.appState != asClean:
-      debug "Clean callback ignored - not in clean state", state = gUIInstance.appState
+    if state != asClean:
+      debug "Clean callback ignored - not in clean state", state = state
       return
     
     # Calculate total size to clean
@@ -188,7 +244,7 @@ when defined(macosx):
     gUIInstance.confirmDialog.itemSize = totalSize
     gUIInstance.confirmDialog.appIndex = -1  # -1 indicates all apps
     gUIInstance.confirmDialog.pathIndex = -1  # -1 indicates full clean
-    gUIInstance.confirmDialog.sm.sendDialogEvent(deShow)
+    gUIInstance.confirmDialog.showDialog()
     gUIInstance.window.mouseReleased = false  # Consume event
 
 proc newUI*(width, height: int32): UI =
@@ -208,13 +264,9 @@ proc newUI*(width, height: int32): UI =
     lastCursorWasHand: false
   )
 
-  # Initialize app state machine
-  result.appStateMachine.initAppStateMachine()
-
-  # Initialize dialog state machines
-  result.aboutDialog.initDialogStateMachine()
-  result.infoDialog.sm.initDialogStateMachine()
-  result.confirmDialog.sm.initDialogStateMachine()
+  # Initialize dialogs
+  result.infoDialog = Dialog(state: dsHidden)
+  result.confirmDialog = Dialog(state: dsHidden, hasSecondary: true)
 
   # Create window using glfw_nanovg wrapper
   result.window = glfw_nanovg.createWindow(width, height, AppName, resizable = true)
@@ -554,147 +606,95 @@ proc drawAppList(ui: UI) =
     drawRoundedRect(win.vg, scrollbarX, scrollbarY, scrollbarWidth, scrollbarHeight, scrollbarWidth / 2,
                     ui.theme.textMuted.withAlpha(ScrollbarThumbAlpha))
 
-proc drawInfoDialog(ui: UI) =
-  let win = ui.window
-  let w = ui.fbWidth.float32
-  let h = ui.fbHeight.float32
-  let s = ui.scale
 
-  # Update state machine and get animation/draw info
-  let (shouldDraw, anim) = ui.infoDialog.sm.update(InfoDialogAnimSpeed)
+proc drawInfoDialog(ui: UI) =
+  let s = ui.scale
+  let w = ui.fbWidth.float32
+  let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
+  
+  let (shouldDraw, anim) = ui.infoDialog.update(InfoDialogAnimSpeed)
   if not shouldDraw:
     return
-
-  let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
-  let dialogH = InfoDialogHeight * s
-  let dialogX = (w - dialogW) / 2
-  let dialogY = (h - dialogH) / 2
-  let bgAlpha = anim
-
-  let btnW = InfoDialogButtonWidth * s
-  let btnH = InfoDialogButtonHeight * s
-  let btnX = dialogX + (dialogW - btnW) / 2
-  let btnY = dialogY + dialogH - btnH - InfoDialogButtonYOffset * s
-
-  # Draw dialog frame (overlay, background, border, ribbon banner)
-  drawDialogFrame(win.vg, w, h, dialogX, dialogY, dialogW, dialogH, s, bgAlpha, ui.theme)
-
-  # Draw dialog title
-  let bannerHeight = InfoDialogBannerHeight * s
-  let bannerY = dialogY + InfoDialogBannerYOffset * s
-  drawDialogTitle(win.vg, dialogX, bannerY, dialogW, bannerHeight, s, bgAlpha, ui.theme, "Details", getFontForText("Details", preferBold=true))
-
-  let contentStartY = bannerY + bannerHeight + 16.0 * s
-  var displayPath = ui.infoDialog.projectPath
-  let maxPathWidth = dialogW - InfoDialogContentPadding * 2 * s
-  let pathFont = getFontForText(displayPath, preferBold=false)
-  let pathWidth = measureText(win.vg, displayPath, InfoDialogPathFontSize * s, pathFont)
-  if pathWidth > maxPathWidth:
-    let avgCharWidth = pathWidth / displayPath.len.float32
-    let maxChars = (maxPathWidth / avgCharWidth).int - 3
-    if maxChars > 10:
-      displayPath = "..." & displayPath[^maxChars..^1]
-  drawText(win.vg, dialogX + InfoDialogContentPadding * s, contentStartY, displayPath, InfoDialogPathFontSize * s, ui.theme.textSecondary.withAlpha(bgAlpha), pathFont)
-  let descY = contentStartY + 25.0 * s
-  let maxDescWidth = dialogW - InfoDialogContentPadding * 2 * s
-
-  var desc = ui.infoDialog.description
-  var lineY = descY
-  let maxLines = InfoDialogMaxLines
-  var lineCount = 0
   
-  # Split by newlines first - each line is rendered as-is (no word wrapping for tree structure)
-  let lines = desc.split("\n")
-  
-  for line in lines:
-    if lineCount >= maxLines:
-      break
+  proc drawContent(vg: nanovg.NVGContext, x, y, w, h, alpha, scale: float32) =
+    var displayPath = ui.infoDialog.projectPath
+    let maxPathWidth = w
+    let pathFont = getFontForText(displayPath, preferBold=false)
+    let pathWidth = measureText(vg, displayPath, InfoDialogPathFontSize * scale, pathFont)
+    if pathWidth > maxPathWidth:
+      let avgCharWidth = pathWidth / displayPath.len.float32
+      let maxChars = (maxPathWidth / avgCharWidth).int - 3
+      if maxChars > 10:
+        displayPath = "..." & displayPath[^maxChars..^1]
+    drawText(vg, x, y + 16.0 * scale, displayPath, InfoDialogPathFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), pathFont)
     
-    var displayLine = line
-    let lineFont = getFontForText(displayLine, preferBold=false)
-    let lineWidth = measureText(win.vg, displayLine, InfoDialogDescFontSize * s, lineFont)
-    if lineWidth > maxDescWidth:
-      while displayLine.len > 0 and measureText(win.vg, displayLine & "...", InfoDialogDescFontSize * s, lineFont) > maxDescWidth:
-        displayLine = displayLine[0..^2]
-      displayLine.add("...")
-
-    drawText(win.vg, dialogX + InfoDialogContentPadding * s, lineY, displayLine, InfoDialogDescFontSize * s, ui.theme.textPrimary.withAlpha(bgAlpha), lineFont)
-    lineY += InfoDialogLineHeight * s
-    lineCount += 1
+    let maxDescWidth = w
+    var lineY = y + 41.0 * scale
+    var lineCount = 0
+    for line in ui.infoDialog.description.split("\n"):
+      if lineCount >= InfoDialogMaxLines:
+        break
+      var displayLine = line
+      let lineFont = getFontForText(displayLine, preferBold=false)
+      if measureText(vg, displayLine, InfoDialogDescFontSize * scale, lineFont) > maxDescWidth:
+        while displayLine.len > 0 and measureText(vg, displayLine & "...", InfoDialogDescFontSize * scale, lineFont) > maxDescWidth:
+          displayLine = displayLine[0..^2]
+        displayLine.add("...")
+      drawText(vg, x, lineY, displayLine, InfoDialogDescFontSize * scale, ui.theme.textPrimary.withAlpha(alpha), lineFont)
+      lineY += InfoDialogLineHeight * scale
+      lineCount += 1
   
-  let closeBgColor = if ui.infoDialog.btnHover:
-                       ui.theme.buttonSecondaryHover
-                     else:
-                       ui.theme.buttonSecondary
-  drawStyledButton(win.vg, btnX, btnY, btnW, btnH, "Close", ui.infoDialog.btnHover,
-                       ui.theme, s, 6.0, closeBgColor)
+  drawDialog(ui.window.vg, w, ui.fbHeight.float32, s, ui.theme,
+    DialogConfig(
+      width: dialogW / s,
+      height: InfoDialogHeight,
+      animSpeed: InfoDialogAnimSpeed,
+      title: "Details",
+      primaryBtnText: "Close",
+      secondaryBtnText: ""
+    ),
+    anim,
+    ui.infoDialog.hoverPrimary, ui.infoDialog.hoverSecondary,
+    ui.infoDialog.primaryBtn, ui.infoDialog.secondaryBtn,
+    ui.infoDialog.hasSecondary,
+    drawContent
+  )
 
 proc drawConfirmDialog(ui: UI) =
-  let win = ui.window
-  let w = ui.fbWidth.float32
-  let h = ui.fbHeight.float32
-  let s = ui.scale
-
-  # Update state machine and get animation/draw info
-  let (shouldDraw, anim) = ui.confirmDialog.sm.update(ConfirmDialogAnimSpeed)
+  let (shouldDraw, anim) = ui.confirmDialog.update(ConfirmDialogAnimSpeed)
   if not shouldDraw:
     return
-
-  let dialogW = ConfirmDialogWidth * s
-  let dialogH = ConfirmDialogHeight * s
-  let dialogX = (w - dialogW) / 2
-  let dialogY = (h - dialogH) / 2
-  let bgAlpha = anim
-
-  let btnW = ConfirmDialogButtonWidth * s
-  let btnH = ConfirmDialogButtonHeight * s
-  let btnSpacing = ConfirmDialogButtonSpacing * s
-  let totalBtnW = btnW * 2 + btnSpacing
-  let btnStartX = dialogX + (dialogW - totalBtnW) / 2
-  let btnY = dialogY + dialogH - btnH - ConfirmDialogButtonYOffset * s
-  let cancelBtnX = btnStartX
-  let confirmBtnX = btnStartX + btnW + btnSpacing
-
-  # Draw dialog frame (overlay, background, border, ribbon banner)
-  drawDialogFrame(win.vg, w, h, dialogX, dialogY, dialogW, dialogH, s, bgAlpha, ui.theme)
-
-  # Draw dialog title
-  let bannerHeight = InfoDialogBannerHeight * s
-  let bannerY = dialogY + InfoDialogBannerYOffset * s
-  drawDialogTitle(win.vg, dialogX, bannerY, dialogW, bannerHeight, s, bgAlpha, ui.theme, ui.confirmDialog.title, getFontForText(ui.confirmDialog.title, preferBold=true))
-
-  let contentStartY = bannerY + bannerHeight + ConfirmDialogContentPadding * s
-  var displayMsg = ui.confirmDialog.message
-  let maxMsgWidth = dialogW - ConfirmDialogContentPadding * 2 * s
-  let msgFont = getFontForText(displayMsg, preferBold=false)
-  let msgWidth = measureText(win.vg, displayMsg, ConfirmDialogMsgFontSize * s, msgFont)
-  if msgWidth > maxMsgWidth:
-    let avgCharWidth = msgWidth / displayMsg.len.float32
-    let maxChars = (maxMsgWidth / avgCharWidth).int - 3
-    if maxChars > 10:
-      displayMsg = displayMsg[0..maxChars] & "..."
-  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY, displayMsg, ConfirmDialogMsgFontSize * s, ui.theme.textSecondary.withAlpha(bgAlpha), msgFont)
-
-  let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
-  drawText(win.vg, dialogX + ConfirmDialogContentPadding * s, contentStartY + 20.0 * s, sizeText, ConfirmDialogSizeFontSize * s, ui.theme.textSecondary.withAlpha(bgAlpha), getFontForText(sizeText, preferBold=false))
-
-  # Cancel button (left)
-  let cancelHover = ui.confirmDialog.btnHover and ui.confirmDialog.btnTarget == 2
-  let cancelBgColor = if cancelHover:
-                        ui.theme.buttonSecondaryHover
-                      else:
-                        ui.theme.buttonSecondary
-  drawStyledButton(win.vg, cancelBtnX, btnY, btnW, btnH, "Cancel",
-                       cancelHover, ui.theme, s, 6.0, cancelBgColor)
-
-  # Confirm button (right)
-  let confirmHover = ui.confirmDialog.btnHover and ui.confirmDialog.btnTarget == 1
-  let confirmBgColor = if confirmHover:
-                         ui.theme.buttonDestructiveHover
-                       else:
-                        ui.theme.buttonDestructive
-  drawStyledButton(win.vg, confirmBtnX, btnY, btnW, btnH, "Move to Trash",
-                       confirmHover, ui.theme, s, 6.0, confirmBgColor)
+  
+  proc drawContent(vg: nanovg.NVGContext, x, y, w, h, alpha, scale: float32) =
+    var displayMsg = ui.confirmDialog.message
+    let msgFont = getFontForText(displayMsg, preferBold=false)
+    let msgWidth = measureText(vg, displayMsg, ConfirmDialogMsgFontSize * scale, msgFont)
+    if msgWidth > w:
+      let avgCharWidth = msgWidth / displayMsg.len.float32
+      let maxChars = (w / avgCharWidth).int - 3
+      if maxChars > 10:
+        displayMsg = displayMsg[0..maxChars] & "..."
+    drawText(vg, x, y + ConfirmDialogContentPadding * scale, displayMsg, ConfirmDialogMsgFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), msgFont)
+    
+    let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
+    drawText(vg, x, y + ConfirmDialogContentPadding * scale + 20.0 * scale, sizeText, ConfirmDialogSizeFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), getFontForText(sizeText, preferBold=false))
+  
+  let s = ui.scale
+  drawDialog(ui.window.vg, ui.fbWidth.float32, ui.fbHeight.float32, s, ui.theme,
+    DialogConfig(
+      width: ConfirmDialogWidth,
+      height: ConfirmDialogHeight,
+      animSpeed: ConfirmDialogAnimSpeed,
+      title: ui.confirmDialog.title,
+      primaryBtnText: "Move to Trash",
+      secondaryBtnText: "Cancel"
+    ),
+    anim,
+    ui.confirmDialog.hoverPrimary, ui.confirmDialog.hoverSecondary,
+    ui.confirmDialog.primaryBtn, ui.confirmDialog.secondaryBtn,
+    ui.confirmDialog.hasSecondary,
+    drawContent
+  )
 
 proc draw*(ui: UI) =
   ## Main draw function called every frame
@@ -735,31 +735,8 @@ proc draw*(ui: UI) =
   # Swap buffers
   win.swapBuffers()
 
-proc updateButtonState(ui: UI) =
-  let s = ui.scale
-  let w = ui.fbWidth.float32
-  let h = ui.fbHeight.float32
-  let margin = WindowMargin * s
-
-  let btnW = MainButtonWidth * s
-  let btnH = MainButtonHeight * s
-  let btnX = w / 2 - btnW / 2
-  let btnY = MainButtonYOffset * s
-
-  let mx = ui.window.mouseXScaled
-  let my = ui.window.mouseYScaled
-
-  # Dialog input handling is done inside draw procedures
-  # Just reset state when dialogs are open
-  if ui.isAnyDialogOpen:
-    ui.buttonState = bsNormal
-    ui.hoverTrashIndex = -1
-    ui.hoverArrowIndex = -1
-    return
-
-  let overButton = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
-
-  var overListItem = false
+proc handleListItemInput(ui: UI, mx, my: float32, s, w, h, margin: float32): bool =
+  ## Handle input for list items. Returns true if over any interactive element.
   when defined(macosx):
     let startY = WindowPaddingMacOS * s
   else:
@@ -769,20 +746,16 @@ proc updateButtonState(ui: UI) =
   let listContentStart = startY + headerHeight + ListContentPadding * s
   let listContentHeight = h - startY - margin - headerHeight - ListContentBottomPadding * s
 
-  # Check if mouse is in list content area
   let inListArea = mx >= margin and mx <= w - margin and my >= listContentStart and my <= listContentStart + listContentHeight
-
   var currentY = listContentStart - ui.scrollOffset
+  var overAny = false
+
   for i, app in ui.apps:
     if app.fadeOutAnim >= 1.0:
       continue
 
-    let fadeScale = if app.fadeOutAnim < InactiveFadeThreshold or app.fadeOutAnim < 0.0:
-      1.0
-    else:
-      let t = 1.0 - app.fadeOutAnim
-      t * t
-
+    let fadeScale = if app.fadeOutAnim < InactiveFadeThreshold or app.fadeOutAnim < 0.0: 1.0
+                    else: (let t = 1.0 - app.fadeOutAnim; t * t)
     var fullExpandedHeight = 0.0
     if app.expanded and app.task != nil and app.task.cache.len > 0:
       let expandedItemHeight = ExpandedItemHeight * s
@@ -804,11 +777,8 @@ proc updateButtonState(ui: UI) =
       let chevronX = w - margin - 30.0 * s
 
       if mx >= trashX and mx <= trashX + TrashIconSize * s and my >= iconY and my <= iconY + TrashIconSize * s:
-        overListItem = true
+        overAny = true
         ui.hoverTrashIndex = i
-        if not ui.lastCursorWasHand:
-          ui.window.setCursor(csHand)
-          ui.lastCursorWasHand = true
         if ui.window.mouseReleased:
           var totalSize: int64 = 0
           for entry in app.task.cache:
@@ -819,15 +789,11 @@ proc updateButtonState(ui: UI) =
           ui.confirmDialog.itemSize = totalSize
           ui.confirmDialog.appIndex = i
           ui.confirmDialog.pathIndex = -1
-          ui.confirmDialog.sm.sendDialogEvent(deShow)
-          # Consume the mouseReleased event to prevent dialog from closing immediately
+          ui.confirmDialog.showDialog()
           ui.window.mouseReleased = false
       elif mx >= chevronX and mx <= chevronX + ChevronIconSize * s and my >= iconY and my <= iconY + ChevronIconSize * s:
-        overListItem = true
+        overAny = true
         ui.hoverArrowIndex = i
-        if not ui.lastCursorWasHand:
-          ui.window.setCursor(csHand)
-          ui.lastCursorWasHand = true
         if ui.window.mouseReleased:
           ui.apps[i].expanded = not ui.apps[i].expanded
 
@@ -844,12 +810,9 @@ proc updateButtonState(ui: UI) =
         let infoX = w - margin - 30.0 * s
 
         if mx >= trashX and mx <= trashX + DetailTrashIconSize * s and my >= iconY and my <= iconY + DetailTrashIconSize * s:
-          overListItem = true
+          overAny = true
           ui.hoverTrashAppIndex = i
           ui.hoverTrashPathIndex = j
-          if not ui.lastCursorWasHand:
-            ui.window.setCursor(csHand)
-            ui.lastCursorWasHand = true
           if ui.window.mouseReleased:
             let dirToClean = ui.apps[i].task.cache[j].name
             let sizeCleaned = ui.apps[i].task.cache[j].size
@@ -859,60 +822,135 @@ proc updateButtonState(ui: UI) =
             ui.confirmDialog.itemSize = sizeCleaned
             ui.confirmDialog.appIndex = i
             ui.confirmDialog.pathIndex = j
-            ui.confirmDialog.sm.sendDialogEvent(deShow)
-            # Consume the mouseReleased event to prevent dialog from closing immediately
+            ui.confirmDialog.showDialog()
             ui.window.mouseReleased = false
 
         elif mx >= infoX and mx <= infoX + DetailInfoIconSize * s and my >= iconY and my <= iconY + DetailInfoIconSize * s:
-          overListItem = true
+          overAny = true
           ui.hoverInfoAppIndex = i
           ui.hoverInfoPathIndex = j
-          if not ui.lastCursorWasHand:
-            ui.window.setCursor(csHand)
-            ui.lastCursorWasHand = true
           if ui.window.mouseReleased:
             let projectDir = parentDir(app.task.cache[j].name)
             let description = getProjectDescription(projectDir)
             ui.infoDialog.projectPath = app.task.cache[j].name
             ui.infoDialog.description = if description.len > 0: description else: generateFileTree(app.task.cache[j].name)
-            ui.infoDialog.sm.sendDialogEvent(deShow)
-            # Consume the mouseReleased event to prevent dialog from closing immediately
+            ui.infoDialog.showDialog()
             ui.window.mouseReleased = false
 
       currentY += fullExpandedHeight
-  
-  # Reset hover indices if not over list items
-  if not overListItem:
-    ui.hoverTrashIndex = -1
-    ui.hoverArrowIndex = -1
-    ui.hoverInfoAppIndex = -1
-    ui.hoverInfoPathIndex = -1
-    ui.hoverTrashAppIndex = -1
-    ui.hoverTrashPathIndex = -1
 
-  if overButton:
-    # Set hand cursor on hover
-    if not ui.lastCursorWasHand:
-      ui.window.setCursor(csHand)
-      ui.lastCursorWasHand = true
+  result = overAny
 
+proc handleMainButtonInput(ui: UI, mx, my: float32, s, w: float32): bool =
+  ## Handle main scan/clean button. Returns true if over button.
+  let btnW = MainButtonWidth * s
+  let btnH = MainButtonHeight * s
+  let btnX = w / 2 - btnW / 2
+  let btnY = MainButtonYOffset * s
+
+  result = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
+
+  if result:
     if ui.window.mouseDown:
       ui.buttonState = bsPressed
     else:
       ui.buttonState = bsHover
 
-    # Handle click release (check if we were pressing before)
     if ui.window.mouseReleased:
-      if ui.appState == asScan:
+      if getAppState() == asScan:
         ui.scanAll()
-      elif ui.appState == asClean:
+      elif getAppState() == asClean:
         ui.cleanAll()
-  elif not overListItem:
+  else:
     ui.buttonState = bsNormal
-    # Reset cursor
+
+proc resetHoverState(ui: UI) =
+  ui.hoverTrashIndex = -1
+  ui.hoverArrowIndex = -1
+  ui.hoverInfoAppIndex = -1
+  ui.hoverInfoPathIndex = -1
+  ui.hoverTrashAppIndex = -1
+  ui.hoverTrashPathIndex = -1
+
+proc handleTrashConfirm(ui: UI) =
+  ## Execute trash action from confirm dialog
+  let i = ui.confirmDialog.appIndex
+  let j = ui.confirmDialog.pathIndex
+  let dirToClean = ui.confirmDialog.itemPath
+  when defined(macosx):
+    playTrashSound()
+
+  if i == -1:
+    ui.cleanAll()
+  elif j == -1:
+    if ui.apps[i].task != nil:
+      ui.apps[i].task.startCleanAsync()
+  else:
+    if moveToTrash(dirToClean):
+      ui.apps[i].task.cache.delete(j)
+      ui.apps[i].cachedDisplayPaths.delete(j)
+      ui.apps[i].cachedSizeTexts.delete(j)
+      ui.apps[i].cachedLastAccessed.delete(j)
+      ui.apps[i].cachedProjectDir.delete(j)
+      ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
+
+proc handleInput*(ui: UI) =
+  ## Unified input handling - dialogs first (on top), then main UI
+  let mx = ui.window.mouseXScaled
+  let my = ui.window.mouseYScaled
+  let s = ui.scale
+  let w = ui.fbWidth.float32
+  let h = ui.fbHeight.float32
+  let margin = WindowMargin * s
+
+  template setHandCursor() =
+    if not ui.lastCursorWasHand:
+      ui.window.setCursor(csHand)
+      ui.lastCursorWasHand = true
+  
+  template setArrowCursor() =
     if ui.lastCursorWasHand:
       ui.window.setCursor(csArrow)
       ui.lastCursorWasHand = false
+
+  # 1. Handle dialogs first (they're on top)
+  if ui.infoDialog.isVisible():
+    let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
+    let dialogH = InfoDialogHeight * s
+    let dialogX = (w - dialogW) / 2
+    let dialogY = (h - dialogH) / 2
+    
+    case ui.infoDialog.handleInput(mx, my, ui.window.mouseReleased, DialogBounds(x: dialogX, y: dialogY, w: dialogW, h: dialogH))
+    of dirHoverBtn: setHandCursor()
+    of dirClickBtn, dirClickOut: return
+    of dirNone: setArrowCursor()
+    return  # Dialog is open, don't process main UI
+
+  elif ui.confirmDialog.isVisible():
+    let dialogW = ConfirmDialogWidth * s
+    let dialogH = ConfirmDialogHeight * s
+    let dialogX = (w - dialogW) / 2
+    let dialogY = (h - dialogH) / 2
+    
+    case ui.confirmDialog.handleInput(mx, my, ui.window.mouseReleased, DialogBounds(x: dialogX, y: dialogY, w: dialogW, h: dialogH))
+    of dirHoverBtn: setHandCursor()
+    of dirClickBtn:
+      if ui.confirmDialog.clickedPrimary():
+        ui.handleTrashConfirm()
+      return
+    of dirClickOut: return
+    of dirNone: setArrowCursor()
+    return  # Dialog is open, don't process main UI
+
+  # 2. Handle main UI (no dialog open)
+  let overList = ui.handleListItemInput(mx, my, s, w, h, margin)
+  let overBtn = ui.handleMainButtonInput(mx, my, s, w)
+
+  if overList or overBtn:
+    setHandCursor()
+  else:
+    ui.resetHoverState()
+    setArrowCursor()
 
 proc updateWindowSize(ui: UI) =
   ## Update window dimensions from framebuffer
@@ -920,106 +958,6 @@ proc updateWindowSize(ui: UI) =
   ui.fbWidth = fbw.int32
   ui.fbHeight = fbh.int32
   ui.scale = ui.window.pixelRatio
-
-proc updateDialogInput(ui: UI) =
-  ## Update dialog input state (must be called before clearInputState)
-  let mx = ui.window.mouseXScaled
-  let my = ui.window.mouseYScaled
-  let s = ui.scale
-  let w = ui.fbWidth.float32
-  let h = ui.fbHeight.float32
-
-  # Handle info dialog input
-  if ui.infoDialog.sm.isDialogVisible:
-    let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
-    let dialogH = InfoDialogHeight * s
-    let dialogX = (w - dialogW) / 2
-    let dialogY = (h - dialogH) / 2
-
-    let btnW = InfoDialogButtonWidth * s
-    let btnH = InfoDialogButtonHeight * s
-    let btnX = dialogX + (dialogW - btnW) / 2
-    let btnY = dialogY + dialogH - btnH - InfoDialogButtonYOffset * s
-
-    let overCloseBtn = mx >= btnX and mx <= btnX + btnW and my >= btnY and my <= btnY + btnH
-    ui.infoDialog.btnHover = overCloseBtn
-
-    if overCloseBtn:
-      if not ui.lastCursorWasHand:
-        ui.window.setCursor(csHand)
-        ui.lastCursorWasHand = true
-      ui.infoDialog.btnPressed = ui.window.mousePressed
-      if ui.window.mouseReleased:
-        ui.infoDialog.sm.sendDialogEvent(deClose)
-        return
-    else:
-      let overDialog = mx >= dialogX and mx <= dialogX + dialogW and my >= dialogY and my <= dialogY + dialogH
-      if not overDialog and ui.window.mouseReleased:
-        ui.infoDialog.sm.sendDialogEvent(deClose)
-        return
-      if ui.lastCursorWasHand:
-        ui.window.setCursor(csArrow)
-        ui.lastCursorWasHand = false
-
-  # Handle confirm dialog input
-  elif ui.confirmDialog.sm.isDialogVisible:
-    let dialogW = ConfirmDialogWidth * s
-    let dialogH = ConfirmDialogHeight * s
-    let dialogX = (w - dialogW) / 2
-    let dialogY = (h - dialogH) / 2
-
-    let btnW = ConfirmDialogButtonWidth * s
-    let btnH = ConfirmDialogButtonHeight * s
-    let btnY = dialogY + dialogH - btnH - ConfirmDialogButtonYOffset * s
-    let btnStartX = dialogX + (dialogW - (btnW * 2 + ConfirmDialogButtonSpacing * s)) / 2
-    let cancelBtnX = btnStartX
-    let confirmBtnX = btnStartX + btnW + ConfirmDialogButtonSpacing * s
-
-    let overCancel = mx >= cancelBtnX and mx <= cancelBtnX + btnW and my >= btnY and my <= btnY + btnH
-    let overConfirm = mx >= confirmBtnX and mx <= confirmBtnX + btnW and my >= btnY and my <= btnY + btnH
-
-    ui.confirmDialog.btnHover = overCancel or overConfirm
-    ui.confirmDialog.btnTarget = if overCancel: 2 elif overConfirm: 1 else: 0
-
-    if overCancel or overConfirm:
-      if not ui.lastCursorWasHand:
-        ui.window.setCursor(csHand)
-        ui.lastCursorWasHand = true
-      ui.confirmDialog.btnPressed = ui.window.mousePressed
-      if ui.window.mouseReleased:
-        if overCancel:
-          ui.confirmDialog.sm.sendDialogEvent(deClose)
-        else:
-          # Perform the trash action
-          let i = ui.confirmDialog.appIndex
-          let j = ui.confirmDialog.pathIndex
-          let dirToClean = ui.confirmDialog.itemPath
-          when defined(macosx):
-            playTrashSound()
-
-          if i == -1:
-            ui.cleanAll()
-          elif j == -1:
-            if ui.apps[i].task != nil:
-              ui.apps[i].task.startCleanAsync()
-          else:
-            if moveToTrash(dirToClean):
-              ui.apps[i].task.cache.delete(j)
-              ui.apps[i].cachedDisplayPaths.delete(j)
-              ui.apps[i].cachedSizeTexts.delete(j)
-              ui.apps[i].cachedLastAccessed.delete(j)
-              ui.apps[i].cachedProjectDir.delete(j)
-              ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
-          ui.confirmDialog.sm.sendDialogEvent(deClose)
-        return
-    else:
-      let overDialog = mx >= dialogX and mx <= dialogX + dialogW and my >= dialogY and my <= dialogY + dialogH
-      if not overDialog and ui.window.mouseReleased:
-        ui.confirmDialog.sm.sendDialogEvent(deClose)
-        return
-      if ui.lastCursorWasHand:
-        ui.window.setCursor(csArrow)
-        ui.lastCursorWasHand = false
 
 proc run*(ui: UI) =
   ## Main event loop
@@ -1037,11 +975,8 @@ proc run*(ui: UI) =
       # This follows the system scroll direction setting (including natural scrolling)
       ui.scrollOffset -= scrollDeltaY * 30.0  # Subtract to match scroll direction
 
-    # Update button state
-    ui.updateButtonState()
-
-    # Update dialog input (must be before clearInputState)
-    ui.updateDialogInput()
+    # Handle all input (dialogs first, then main UI)
+    ui.handleInput()
 
     # Clear input state for next frame
     ui.window.clearInputState()
@@ -1061,7 +996,7 @@ proc run*(ui: UI) =
 
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
-  ui.appStateMachine.sendEvent(aseStartScan)
+  setAppState(asScanning)
   ui.pendingScans.clear()
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:
@@ -1075,4 +1010,4 @@ proc cleanAll*(ui: UI) =
     if app.detected and app.task != nil and app.task.cache.len > 0:
       app.task.startCleanAsync()
   # Reset to scan state after clean
-  ui.appStateMachine.sendEvent(aseStartClean)
+  setAppState(asScan)

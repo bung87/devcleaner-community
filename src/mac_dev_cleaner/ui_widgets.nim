@@ -2,12 +2,26 @@
 ## Provides reusable UI widget drawing functions using NanoVG
 ## All functions take NVGContext as first parameter for easy composition
 
-import nanovg
+import std/strutils
+import nanovg, nanovg/wrapper as nvgWrapper
+import pixie except Color
 import ./theme
 import ./ui_constants
 import ./rendering
+import ./filesize
+import ./fonts
 
 export nanovg.Color
+
+type
+  DialogConfig* = object
+    width*, height*: float32
+    animSpeed*: float32
+    title*: string
+    primaryBtnText*: string
+    secondaryBtnText*: string  # Empty = single button dialog
+    
+  ButtonState* = enum bsNormal, bsHover, bsPressed
 
 proc drawStyledButton*(vg: NVGContext, x, y, w, h: float32, text: string, hovered: bool,
                        theme: ThemeColors, scale: float32, cornerRadius: float32 = 6.0,
@@ -88,9 +102,73 @@ proc drawDialogFrame*(vg: NVGContext, screenW, screenH, x, y, w, h, scale, bgAlp
                    scale, theme.accent, bgAlpha)
 
 proc drawDialogTitle*(vg: NVGContext, x, y, w, bannerHeight, scale, bgAlpha: float32,
-                     theme: ThemeColors, title: string, font: Font) =
+                     theme: ThemeColors, title: string, font: nvgWrapper.Font) =
   ## Draw dialog title centered on the ribbon banner
   let titleColor = theme.buttonText.withAlpha(bgAlpha)
   let titleX = x + (w - InfoDialogRibbonRightOffset * scale) / 2
   let titleY = y + bannerHeight / 2 + scale
   drawTextCentered(vg, titleX, titleY, title, InfoDialogTitleFontSize * scale, titleColor, font)
+
+proc drawDialog*(
+    vg: NVGContext,
+    screenW, screenH, scale: float32,
+    theme: ThemeColors,
+    cfg: DialogConfig,
+    anim: float32,
+    hoverPrimary, hoverSecondary: bool,
+    primaryBtn, secondaryBtn: var tuple[x, y, w, h: float32],
+    hasSecondary: bool,
+    drawContent: proc(vg: NVGContext, x, y, w, h, alpha, scale: float32)
+  ) =
+  ## Unified dialog drawing - handles frame, title, buttons. Content drawn via callback.
+  
+  let dialogW = cfg.width * scale
+  let dialogH = cfg.height * scale
+  let dialogX = (screenW - dialogW) / 2
+  let dialogY = (screenH - dialogH) / 2
+  let bgAlpha = anim
+  
+  # Draw frame and title
+  drawDialogFrame(vg, screenW, screenH, dialogX, dialogY, dialogW, dialogH, scale, bgAlpha, theme)
+  
+  let bannerHeight = InfoDialogBannerHeight * scale
+  let bannerY = dialogY + InfoDialogBannerYOffset * scale
+  drawDialogTitle(vg, dialogX, bannerY, dialogW, bannerHeight, scale, bgAlpha, theme, cfg.title, getFontForText(cfg.title, preferBold=true))
+  
+  # Draw custom content
+  let contentY = bannerY + bannerHeight
+  let contentH = dialogH - bannerHeight - ConfirmDialogButtonYOffset * scale - ConfirmDialogButtonHeight * scale
+  drawContent(vg, dialogX + InfoDialogContentPadding * scale, contentY, 
+              dialogW - InfoDialogContentPadding * 2 * scale, contentH, bgAlpha, scale)
+  
+  # Draw buttons
+  let btnW = ConfirmDialogButtonWidth * scale
+  let btnH = ConfirmDialogButtonHeight * scale
+  let btnY = dialogY + dialogH - btnH - ConfirmDialogButtonYOffset * scale
+  
+  if hasSecondary and cfg.secondaryBtnText.len > 0:
+    # Two-button dialog
+    let btnSpacing = ConfirmDialogButtonSpacing * scale
+    let totalBtnW = btnW * 2 + btnSpacing
+    let btnStartX = dialogX + (dialogW - totalBtnW) / 2
+    let cancelBtnX = btnStartX
+    let confirmBtnX = btnStartX + btnW + btnSpacing
+    
+    secondaryBtn = (cancelBtnX, btnY, btnW, btnH)
+    primaryBtn = (confirmBtnX, btnY, btnW, btnH)
+    
+    let cancelBgColor = if hoverSecondary: theme.buttonSecondaryHover else: theme.buttonSecondary
+    drawStyledButton(vg, cancelBtnX, btnY, btnW, btnH, cfg.secondaryBtnText,
+                     hoverSecondary, theme, scale, 6.0, cancelBgColor)
+    
+    let confirmBgColor = if hoverPrimary: theme.buttonDestructiveHover else: theme.buttonDestructive
+    drawStyledButton(vg, confirmBtnX, btnY, btnW, btnH, cfg.primaryBtnText,
+                     hoverPrimary, theme, scale, 6.0, confirmBgColor)
+  else:
+    # Single button dialog
+    let btnX = dialogX + (dialogW - btnW) / 2
+    primaryBtn = (btnX, btnY, btnW, btnH)
+    
+    let btnBgColor = if hoverPrimary: theme.buttonSecondaryHover else: theme.buttonSecondary
+    drawStyledButton(vg, btnX, btnY, btnW, btnH, cfg.primaryBtnText,
+                     hoverPrimary, theme, scale, 6.0, btnBgColor)
