@@ -1,34 +1,32 @@
 # DevCleaner
 
-A fast, lightweight development cache cleaner, rewritten in Nim.
+A fast, lightweight development cache cleaner for macOS, rewritten in Nim.
 
 ![Screenshot](./screenshot.png)
 
 ## Features
 
-- **Project Cache Detection** - Automatically finds and cleans build artifacts from:
-  - Rust (Cargo), Zig, Swift, Nim
-  - Gradle, Maven
-  - Node.js, Composer
-  - Flutter, Haskell, Elixir, Python
+- **40+ Development Tools Supported** - Automatically finds and cleans cache from:
+  - **Languages**: Rust, Go, Zig, Swift, Nim, Python, Ruby, Haskell, Elixir, Deno
+  - **Build Tools**: Gradle, Maven, CMake, Cargo, Bundler, Bazel
+  - **Package Managers**: npm, yarn, pnpm, pip, Composer
+  - **Frameworks**: Flutter, Node.js, Unity
+  - **IDEs**: VS Code, 8 JetBrains IDEs (IntelliJ, PyCharm, WebStorm, GoLand, PhpStorm, Rider, CLion, RubyMine)
+  - **System**: Xcode, iOS DeviceSupport, Android SDK, Docker, Homebrew
+  - **Version Managers**: nvm, pyenv, choosenim
+  - **AI/ML**: Hugging Face, PyTorch, Ollama
 
-- **System Cache Cleaning** - Safely clean:
-  - Xcode DerivedData, Archives, DeviceSupport
-  - iOS Simulator caches
-  - User caches
-  - Old node_modules directories
-  - Python virtual environments
-  - Ruby gem caches
-
+- **Safe Cleaning** - All items moved to macOS Trash (not permanently deleted)
+- **Smart Detection** - Automatically finds projects by marker files (package.json, Cargo.toml, etc.)
+- **Last Accessed** - Shows when each project was last opened
 - **Modern UI** - Built with [GLFW](https://www.glfw.org/) and [NanoVG](https://github.com/memononen/nanovg) for smooth, native performance
-
 - **Configurable** - All cleaning rules defined in a single [scfg](https://github.com/heuer/scfg-nim) config file
 
 ## Installation
 
 ### Prerequisites
 
-- macOS 10.14+
+- macOS 11.0+
 - [Nim](https://nim-lang.org/) 2.0.0+
 
 ### Build from Source
@@ -52,12 +50,13 @@ nimble build -d:release
 
 1. Launch the application
 2. Click **Scan** to analyze cache directories
-3. Review the found items and their sizes
-4. Click **Clean** to remove selected caches
+3. Review found items, their sizes, and last accessed time
+4. Click individual trash icons or **Clean All** to move caches to Trash
+5. Empty Trash in Finder when ready
 
 ## Configuration
 
-Cleaning rules are defined in `config/builtin.scfg`. The format supports:
+Cleaning rules are defined in `config/builtin.scfg`. Example:
 
 ```scfg
 project node {
@@ -72,15 +71,14 @@ project node {
     }
 }
 
-project python {
-    bins python python3
+project rust {
+    bin cargo
     search {
         type recursive
         base "~"
-        markers bin/python bin/python3 Scripts/python.exe pyvenv.cfg
-        targets bin lib include share
+        markers Cargo.toml
+        target target
         skip_dirs ~/Applications ~/Desktop ~/Movies ~/Music ~/Pictures ~/Public
-        allow_hidden .venv .env
         skip_hidden true
     }
 }
@@ -91,15 +89,40 @@ project python {
 ```
 DevCleaner/
 ├── config/
-│   └── builtin.scfg      # Cleaning rules configuration
+│   └── builtin.scfg          # Cleaning rules configuration (40+ tools)
+├── marketing/                # Marketing materials
+│   ├── product_copy.md       # Product description for Gumroad
+│   ├── privacy_policy.md     # Privacy policy
+│   └── user_guide.md         # User documentation
 ├── src/
-│   ├── devcleaner/       # Source modules
-│   │   ├── types.nim     # Configuration type definitions
-│   │   ├── ui.nim        # GLFW/NanoVG UI implementation
-│   │   ├── task.nim      # Async task management
-│   │   └── utils.nim     # Utility functions
-│   └── devcleaner.nim    # Main entry point
-└── devcleaner.nimble     # Package manifest
+│   ├── devcleaner/           # Source modules
+│   │   ├── app_state.nim     # Application state management
+│   │   ├── config_parser.nim # scfg configuration parser
+│   │   ├── constants.nim     # App constants
+│   │   ├── disk_info.nim     # Disk space information
+│   │   ├── filesize.nim      # File size formatting
+│   │   ├── fonts.nim         # Font management
+│   │   ├── getattrlistbulk.nim # macOS bulk file metadata
+│   │   ├── glfw_nanovg.nim   # GLFW/NanoVG wrapper
+│   │   ├── icons.nim         # UI icons
+│   │   ├── macos_utils.nim   # macOS-specific utilities
+│   │   ├── native_toolbar.nim # Native macOS toolbar
+│   │   ├── path_env.nim      # PATH environment handling
+│   │   ├── readme_summarizer.nim # Project description extraction
+│   │   ├── rendering.nim     # Rendering utilities
+│   │   ├── scanner.nim       # Cache scanning logic
+│   │   ├── task.nim          # Async task management
+│   │   ├── theme.nim         # UI theme
+│   │   ├── types.nim         # Type definitions
+│   │   ├── ui.nim            # Main UI implementation
+│   │   ├── ui_constants.nim  # UI constants
+│   │   ├── ui_utils.nim      # UI utilities
+│   │   ├── ui_widgets.nim    # UI widgets
+│   │   ├── user_prefs.nim    # User preferences
+│   │   └── utils.nim         # Utility functions
+│   └── devcleaner.nim        # Main entry point
+├── notes/                    # Development notes
+└── devcleaner.nimble         # Package manifest
 ```
 
 ## License

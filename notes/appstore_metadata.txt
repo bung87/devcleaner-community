@@ -65,7 +65,7 @@ Development projects accumulate gigabytes of files over time:
 Mac Dev Cleaner intelligently identifies these files and helps you reclaim disk space safely. With support for 15+ development environments, it's the one tool every developer needs.
 
 REQUIREMENTS:
-macOS 10.14 or later
+macOS 11.0 or later
 
 PRIVACY:
 Mac Dev Cleaner operates entirely on your device. No data is collected or transmitted. Your files remain private and secure.

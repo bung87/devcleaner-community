@@ -7,6 +7,6 @@ bundleIdentifier = "com.peng.macdevcleaner"
 
 copyright = "© 2026 Bradley Nash. All rights reserved."
 
-minimumSystemVersion = "10.7" # 10.7 is required for App Sandbox
+minimumSystemVersion = "11.0" # macOS 11.0+ required for SF Symbols
 
 macosCategory = "public.app-category.utilities"

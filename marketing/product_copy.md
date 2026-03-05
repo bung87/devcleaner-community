@@ -125,7 +125,7 @@ Development tools accumulate cache files silently: Xcode DerivedData, Node Modul
 
 ## System Requirements
 
-- macOS 10.14 or later
+- macOS 11.0 or later
 - Supports both Intel and Apple Silicon Macs
 - Requires "Full Disk Access" permission
 
@@ -184,7 +184,7 @@ Buy Now
 (Full copy above)
 
 [System Requirements]
-macOS 10.14+ | Intel & Apple Silicon
+macOS 11.0+ | Intel & Apple Silicon
 
 [Refund Policy]
 30-Day Money-Back Guarantee
