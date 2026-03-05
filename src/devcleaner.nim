@@ -1,6 +1,6 @@
 import std/os
 import chronicles
-import devcleaner/[constants, ui, user_prefs, macos_utils, utils]
+import devcleaner/[constants, ui, user_prefs, macos_utils, utils, path_env]
 
 proc getLogDirectory(): string =
   ## Get the log directory (standard location, no Sandbox)
