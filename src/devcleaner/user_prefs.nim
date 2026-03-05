@@ -1,5 +1,6 @@
 ## User preferences manager
 ## Stores user-selected folders and app settings in a JSON file
+## Note: Base scan configuration comes from builtin.scfg, user prefs are supplemental
 
 import std/[os, strutils, sequtils, json]
 import chronicles
@@ -9,28 +10,12 @@ const
   PrefsKeyStaticFolders = "staticFolders"
   PrefsKeyFirstLaunch = "firstLaunch"
 
-# Default static folders that don't require user selection
-const DefaultStaticFolders* = @[
-  "~/.cache",
-  "~/.npm",
-  "~/.cargo",
-  "~/.bundle",
-  "~/.docker",
-  "~/.nvm",
-  "~/.pyenv",
-  "~/.nimble",
-  "~/.choosenim",
-  "~/.pnpm-store",
-  "~/.ollama",
-  "~/Library/Caches",
-  "~/Library/Logs"
-]
-
 type
   UserPrefs* = object
     ## User preferences container
+    ## User-selected folders supplement the base config from builtin.scfg
     selectedFolders*: seq[string]  # User-selected folders for recursive scanning
-    staticFolders*: seq[string]    # Static folders (cache dirs) to scan
+    staticFolders*: seq[string]    # User-defined static folders (supplemental)
     isFirstLaunch*: bool
 
 proc getPrefsPath(): string =
@@ -60,10 +45,10 @@ proc loadUserPrefs*(): UserPrefs =
   let prefsPath = getPrefsPath()
   
   if not fileExists(prefsPath):
-    # First launch - use defaults
-    result.staticFolders = DefaultStaticFolders
+    # First launch - empty preferences, base config comes from builtin.scfg
+    result.staticFolders = @[]
     result.isFirstLaunch = true
-    info "First launch, using default preferences"
+    info "First launch, using empty preferences (base config from builtin.scfg)"
     return result
   
   try:
@@ -83,14 +68,12 @@ proc loadUserPrefs*(): UserPrefs =
         if path.len > 0:
           result.selectedFolders.add(path)
     
-    # Load static folders
+    # Load static folders (user-defined supplemental folders)
     if json.hasKey(PrefsKeyStaticFolders):
       for item in json[PrefsKeyStaticFolders]:
         let path = item.getStr()
         if path.len > 0:
           result.staticFolders.add(path)
-    else:
-      result.staticFolders = DefaultStaticFolders
     
     info "Loaded user preferences from file", 
       selectedFolders = result.selectedFolders.len,
@@ -98,8 +81,8 @@ proc loadUserPrefs*(): UserPrefs =
       isFirstLaunch = result.isFirstLaunch
       
   except CatchableError as e:
-    warn "Failed to load preferences, using defaults", error = e.msg
-    result.staticFolders = DefaultStaticFolders
+    warn "Failed to load preferences, using empty defaults", error = e.msg
+    result.staticFolders = @[]
     result.isFirstLaunch = true
 
 proc savePrefs*(prefs: UserPrefs) =
@@ -148,14 +131,14 @@ proc removeSelectedFolder*(path: string) =
   info "Removed folder", path = path
 
 proc resetToDefaults*() =
-  ## Reset all preferences to defaults
+  ## Reset all preferences to defaults (empty, base config from builtin.scfg)
   var prefs = UserPrefs(
     selectedFolders: @[],
-    staticFolders: DefaultStaticFolders,
+    staticFolders: @[],
     isFirstLaunch: true
   )
   savePrefs(prefs)
-  info "Reset preferences to defaults"
+  info "Reset preferences to defaults (empty)"
 
 proc getEffectiveScanFolders*(): seq[string] =
   ## Get all folders that should be scanned

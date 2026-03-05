@@ -1,5 +1,4 @@
 import std/os
-import ./types
 import ./getattrlistbulk
 
 proc directorySize*(dir: string): int64 =
