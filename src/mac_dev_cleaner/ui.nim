@@ -66,7 +66,6 @@ type
     fbWidth, fbHeight: int32
     scale: float32
     iconSize: int32
-    diskIcon: nanovg.Image
     lastCursorWasHand: bool
 
 # Helper template to access current app state
@@ -284,11 +283,6 @@ proc newUI*(width, height: int32): UI =
   result.initTasks()
 
 
-  # Load disk icon
-  let iconPath = getAppAssetsDir() / "/icons/Disk-HD-Apple-icon.png"
-  result.diskIcon = result.window.loadImage(iconPath)
-  assert result.diskIcon != nanovg.NoImage
-
   # Initialize disk info (no scan needed)
   result.diskInfo = getDiskSpaceInfo()
 
@@ -303,9 +297,6 @@ proc destroyUI*(ui: UI) =
   for app in ui.apps:
     if app.task != nil:
       app.task.closeChannel()
-  if ui.diskIcon != nanovg.NoImage:
-    ui.window.vg.deleteImage(ui.diskIcon)
-    ui.diskIcon = nanovg.NoImage
   if ui.window != nil:
     ui.window.destroy()
 
