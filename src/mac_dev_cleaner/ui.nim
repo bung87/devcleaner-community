@@ -1,5 +1,4 @@
-import std/[times, sets, os, strutils]
-import std/[times, sets, os, strutils]
+import std/[times, sets, os, strutils, options]
 import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets]
 import chronicles
 import pixie except Color
@@ -68,6 +67,7 @@ type
     iconSize: int32
     lastCursorWasHand: bool
     showEmptyState*: bool  # Show "Nothing found" message in center of list
+    staticScanChannel*: ptr Channel[Message]  # Shared channel for static scans
 
 # Helper template to access current app state
 template appState(ui: UI): AppState = getAppState()
@@ -257,6 +257,51 @@ when defined(macosx):
     gUIInstance.confirmDialog.pathIndex = -1  # -1 indicates full clean
     gUIInstance.confirmDialog.showDialog()
     gUIInstance.window.mouseReleased = false  # Consume event
+
+proc handleStaticScanMessage*(ui: UI, msg: Message) =
+  ## Handle messages from the static scan batch worker
+  case msg.kind
+  of mkScanDone:
+    info "Static scan done", app = msg.name, total = msg.total
+    var needFadeOut: seq[int] = @[]
+    for i, app in ui.apps:
+      if app.name == msg.name:
+        ui.apps[i].duration = msg.duration
+        ui.apps[i].task.isScanning = false
+        if msg.total == 0:
+          ui.apps[i].status = "Nothing found"
+          needFadeOut.add(i)
+        else:
+          ui.apps[i].status = fileSizeHumanReadable(msg.total)
+        break
+    
+    # Assign sequential delays for fade out
+    for j, idx in needFadeOut:
+      ui.apps[idx].fadeOutAnim = -FadeAnimationDuration * j.float32
+    
+    ui.diskInfo = getDiskSpaceInfo()
+    ui.pendingScans.excl(msg.name)
+    if ui.pendingScans.len == 0 and ui.appState == asScanning:
+      setAppState(asClean)
+      var allEmpty = true
+      for app in ui.apps:
+        if app.status != "Nothing found":
+          allEmpty = false
+          break
+      ui.showEmptyState = allEmpty
+  of mkScanResult:
+    # Add file to the appropriate task's cache
+    for i, app in ui.apps:
+      if app.name == msg.name and app.task != nil:
+        ui.apps[i].task.cache.add(DirInfo(
+          name: msg.dir,
+          size: msg.size,
+          lastAccessed: msg.lastAccessed,
+          projectDescription: msg.projectDescription
+        ))
+        break
+  of mkScan, mkCleanDone:
+    discard
 
 proc newUI*(width, height: int32): UI =
   ## Create a new UI instance with GLFW window and NanoVG context
@@ -1005,6 +1050,15 @@ proc run*(ui: UI) =
     ui.draw()
 
     # Poll for task progress
+    # First check static scan channel if active
+    if ui.staticScanChannel != nil:
+      while true:
+        let recvResult = ui.staticScanChannel[].tryRecv()
+        if not recvResult.dataAvailable:
+          break
+        ui.handleStaticScanMessage(recvResult.msg)
+    
+    # Then poll individual task channels
     for app in ui.apps.mitems:
       if app.detected and app.task != nil:
         if app.task.isScanning or app.task.isCleaning:
@@ -1014,12 +1068,40 @@ proc scanAll*(ui: UI) =
   ## Start scanning all apps
   setAppState(asScanning)
   ui.showEmptyState = false  # Clear empty state message
+  
+  # Request TCC access upfront to avoid multiple permission dialogs from threads
+  # Once permission is granted, all subsequent accesses won't trigger dialogs
+  when defined(macosx):
+    requestTCCAccess()
+  
   ui.pendingScans.clear()
+  
+  # Separate static scans from recursive scans
+  var hasStaticScans = false
+  var recursiveTasks: seq[Task] = @[]
+  
   for app in ui.apps.mitems:
     if app.detected and app.task != nil:
-      app.status = "scanning..."
-      ui.pendingScans.incl(app.name)
-      app.task.scan()
+      let config = app.task.taskConfig
+      if config.search.isSome and config.search.get().searchType == stStatic:
+        hasStaticScans = true
+        app.status = "scanning..."
+        ui.pendingScans.incl(app.name)
+        app.task.isScanning = true
+        app.task.cache.setLen(0)
+      elif config.search.isSome:
+        recursiveTasks.add(app.task)
+  
+  # Start static scans in a single thread
+  if hasStaticScans:
+    if ui.staticScanChannel == nil:
+      ui.staticScanChannel = cast[ptr Channel[Message]](alloc0(sizeof(Channel[Message])))
+      ui.staticScanChannel[].open()
+    scanStaticBatch(ui.staticScanChannel)
+  
+  # Start recursive scans in their own threads
+  for task in recursiveTasks:
+    task.scan()
 
 proc cleanAll*(ui: UI) =
   ## Start cleaning all apps

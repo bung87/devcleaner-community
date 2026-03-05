@@ -102,3 +102,16 @@ proc showFullDiskAccessDialog*() =
       discard NSWorkspace.sharedWorkspace().openURL(url)
   
   alert.release()
+
+proc requestTCCAccess*() =
+  ## Request TCC access for Documents folder
+  ## Accesses the directory to trigger the system permission dialog
+  when not defined(macosx):
+    return
+  
+  let documentsDir = getHomeDir() / "Documents"
+  if dirExists(documentsDir):
+    try:
+      discard getFileInfo(documentsDir)
+    except:
+      discard

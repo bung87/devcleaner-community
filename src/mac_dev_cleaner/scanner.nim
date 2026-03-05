@@ -293,3 +293,45 @@ proc scanWithConfig*(task: Task) =
 
   let arg: ScanWorkerArg = (chan: task.channel, configName: configName, configType: configType)
   createThread(task.configThread, scanWorker, arg)
+
+proc staticScanBatchWorker(resultChannel: ptr Channel[Message]) {.thread.} =
+  ## Worker thread that scans all static directories sequentially
+  ## This prevents multiple TCC permission dialogs from appearing
+  let configs = parseConfig(BuiltinConfigContent)
+  
+  for config in configs:
+    if config.search.isNone:
+      continue
+    let searchConfig = config.search.get()
+    if searchConfig.searchType != stStatic:
+      continue
+    
+    let configName = config.name
+    var total: int64 = 0
+    var timing = startTiming()
+    
+    try:
+      total = scanProject(config, resultChannel)
+      info "Scan complete", app = configName, total = fileSizeHumanReadable(total)
+    except CatchableError:
+      debug "Scan failed", app = configName
+    finally:
+      stopTiming(timing)
+      let duration = (timing.durationMs / 1000.0).float32
+      resultChannel[].send(Message(
+        kind: mkScanDone,
+        name: configName,
+        total: total,
+        duration: duration
+      ))
+      sleep(100)
+
+proc scanStaticBatch*(resultChannel: ptr Channel[Message]) =
+  ## Scan all static configurations in a single thread
+  ## This prevents multiple TCC permission dialogs from appearing
+  # Allocate thread on heap so it doesn't go out of scope
+  var threadPtr = cast[ptr Thread[ptr Channel[Message]]](alloc0(sizeof(Thread[ptr Channel[Message]])))
+  createThread(threadPtr[], staticScanBatchWorker, resultChannel)
+  # Note: We don't join the thread here - it runs independently
+  # The UI will poll for results through the channel
+  # The thread will be cleaned up when the program exits

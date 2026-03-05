@@ -100,6 +100,8 @@ type
 type
   ScanWorkerArg* = tuple[chan: ptr Channel[Message], configName: string, configType: ConfigType]
 
+
+
 type
   ScanProc* = proc(task: Task)
   CleanProc* = proc(task: Task)
