@@ -1,4 +1,4 @@
-import std/[os, strutils, options, times, pathnorm, sequtils]
+import std/[os, strutils, options, times, pathnorm]
 import nregex, chronicles
 import ./[types, config_parser, task, utils, constants, filesize, user_prefs]
 

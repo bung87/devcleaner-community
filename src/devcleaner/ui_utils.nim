@@ -1,4 +1,4 @@
-import std/[os, strutils]
+import std/[os]
 import options
 import chronicles
 import ./types
