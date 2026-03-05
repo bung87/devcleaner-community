@@ -1,8 +1,30 @@
-import std/[os, strutils]
+import std/[os, strutils, osproc]
 import options
 import chronicles
 import ./types
 import ./getattrlistbulk
+
+proc getUserPathFromShell(): string =
+  ## Get PATH from user's login shell
+  ## This is needed because macOS .apps don't inherit shell environment
+  let shell = getEnv("SHELL")
+  if shell.len == 0:
+    return ""
+  
+  # Build command to get PATH from login shell
+  # Use -l flag for login shell to load profile
+  let cmd = shell & " -l -c 'echo $PATH'"
+  
+  try:
+    let (output, exitCode) = execCmdEx(cmd, options = {poUsePath})
+    if exitCode == 0:
+      let path = output.strip()
+      if path.len > 0 and path.contains("/usr/bin"):
+        return path
+  except CatchableError:
+    discard
+  
+  return ""
 
 proc shouldShowDirective*(config: TaskConfig): bool =
   case config.configType
@@ -66,13 +88,27 @@ proc setupPath*() =
   ## macOS .apps don't inherit the user's shell PATH
   when defined(macosx):
     let currentPath = getEnv("PATH")
-    let home = getHomeDir()
-    # Check if PATH needs updating (missing common bin directories)
-    let needsUpdate = currentPath.len == 0 or 
-                      (not currentPath.contains("/usr/local/bin") and 
-                       not currentPath.contains("/opt/homebrew/bin"))
-    if needsUpdate:
-      # Extended PATH including common development tool installation locations
+    
+    # Check if PATH looks complete (has common system paths)
+    let hasSystemPaths = currentPath.contains("/usr/bin") and 
+                         currentPath.contains("/bin")
+    let hasUserPaths = currentPath.contains("/usr/local/bin") or 
+                       currentPath.contains("/opt/homebrew/bin")
+    
+    if hasSystemPaths and hasUserPaths:
+      # PATH looks good, no need to modify
+      return
+    
+    # Try to get PATH from user's login shell first
+    let shellPath = getUserPathFromShell()
+    
+    if shellPath.len > 0:
+      # Use the shell's PATH
+      putEnv("PATH", shellPath)
+      info "PATH set from user shell", path = shellPath
+    else:
+      # Fallback to hardcoded default paths
+      let home = getHomeDir()
       let defaultPath = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/local/bin:" & 
                         home & "/.local/bin:" &                    # pip user install
                         home & "/.volta/bin:" &                     # Volta (Node.js version manager)
@@ -93,4 +129,4 @@ proc setupPath*() =
         putEnv("PATH", currentPath & ":" & defaultPath)
       else:
         putEnv("PATH", defaultPath)
-      info "PATH was empty or incomplete, set to", path = getEnv("PATH")
+      info "PATH set from defaults", path = getEnv("PATH")
