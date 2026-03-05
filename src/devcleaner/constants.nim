@@ -3,7 +3,7 @@ import std/[os]
 import std/[parsecfg, streams]
 
 const ProjectDir = currentSourcePath.parentDir.parentDir.parentDir
-const NimbleFile = ProjectDir / "mac_dev_cleaner.nimble"
+const NimbleFile = ProjectDir / "devcleaner.nimble"
 const NimbleContent = staticRead(NimbleFile)
 const Version* = NimbleContent.newStringStream.loadConfig.getSectionValue("", "version")
 const MetaFile = ProjectDir / "nimpacker" / "meta.nims"

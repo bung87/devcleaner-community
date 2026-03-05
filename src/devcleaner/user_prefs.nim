@@ -1,0 +1,180 @@
+## User preferences manager
+## Stores user-selected folders and app settings in a JSON file
+
+import std/[os, strutils, sequtils, json]
+import chronicles
+const
+  PrefsFileName = "preferences.json"
+  PrefsKeySelectedFolders = "selectedFolders"
+  PrefsKeyStaticFolders = "staticFolders"
+  PrefsKeyFirstLaunch = "firstLaunch"
+
+# Default static folders that don't require user selection
+const DefaultStaticFolders* = @[
+  "~/.cache",
+  "~/.npm",
+  "~/.cargo",
+  "~/.bundle",
+  "~/.docker",
+  "~/.nvm",
+  "~/.pyenv",
+  "~/.nimble",
+  "~/.choosenim",
+  "~/.pnpm-store",
+  "~/.ollama",
+  "~/Library/Caches",
+  "~/Library/Logs"
+]
+
+type
+  UserPrefs* = object
+    ## User preferences container
+    selectedFolders*: seq[string]  # User-selected folders for recursive scanning
+    staticFolders*: seq[string]    # Static folders (cache dirs) to scan
+    isFirstLaunch*: bool
+
+proc getPrefsPath(): string =
+  ## Get the path to the preferences file
+  # Use Application Support directory
+  let appSupport = getHomeDir() / "Library" / "Application Support" / "DevCleaner"
+  createDir(appSupport)
+  result = appSupport / PrefsFileName
+
+proc expandHome*(path: string): string =
+  ## Expand ~ to home directory
+  if path.startsWith("~/"):
+    result = getHomeDir() & path[2..^1]
+  elif path.startsWith("~"):
+    result = getHomeDir() & path[1..^1]
+  else:
+    result = path
+
+proc loadUserPrefs*(): UserPrefs =
+  ## Load user preferences from JSON file
+  result = UserPrefs(
+    selectedFolders: @[],
+    staticFolders: @[],
+    isFirstLaunch: true
+  )
+  
+  let prefsPath = getPrefsPath()
+  
+  if not fileExists(prefsPath):
+    # First launch - use defaults
+    result.staticFolders = DefaultStaticFolders
+    result.isFirstLaunch = true
+    info "First launch, using default preferences"
+    return result
+  
+  try:
+    let content = readFile(prefsPath)
+    let json = parseJson(content)
+    
+    # Load first launch flag
+    if json.hasKey(PrefsKeyFirstLaunch):
+      result.isFirstLaunch = json[PrefsKeyFirstLaunch].getBool()
+    else:
+      result.isFirstLaunch = false
+    
+    # Load selected folders
+    if json.hasKey(PrefsKeySelectedFolders):
+      for item in json[PrefsKeySelectedFolders]:
+        let path = item.getStr()
+        if path.len > 0:
+          result.selectedFolders.add(path)
+    
+    # Load static folders
+    if json.hasKey(PrefsKeyStaticFolders):
+      for item in json[PrefsKeyStaticFolders]:
+        let path = item.getStr()
+        if path.len > 0:
+          result.staticFolders.add(path)
+    else:
+      result.staticFolders = DefaultStaticFolders
+    
+    info "Loaded user preferences from file", 
+      selectedFolders = result.selectedFolders.len,
+      staticFolders = result.staticFolders.len,
+      isFirstLaunch = result.isFirstLaunch
+      
+  except CatchableError as e:
+    warn "Failed to load preferences, using defaults", error = e.msg
+    result.staticFolders = DefaultStaticFolders
+    result.isFirstLaunch = true
+
+proc savePrefs*(prefs: UserPrefs) =
+  ## Save user preferences to JSON file
+  let prefsPath = getPrefsPath()
+  
+  var json = newJObject()
+  json[PrefsKeyFirstLaunch] = %prefs.isFirstLaunch
+  
+  var selectedArr = newJArray()
+  for folder in prefs.selectedFolders:
+    selectedArr.add(%folder)
+  json[PrefsKeySelectedFolders] = selectedArr
+  
+  var staticArr = newJArray()
+  for folder in prefs.staticFolders:
+    staticArr.add(%folder)
+  json[PrefsKeyStaticFolders] = staticArr
+  
+  try:
+    writeFile(prefsPath, pretty(json))
+    info "Saved preferences to file", path = prefsPath
+  except CatchableError as e:
+    warn "Failed to save preferences", error = e.msg
+
+proc saveSelectedFolders*(folders: seq[string]) =
+  ## Save user-selected folders to preferences
+  var prefs = loadUserPrefs()
+  prefs.selectedFolders = folders
+  prefs.isFirstLaunch = false
+  savePrefs(prefs)
+  info "Saved selected folders", count = folders.len
+
+proc saveStaticFolders*(folders: seq[string]) =
+  ## Save static folders to preferences
+  var prefs = loadUserPrefs()
+  prefs.staticFolders = folders
+  savePrefs(prefs)
+  info "Saved static folders", count = folders.len
+
+proc removeSelectedFolder*(path: string) =
+  ## Remove a selected folder
+  var prefs = loadUserPrefs()
+  prefs.selectedFolders = prefs.selectedFolders.filterIt(it != path)
+  savePrefs(prefs)
+  info "Removed folder", path = path
+
+proc resetToDefaults*() =
+  ## Reset all preferences to defaults
+  var prefs = UserPrefs(
+    selectedFolders: @[],
+    staticFolders: DefaultStaticFolders,
+    isFirstLaunch: true
+  )
+  savePrefs(prefs)
+  info "Reset preferences to defaults"
+
+proc getEffectiveScanFolders*(): seq[string] =
+  ## Get all folders that should be scanned
+  ## Combines user-selected folders and expands paths
+  let prefs = loadUserPrefs()
+  
+  result = @[]
+  
+  # Add user-selected folders
+  for folder in prefs.selectedFolders:
+    let expanded = expandHome(folder)
+    if dirExists(expanded):
+      result.add(expanded)
+  
+  # Add static folders (cache directories)
+  for folder in prefs.staticFolders:
+    let expanded = expandHome(folder)
+    if dirExists(expanded):
+      result.add(expanded)
+  
+  # Remove duplicates
+  result = result.deduplicate()

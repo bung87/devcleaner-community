@@ -1,6 +1,6 @@
-# MacDevCleaner
+# DevCleaner
 
-A fast, lightweight macOS disk cleaner for developers, rewritten in Nim.
+A fast, lightweight development cache cleaner, rewritten in Nim.
 
 ![Screenshot](./screenshot.png)
 
@@ -15,12 +15,12 @@ A fast, lightweight macOS disk cleaner for developers, rewritten in Nim.
 - **System Cache Cleaning** - Safely clean:
   - Xcode DerivedData, Archives, DeviceSupport
   - iOS Simulator caches
-  - macOS user caches
+  - User caches
   - Old node_modules directories
   - Python virtual environments
   - Ruby gem caches
 
-- **Modern UI** - Built with [Windy](https://github.com/treeform/windy) and [Pixie](https://github.com/treeform/pixie) for smooth, native performance
+- **Modern UI** - Built with [GLFW](https://www.glfw.org/) and [NanoVG](https://github.com/memononen/nanovg) for smooth, native performance
 
 - **Configurable** - All cleaning rules defined in a single [scfg](https://github.com/heuer/scfg-nim) config file
 
@@ -35,8 +35,8 @@ A fast, lightweight macOS disk cleaner for developers, rewritten in Nim.
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/MacDevCleaner.git
-cd MacDevCleaner
+git clone https://github.com/yourusername/DevCleaner.git
+cd DevCleaner
 
 # Install dependencies
 nimble install
@@ -45,7 +45,7 @@ nimble install
 nimble build -d:release
 
 # Run
-./mac_dev_cleaner
+./devcleaner
 ```
 
 ## Usage
@@ -89,15 +89,19 @@ project python {
 ## Project Structure
 
 ```
-MacDevCleaner/
+DevCleaner/
 ├── config/
 │   └── builtin.scfg      # Cleaning rules configuration
 ├── src/
-│   ├── apps/             # System cache scanners (iOS, Mac, Node, Python, Ruby)
-│   ├── types.nim         # Configuration type definitions
-│   ├── ui.nim            # Windy/Pixie UI implementation
-│   ├── task.nim          # Async task management
-│   └── utils.nim         # Utility functions
-├── mac_dev_cleaner.nim   # Main entry point
-└── mac_dev_cleaner.nimble # Package manifest
+│   ├── devcleaner/       # Source modules
+│   │   ├── types.nim     # Configuration type definitions
+│   │   ├── ui.nim        # GLFW/NanoVG UI implementation
+│   │   ├── task.nim      # Async task management
+│   │   └── utils.nim     # Utility functions
+│   └── devcleaner.nim    # Main entry point
+└── devcleaner.nimble     # Package manifest
 ```
+
+## License
+
+MIT License - See LICENSE file for details

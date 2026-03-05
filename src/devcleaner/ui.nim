@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils, options]
-import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets]
+import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets, user_prefs]
 import chronicles
 import pixie except Color
 import nanovg
@@ -339,7 +339,6 @@ proc newUI*(width, height: int32): UI =
   # Initialize tasks
   result.initTasks()
 
-
   # Initialize disk info (no scan needed)
   result.diskInfo = getDiskSpaceInfo()
 
@@ -354,6 +353,7 @@ proc destroyUI*(ui: UI) =
   for app in ui.apps:
     if app.task != nil:
       app.task.closeChannel()
+  
   if ui.window != nil:
     ui.window.destroy()
 
@@ -1067,17 +1067,8 @@ proc run*(ui: UI) =
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
   
-  # Check Documents access permission first (macOS only)
-  when defined(macosx):
-    if not hasDocumentsAccess():
-      # Show authorization dialog
-      if not showDocumentsAccessDialog():
-        # User cancelled, don't start scanning
-        return
-      # User clicked Authorize, trigger the permission dialog
-      # But don't start scanning yet - wait for next scan button click
-      requestTCCAccess()
-      return
+  # Note: First launch folder selection is now handled in main() before GLFW window creation
+  # This avoids conflicts between NSOpenPanel and GLFW's event loop
   
   setAppState(asScanning)
   ui.showEmptyState = false  # Clear empty state message

@@ -21,11 +21,11 @@
 # Sign the app with entitlements first (required for App Sandbox)
 codesign --force --options runtime --deep --sign "3rd Party Mac Developer Application: zhou peng (3X87QE2S97)" \
   --entitlements "app.entitlements" \
-  "build/macos/Release/Mac Dev Cleaner.app"
+  "build/macos/Release/DevCleaner.app"
 
 # Then build the installer package
 productbuild \
-  --component "build/macos/Release/Mac Dev Cleaner.app" /Applications \
+  --component "build/macos/Release/DevCleaner.app" /Applications \
   --sign "3rd Party Mac Developer Installer: zhou peng (3X87QE2S97)" \
-  --product "build/macos/Release/Mac Dev Cleaner.app/Contents/Info.plist" \
-  "Mac Dev Cleaner.pkg"
+  --product "build/macos/Release/DevCleaner.app/Contents/Info.plist" \
+  "DevCleaner.pkg"

@@ -1,6 +1,6 @@
-import std/[os, strutils, options, times, pathnorm]
+import std/[os, strutils, options, times, pathnorm, sequtils]
 import nregex, chronicles
-import ./[types, config_parser, task, utils, constants, filesize]
+import ./[types, config_parser, task, utils, constants, filesize, user_prefs]
 
 proc getLastAccessedTime(dir: string): string =
   ## Get formatted last accessed time for a directory
@@ -193,9 +193,10 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
       lastAccessed: lastAccessed,
     ))
 
-proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
+proc scanProject*(config: TaskConfig, channel: ptr Channel[Message], userFolders: seq[string] = @[]): int64 =
   ## Scan project and send results through channel during scanning
   ## Returns the total size of all found cache directories
+  ## If userFolders is provided, uses those instead of config base directory
   result = 0
 
   if config.search.isNone:
@@ -215,11 +216,20 @@ proc scanProject*(config: TaskConfig, channel: ptr Channel[Message]): int64 =
 
   case searchConfig.searchType
   of stStatic:
+    # For static scans, use static directories from config
     getStaticDirs(searchConfig, onFound)
   of stRecursive:
-    let base = expandTilde(searchConfig.base)
-    if dirExists(base):
-      findRecursiveTargets(base, searchConfig, onFound)
+    # For recursive scans, use user-provided folders or default base
+    var foldersToScan: seq[string] = @[]
+    
+    if userFolders.len > 0:
+      foldersToScan = userFolders
+    else:
+      foldersToScan = @[expandTilde(searchConfig.base)]
+    
+    for base in foldersToScan:
+      if dirExists(base):
+        findRecursiveTargets(base, searchConfig, onFound)
   of stRegex:
     let base = expandTilde(searchConfig.base)
     if dirExists(base) and searchConfig.regexPattern.len > 0:
@@ -266,8 +276,18 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
       for d in SkipDirs:
         searchConfig.skipDirs.add(normalizePath expandTilde(d))
       config.search = some(searchConfig)
+    
+    # Load user-selected folders for recursive scans
+    var userFolders: seq[string] = @[]
+    if config.search.isSome and config.search.get().searchType == stRecursive:
+      let prefs = loadUserPrefs()
+      for folder in prefs.selectedFolders:
+        let expanded = expandHome(folder)
+        if dirExists(expanded):
+          userFolders.add(expanded)
+      info "Using user-selected folders for scan", count = userFolders.len
 
-    total = scanProject(config, resultChannel)
+    total = scanProject(config, resultChannel, userFolders)
     info "Scan complete", app = appName, total = fileSizeHumanReadable(total)
   except CatchableError:
     debug "Scan failed"

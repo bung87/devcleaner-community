@@ -2,15 +2,15 @@
 
 version       = "0.1.1"
 author        = "Your Name"
-description   = "MacDevCleaner rewritten in Nim with GLFW and NanoVG"
+description   = "DevCleaner - Clean development cache files"
 license       = "MIT"
-bin           = @["mac_dev_cleaner"]
+bin           = @["devcleaner"]
 srcDir        = "src"
 # Dependencies
 
 requires "nim >= 2.0.0"
-requires "glfw" # glfw ─── nimterop ─── tree-sitter (for parsing C headers)
-requires "nanovg" # nanovg ─── nimterop ─── tree-sitter (for parsing C headers)
+requires "glfw"
+requires "nanovg"
 requires "pixie"
 requires "chroma"
 requires "nregex >= 0.0.4"

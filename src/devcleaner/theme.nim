@@ -1,4 +1,4 @@
-## Theme module for MacDevCleaner
+## Theme module for DevCleaner
 ## Handles dark mode detection and color theming using YAML config files
 
 import std/[strutils, os]

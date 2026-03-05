@@ -1,7 +1,7 @@
 
 appUsesNonExemptEncryption = false
 
-productName = "Mac Dev Cleaner"
+productName = "DevCleaner"
 
 bundleIdentifier = "com.peng.macdevcleaner"
 

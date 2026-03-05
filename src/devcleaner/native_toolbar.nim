@@ -50,7 +50,7 @@ proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: po
     return
   
   let toolbar = NSToolbar.alloc()
-  discard toolbar.initWithIdentifier(@"MacDevCleanerToolbar")
+  discard toolbar.initWithIdentifier(@"DevCleanerToolbar")
   
   toolbar.setDisplayMode(NSToolbarDisplayModeIconOnly)
   toolbar.setSizeMode(NSToolbarSizeModeRegular)
@@ -244,7 +244,7 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
 
 proc initToolbarDelegate() =
   if gDelegateClass.isNil:
-    gDelegateClass = allocateClassPair(getClass("NSObject"), "MacDevCleanerToolbarDelegate", 0)
+    gDelegateClass = allocateClassPair(getClass("NSObject"), "DevCleanerToolbarDelegate", 0)
     
     discard addMethod(gDelegateClass, selector("toolbarDefaultItemIdentifiers:"),
       cast[IMP](mdcToolbarDefaultItemIdentifiers), "@@:@")
