@@ -76,6 +76,7 @@ type
     mkScan
     mkScanResult
     mkScanDone
+    mkCleanStart
     mkCleanDone
 
   # Unified message type for async communication
@@ -93,7 +94,7 @@ type
 
       total*: int64
       duration*: float32
-    of mkScan:
+    of mkScan, mkCleanStart:
       discard
 
 # Thread argument type for passing channel and config info

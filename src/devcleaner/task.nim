@@ -69,6 +69,9 @@ proc pollMessages*(task: Task): bool =
           duration: msg.duration
         ))
       return true
+    of mkCleanStart:
+      # Internal signal, ignore in main thread
+      discard
     of mkScanResult:
       if task.isScanning:
         task.cache.add(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed))
@@ -126,10 +129,10 @@ proc cleanWorker(channel: ptr Channel[Message]) {.thread.} =
             total += msg.size
       except CatchableError as e:
         error "Failed to remove directory", path = msg.dir, error = e.msg
-    of mkCleanDone:
-      # All directories processed
+    of mkCleanStart:
+      # All directories sent, start cleaning
       break
-    of mkScanDone:
+    of mkCleanDone, mkScanDone:
       # Should not happen in clean worker
       discard
   
@@ -152,10 +155,10 @@ proc startCleanAsync*(task: Task) =
     var msg = Message(kind: mkScanResult, name: task.app, dir: item.name, size: item.size)
     task.channel[].send(msg)
     
-    # Small delay to prevent channel overflow
-    if task.cache.len > 100:
-      sleep(1)
+    # # Small delay to prevent channel overflow
+    # if task.cache.len > 100:
+    #   sleep(1)
   
-  # Send completion signal
-  var doneMsg = Message(kind: mkCleanDone, name: task.app, total: 0)
-  task.channel[].send(doneMsg)
+  # Send signal that all directories have been sent
+  var doneSignal = Message(kind: mkCleanStart, name: task.app)
+  task.channel[].send(doneSignal)

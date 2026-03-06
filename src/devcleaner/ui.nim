@@ -169,9 +169,9 @@ proc initTasks(ui: UI) =
           break
 
     task.onTaskState = proc(state: TaskState) =
-      if state.status == tsDone:
-        case state.taskType
-        of ttScan:
+      case state.taskType
+      of ttScan:
+        if state.status == tsDone:
           info "onTaskState received", app = state.name, total = state.total
           var needFadeOut: seq[int] = @[]  # Collect indices of apps to fade out
           for i, app in ui.apps:
@@ -184,6 +184,8 @@ proc initTasks(ui: UI) =
               else:
                 info "Setting status to size", app = state.name, size = fileSizeHumanReadable(state.total)
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
+                # Update Discord status with current app info
+                updateDiscordStatus(scanning = true, totalSize = state.total, itemCount = ui.apps[i].task.cache.len, appName = state.name)
               break
 
           # Assign sequential delays: each item starts after previous one finishes
@@ -195,15 +197,31 @@ proc initTasks(ui: UI) =
           # Remove from pending scans and update button if all done
           ui.pendingScans.excl(state.name)
           if ui.pendingScans.len == 0 and ui.appState == asScanning:
-            setAppState(asClean)
-            # Check if all apps have "Nothing found" status
-            var allEmpty = true
+            # Check if any recursive scans are still running
+            var hasRunningScans = false
             for app in ui.apps:
-              if app.status != "Nothing found":
-                allEmpty = false
+              if app.task != nil and app.task.isScanning:
+                hasRunningScans = true
                 break
-            ui.showEmptyState = allEmpty
-        of ttClean:
+
+            if not hasRunningScans:
+              setAppState(asClean)
+              var allEmpty = true
+              var totalSize: int64 = 0
+              var totalItems: int = 0
+              for app in ui.apps:
+                if app.status != "Nothing found":
+                  allEmpty = false
+                if app.task != nil:
+                  totalItems += app.task.cache.len
+                  for item in app.task.cache:
+                    totalSize += item.size
+              ui.showEmptyState = allEmpty
+              # Update Discord status with final results
+              updateDiscordStatus(scanning = false, totalSize = totalSize, itemCount = totalItems)
+      of ttClean:
+        if state.status == tsDone:
+          info "Clean done received", app = state.name, total = state.total
           for i, app in ui.apps:
             if app.name == state.name:
               ui.apps[i].status = "cleaned"
@@ -212,6 +230,9 @@ proc initTasks(ui: UI) =
                 ui.apps[i].task.cache.setLen(0)
               break
           ui.diskInfo = getDiskSpaceInfo()
+          # Update Discord status with cleaned size
+          info "Updating Discord status for clean", app = state.name, cleanedSize = state.total
+          updateDiscordStatus(cleaning = true, cleanedSize = state.total, appName = state.name)
 
     ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, expanded: false, expandAnim: 0.0, fadeOutAnim: FadeInactiveValue))
 
@@ -265,6 +286,9 @@ when defined(macosx):
 proc handleStaticScanMessage*(ui: UI, msg: Message) =
   ## Handle messages from the static scan batch worker
   case msg.kind
+  of mkCleanStart:
+    # Internal signal, ignore
+    discard
   of mkScanDone:
     info "Static scan done", app = msg.name, total = msg.total
     var needFadeOut: seq[int] = @[]
@@ -277,6 +301,8 @@ proc handleStaticScanMessage*(ui: UI, msg: Message) =
           needFadeOut.add(i)
         else:
           ui.apps[i].status = fileSizeHumanReadable(msg.total)
+          # Update Discord status with current app info
+          updateDiscordStatus(scanning = true, totalSize = msg.total, itemCount = ui.apps[i].task.cache.len, appName = msg.name)
         break
     
     # Assign sequential delays for fade out
@@ -286,20 +312,28 @@ proc handleStaticScanMessage*(ui: UI, msg: Message) =
     ui.diskInfo = getDiskSpaceInfo()
     ui.pendingScans.excl(msg.name)
     if ui.pendingScans.len == 0 and ui.appState == asScanning:
-      setAppState(asClean)
-      var allEmpty = true
-      var totalSize: int64 = 0
-      var totalItems: int = 0
+      # Check if any recursive scans are still running
+      var hasRunningScans = false
       for app in ui.apps:
-        if app.status != "Nothing found":
-          allEmpty = false
-        if app.task != nil:
-          totalItems += app.task.cache.len
-          for item in app.task.cache:
-            totalSize += item.size
-      ui.showEmptyState = allEmpty
-      # Update Discord status with results
-      updateDiscordStatus(scanning = false, totalSize = totalSize, itemCount = totalItems)
+        if app.task != nil and app.task.isScanning:
+          hasRunningScans = true
+          break
+      
+      if not hasRunningScans:
+        setAppState(asClean)
+        var allEmpty = true
+        var totalSize: int64 = 0
+        var totalItems: int = 0
+        for app in ui.apps:
+          if app.status != "Nothing found":
+            allEmpty = false
+          if app.task != nil:
+            totalItems += app.task.cache.len
+            for item in app.task.cache:
+              totalSize += item.size
+        ui.showEmptyState = allEmpty
+        # Update Discord status with results
+        updateDiscordStatus(scanning = false, totalSize = totalSize, itemCount = totalItems)
   of mkScanResult:
     # Add file to the appropriate task's cache
     for i, app in ui.apps:
