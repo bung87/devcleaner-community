@@ -333,23 +333,6 @@ proc loadFonts*(vg: NVGContext) =
   loadInterFonts(vg)
   loadFontsDynamically(vg)
 
-proc getFontForText*(text: string, preferBold: bool = false): Font =
-  ## Get the font handle for rendering text
-  ## Returns Inter font (Regular or Bold), relies on NanoVG font fallback for CJK
-  ## The text parameter is kept for API compatibility but not used for font selection
-  if preferBold:
-    if InterFontHandles[ifBold] != NoFont:
-      return InterFontHandles[ifBold]
-  else:
-    if InterFontHandles[ifRegular] != NoFont:
-      return InterFontHandles[ifRegular]
-
-  # Fallback to monospace font if Inter not loaded
-  if gMonospaceFont != NoFont:
-    return gMonospaceFont
-
-  return NoFont
-
 proc getLatinFont*(preferBold: bool = false): Font =
   ## Get the Latin font handle directly (Inter Regular or Bold)
   if preferBold:
