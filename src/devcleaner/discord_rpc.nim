@@ -27,7 +27,11 @@ type
 
 proc getDiscordIPCPath(): string =
   ## Get the Discord IPC socket path
-  let tmpDir = getTempDir()
+  # Discord uses /tmp on macOS, not the user's private temp dir
+  when defined(macosx):
+    let tmpDir = "/tmp/"
+  else:
+    let tmpDir = getTempDir()
   for i in 0..9:
     let path = tmpDir & "discord-ipc-" & $i
     echo "[DiscordRPC] Checking IPC path: " & path & " exists: " & $fileExists(path)
