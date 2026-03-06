@@ -132,12 +132,11 @@ proc connectDiscord*(): bool =
     return true
 
   let ipcPath = getDiscordIPCPath()
-  if not fileExists(ipcPath):
-    echo "[DiscordRPC] Discord IPC not found at: " & ipcPath
-    warn "Discord IPC not found", path = ipcPath
-    return false
-
+  # Note: fileExists may return false for socket files even if they exist
+  # Try to connect anyway
   echo "[DiscordRPC] Attempting to connect to: " & ipcPath
+  echo "[DiscordRPC] File exists check: " & $fileExists(ipcPath)
+
   try:
     gDiscordSocket = newSocket(AF_UNIX, SOCK_STREAM, IPPROTO_IP)
     echo "[DiscordRPC] Socket created"
