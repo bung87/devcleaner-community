@@ -418,11 +418,11 @@ proc drawAppList(ui: UI) =
   let headerY = startY + headerHeight / 2 + ListHeaderTextOffset * s
 
   # Draw header text
-  drawText(win.vg, margin + AppColumnX * s, headerY, "App", HeaderFontSize * s, ui.theme.subtitle, getFontForText("App", preferBold=true))
-  drawText(win.vg, margin + StatusColumnX * s, headerY, "Status", HeaderFontSize * s, ui.theme.subtitle, getFontForText("Status", preferBold=true))
-  let durationHeaderWidth = measureText(win.vg, "Duration", HeaderFontSize * s, getFontForText("Duration", preferBold=true))
+  drawText(win.vg, margin + AppColumnX * s, headerY, "App", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(ifBold))
+  drawText(win.vg, margin + StatusColumnX * s, headerY, "Status", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(ifBold))
+  let durationHeaderWidth = measureText(win.vg, "Duration", HeaderFontSize * s, getDefaultFont(ifBold))
   let durationHeaderX = w - margin - DurationColumnRightOffset * s - durationHeaderWidth
-  drawText(win.vg, durationHeaderX, headerY, "Duration", HeaderFontSize * s, ui.theme.subtitle, getFontForText("Duration", preferBold=true))
+  drawText(win.vg, durationHeaderX, headerY, "Duration", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(ifBold))
 
   # Draw underline
   drawLine(win.vg, margin + ListSeparatorPadding * s, startY + headerHeight + ListContentPadding * s,
@@ -495,19 +495,19 @@ proc drawAppList(ui: UI) =
     if i mod 2 == 0:
       drawRect(win.vg, margin, currentY, containerWidth, currentItemHeight, ui.theme.rowBackgroundAlt)
 
-    drawText(win.vg, margin + AppColumnX * s, currentY + currentItemHeight / 2, app.name, AppNameFontSize * s, ui.theme.textPrimary, getFontForText(app.name, preferBold=false))
+    drawTextWithEmoji(win.vg, margin + AppColumnX * s, currentY + currentItemHeight / 2, app.name, AppNameFontSize * s, ui.theme.textPrimary, getDefaultFont())
 
     let statusX = margin + StatusColumnX * s
     let statusY = currentY + currentItemHeight / 2
 
     if app.task != nil and app.task.isScanning:
-      drawText(win.vg, statusX, statusY, "scanning...", StatusFontSize * s, ui.theme.textPrimary, getFontForText("scanning...", preferBold=false))
+      drawTextWithEmoji(win.vg, statusX, statusY, "scanning...", StatusFontSize * s, ui.theme.textPrimary, getDefaultFont())
       let spinnerX = statusX + 70.0 * s
       let spinnerY = statusY - 6.0 * s
       let progress = (epochTime() mod 1.0).float32
       drawSpinner(win.vg, spinnerX, spinnerY, SpinnerSize * s, progress, ui.theme.accent)
     elif app.status == "Nothing found":
-      drawText(win.vg, statusX, statusY, app.status, StatusFontSize * s, ui.theme.textPrimary, getFontForText(app.status, preferBold=false))
+      drawText(win.vg, statusX, statusY, app.status, StatusFontSize * s, ui.theme.textPrimary, getDefaultFont())
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
         let durationWidth = measureText(win.vg, durationStr, StatusFontSize * s, latinFont)
@@ -518,7 +518,7 @@ proc drawAppList(ui: UI) =
       for entry in app.task.cache:
         totalSize += entry.size
       let sizeText = fileSizeHumanReadable(totalSize)
-      drawText(win.vg, statusX, statusY, sizeText, StatusFontSize * s, ui.theme.textPrimary, getFontForText(sizeText, preferBold=false))
+      drawText(win.vg, statusX, statusY, sizeText, StatusFontSize * s, ui.theme.textPrimary, getDefaultFont())
       if app.duration > 0:
         let durationStr = formatFloat(app.duration, ffDecimal, 1) & "s"
         let durationWidth = measureText(win.vg, durationStr, StatusFontSize * s, latinFont)
@@ -579,7 +579,7 @@ proc drawAppList(ui: UI) =
             let projectDir = parentDir(entry.name)
             ui.apps[i].cachedProjectDir.add(projectDir)
             
-            let pathWidth = measureText(win.vg, displayPath, detailFontSize, getFontForText(displayPath, preferBold=false))
+            let pathWidth = measureTextWithEmoji(win.vg, displayPath, detailFontSize, getDefaultFont())
             if pathWidth > ui.apps[i].cachedMaxPathWidth:
               ui.apps[i].cachedMaxPathWidth = pathWidth
         
@@ -605,7 +605,7 @@ proc drawAppList(ui: UI) =
           let textColor = ui.theme.textSecondary.withAlpha(rowProgress)
           let mutedColor = ui.theme.textMuted.withAlpha(rowProgress)
 
-          drawText(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, getFontForText(ui.apps[i].cachedDisplayPaths[j], preferBold=false))
+          drawTextWithEmoji(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, getDefaultFont())
           drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, latinFont)
           drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, mutedColor, latinFont)
 
@@ -634,7 +634,7 @@ proc drawAppList(ui: UI) =
         
         win.vg.restore()
     elif app.status.len > 0:
-      drawText(win.vg, statusX, statusY + 3.0 * s, app.status, 12.0 * s, ui.theme.textMuted, getFontForText(app.status, preferBold=false))
+      drawText(win.vg, statusX, statusY + 3.0 * s, app.status, 12.0 * s, ui.theme.textMuted, getDefaultFont())
 
     if i < ui.apps.len - 1 and app.fadeOutAnim < 1.0:
       let separatorY = currentY + currentItemHeight - s
@@ -648,7 +648,7 @@ proc drawAppList(ui: UI) =
   # Draw "Nothing found" message in center of list when all apps have no results
   if ui.showEmptyState:
     let emptyText = "Nothing found"
-    let emptyFont = getFontForText(emptyText, preferBold=false)
+    let emptyFont = getDefaultFont()
     let textSize = 16.0 * s
     let textWidth = measureText(win.vg, emptyText, textSize, emptyFont)
     let textX = (w - textWidth) / 2
@@ -681,15 +681,15 @@ proc drawInfoDialog(ui: UI) =
   proc drawContent(vg: nanovg.NVGContext, x, y, w, h, alpha, scale: float32) =
     var displayPath = ui.infoDialog.projectPath
     let maxPathWidth = w
-    let pathFont = getFontForText(displayPath, preferBold=false)
-    let pathWidth = measureText(vg, displayPath, InfoDialogPathFontSize * scale, pathFont)
+    let pathFont = getDefaultFont()
+    let pathWidth = measureTextWithEmoji(vg, displayPath, InfoDialogPathFontSize * scale, pathFont)
     if pathWidth > maxPathWidth:
       let avgCharWidth = pathWidth / displayPath.len.float32
       let maxChars = (maxPathWidth / avgCharWidth).int - 3
       if maxChars > 10:
         displayPath = "..." & displayPath[^maxChars..^1]
-    drawText(vg, x, y + 16.0 * scale, displayPath, InfoDialogPathFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), pathFont)
-    
+    drawTextWithEmoji(vg, x, y + 16.0 * scale, displayPath, InfoDialogPathFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), pathFont)
+
     let maxDescWidth = w
     var lineY = y + 41.0 * scale
     var lineCount = 0
@@ -697,12 +697,12 @@ proc drawInfoDialog(ui: UI) =
       if lineCount >= InfoDialogMaxLines:
         break
       var displayLine = line
-      let lineFont = getFontForText(displayLine, preferBold=false)
-      if measureText(vg, displayLine, InfoDialogDescFontSize * scale, lineFont) > maxDescWidth:
-        while displayLine.len > 0 and measureText(vg, displayLine & "...", InfoDialogDescFontSize * scale, lineFont) > maxDescWidth:
+      let lineFont = getDefaultFont()
+      if measureTextWithEmoji(vg, displayLine, InfoDialogDescFontSize * scale, lineFont) > maxDescWidth:
+        while displayLine.len > 0 and measureTextWithEmoji(vg, displayLine & "...", InfoDialogDescFontSize * scale, lineFont) > maxDescWidth:
           displayLine = displayLine[0..^2]
         displayLine.add("...")
-      drawText(vg, x, lineY, displayLine, InfoDialogDescFontSize * scale, ui.theme.textPrimary.withAlpha(alpha), lineFont)
+      drawTextWithEmoji(vg, x, lineY, displayLine, InfoDialogDescFontSize * scale, ui.theme.textPrimary.withAlpha(alpha), lineFont)
       lineY += InfoDialogLineHeight * scale
       lineCount += 1
   
@@ -729,17 +729,17 @@ proc drawConfirmDialog(ui: UI) =
   
   proc drawContent(vg: nanovg.NVGContext, x, y, w, h, alpha, scale: float32) =
     var displayMsg = ui.confirmDialog.message
-    let msgFont = getFontForText(displayMsg, preferBold=false)
-    let msgWidth = measureText(vg, displayMsg, ConfirmDialogMsgFontSize * scale, msgFont)
+    let msgFont = getDefaultFont()
+    let msgWidth = measureTextWithEmoji(vg, displayMsg, ConfirmDialogMsgFontSize * scale, msgFont)
     if msgWidth > w:
       let avgCharWidth = msgWidth / displayMsg.len.float32
       let maxChars = (w / avgCharWidth).int - 3
       if maxChars > 10:
         displayMsg = displayMsg[0..maxChars] & "..."
-    drawText(vg, x, y + ConfirmDialogContentPadding * scale, displayMsg, ConfirmDialogMsgFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), msgFont)
-    
+    drawTextWithEmoji(vg, x, y + ConfirmDialogContentPadding * scale, displayMsg, ConfirmDialogMsgFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), msgFont)
+
     let sizeText = "Size: " & fileSizeHumanReadable(ui.confirmDialog.itemSize)
-    drawText(vg, x, y + ConfirmDialogContentPadding * scale + 20.0 * scale, sizeText, ConfirmDialogSizeFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), getFontForText(sizeText, preferBold=false))
+    drawTextWithEmoji(vg, x, y + ConfirmDialogContentPadding * scale + 20.0 * scale, sizeText, ConfirmDialogSizeFontSize * scale, ui.theme.textSecondary.withAlpha(alpha), getDefaultFont())
   
   let s = ui.scale
   drawDialog(ui.window.vg, ui.fbWidth.float32, ui.fbHeight.float32, s, ui.theme,

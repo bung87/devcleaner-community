@@ -2,9 +2,13 @@
 ## Provides convenient drawing primitives and text rendering using NanoVG
 ## Adapted from bookmarkey/src/bookmarkey/rendering.nim
 
+import std/unicode
 import nanovg
+import fonts
+import emoji_renderer
 
 export nanovg.Color, nanovg.Font, nanovg.NoFont
+export emoji_renderer.isEmoji, emoji_renderer.drawEmoji, emoji_renderer.measureEmoji, emoji_renderer.clearEmojiCache
 
 # Basic shape drawing procs
 proc drawRect*(vg: NVGContext, x, y, w, h: float32, color: Color) =
@@ -66,32 +70,38 @@ proc drawLine*(vg: NVGContext, x1, y1, x2, y2, width: float32, color: Color) =
   vg.stroke()
 
 # Text drawing procs
-proc drawText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font) =
+proc drawText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font = NoFont) =
   ## Draw text with specified font (left-aligned, vertically centered)
+  ## If font is NoFont, uses the default font from fonts module
   vg.fontSize(fontSize)
-  if font != NoFont:
-    vg.fontFace(font)
+  let actualFont = if font != NoFont: font else: getDefaultFont()
+  if actualFont != NoFont:
+    vg.fontFace(actualFont)
   vg.textAlign(haLeft, vaMiddle)
   vg.fillColor(color)
   discard vg.text(x, y, text)
   vg.textAlign(haLeft, vaBaseline)
 
 
-proc drawTextCentered*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font) =
+proc drawTextCentered*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font = NoFont) =
   ## Draw centered text with specified font
+  ## If font is NoFont, uses the default font from fonts module
   vg.fontSize(fontSize)
-  if font != NoFont:
-    vg.fontFace(font)
+  let actualFont = if font != NoFont: font else: getDefaultFont()
+  if actualFont != NoFont:
+    vg.fontFace(actualFont)
   vg.textAlign(haCenter, vaMiddle)
   vg.fillColor(color)
   discard vg.text(x, y, text)
   vg.textAlign(haLeft, vaBaseline)
 
-proc measureText*(vg: NVGContext, text: string, fontSize: float32, font: Font): float32 =
-  ## Measure text width at given font size
+proc measureText*(vg: NVGContext, text: string, fontSize: float32, font: Font = NoFont): float32 =
+  ## Measure text width at given font size with specified font
+  ## If font is NoFont, uses the default font from fonts module
   vg.fontSize(fontSize)
-  if font != NoFont:
-    vg.fontFace(font)
+  let actualFont = if font != NoFont: font else: getDefaultFont()
+  if actualFont != NoFont:
+    vg.fontFace(actualFont)
   let (bounds, _) = vg.textBounds(0, 0, text)
   return bounds.x2.float32 - bounds.x1.float32
 
@@ -176,4 +186,78 @@ proc drawRibbonBanner*(vg: NVGContext, x, y, w, h, notchSize, rightOffset, scale
   vg.strokeColor(Color(r: 0, g: 0, b: 0, a: 0.15 * bgAlpha))
   vg.strokeWidth(scale)
   vg.stroke()
+
+# CJK character detection
+proc isCJK*(r: Rune): bool =
+  ## Check if a rune is a CJK character
+  let c = r.int
+  # CJK Unified Ideographs
+  if c >= 0x4E00 and c <= 0x9FFF: return true
+  # CJK Unified Ideographs Extension A
+  if c >= 0x3400 and c <= 0x4DBF: return true
+  # CJK Unified Ideographs Extension B
+  if c >= 0x20000 and c <= 0x2A6DF: return true
+  # Hiragana
+  if c >= 0x3040 and c <= 0x309F: return true
+  # Katakana
+  if c >= 0x30A0 and c <= 0x30FF: return true
+  # Hangul Syllables
+  if c >= 0xAC00 and c <= 0xD7AF: return true
+  # Hangul Jamo
+  if c >= 0x1100 and c <= 0x11FF: return true
+  # CJK Symbols and Punctuation
+  if c >= 0x3000 and c <= 0x303F: return true
+  # Fullwidth ASCII variants
+  if c >= 0xFF01 and c <= 0xFF5E: return true
+  # Halfwidth Katakana
+  if c >= 0xFF65 and c <= 0xFF9F: return true
+  return false
+
+proc drawTextWithEmoji*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font = NoFont) =
+  ## Draw text that may contain emoji characters
+  ## Uses emoji_renderer for emoji and regular drawText for other characters
+  ## Uses specified font for regular text (defaults to default font if NoFont)
+  var currentX = x
+  var currentText = ""
+
+  for r in text.runes:
+    if isEmoji(r):
+      # First draw any accumulated regular text
+      if currentText.len > 0:
+        drawText(vg, currentX, y, currentText, fontSize, color, font)
+        currentX += measureText(vg, currentText, fontSize, font)
+        currentText = ""
+      # Draw the emoji
+      let emojiStr = $r
+      drawEmoji(vg, currentX, y, emojiStr, fontSize)
+      currentX += measureEmoji(vg, emojiStr, fontSize)
+    else:
+      currentText.add($r)
+
+  # Draw any remaining regular text
+  if currentText.len > 0:
+    drawText(vg, currentX, y, currentText, fontSize, color, font)
+
+proc measureTextWithEmoji*(vg: NVGContext, text: string, fontSize: float32, font: Font = NoFont): float32 =
+  ## Measure text width that may contain emoji characters
+  ## Uses specified font for regular text (defaults to default font if NoFont)
+  var totalWidth = 0.0f
+  var currentText = ""
+
+  for r in text.runes:
+    if isEmoji(r):
+      # First measure any accumulated regular text
+      if currentText.len > 0:
+        totalWidth += measureText(vg, currentText, fontSize, font)
+        currentText = ""
+      # Measure the emoji
+      totalWidth += measureEmoji(vg, $r, fontSize)
+    else:
+      currentText.add($r)
+
+  # Measure any remaining regular text
+  if currentText.len > 0:
+    totalWidth += measureText(vg, currentText, fontSize, font)
+
+  return totalWidth
 

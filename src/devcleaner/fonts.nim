@@ -1,16 +1,16 @@
 ## Font loading utilities for GLFW + NanoVG
 
-import std/[os, unicode]
+import std/[os, unicode, strutils]
 import nanovg, nanovg/wrapper as nvgWrapper
 import darwin/core_text
-import darwin/core_foundation/[cfbase, cfstring, cfcharacterset]
+import darwin/core_foundation/[cfbase, cfstring, cfcharacterset, cfdictionary]
 import darwin/foundation
 import darwin/objc/runtime
 import ./utils
 import chronicles
 
 type
-  InterFont = enum
+  InterFont* = enum
     ## Inter font variants from Inter.ttc collection
     ifRegular                    ## 0: Inter Regular
     ifBlack                      ## 1: Inter Black
@@ -52,7 +52,10 @@ type
   FontCategory* = enum
     fcMonospace     # Code/spreadsheet cells
     fcSansSerif     # UI elements, headers
-    fcCJK           # Chinese, Japanese, Korean
+    fcSerif         # Serif fonts for body text
+    fcChinese       # Simplified/Traditional Chinese
+    fcJapanese      # Japanese (Hiragana, Katakana, Kanji)
+    fcKorean        # Korean (Hangul)
     fcArabic        # Arabic, Hebrew (RTL)
     fcEmoji         # Emoji and symbols
     fcFallback      # Last resort fallback
@@ -106,9 +109,10 @@ const
 var
   InterFontHandles: array[InterFont, Font]  ## Loaded font handles for each variant
   gFonts*: seq[FontInfo] = @[]
-  gDefaultFont*: Font = NoFont
   gMonospaceFont*: Font = NoFont
-  gCJKFont*: Font = NoFont
+  gChineseFont*: Font = NoFont
+  gJapaneseFont*: Font = NoFont
+  gKoreanFont*: Font = NoFont
   gEmojiFont*: Font = NoFont
 
 proc isMonospaceFont(ctFont: CTFont): bool =
@@ -117,31 +121,48 @@ proc isMonospaceFont(ctFont: CTFont): bool =
 proc hasColorGlyphs(ctFont: CTFont): bool =
   (getSymbolicTraits(ctFont) and kCTFontTraitColorGlyphs) != 0
 
-proc fontSupportsChar(ctFont: CTFont, codepoint: uint32): bool =
-  ## Check if font supports a specific Unicode character
-  let charSet = copyCharacterSet(ctFont)
-  if charSet.isNil: return false
-  defer: charSet.release()
-  return isLongCharacterMember(charSet, codepoint).toBool
-
-proc detectCategory(ctFont: CTFont): FontCategory =
-  ## Detect font category based on capabilities
-  # Skip emoji fonts - NanoVG can't render Apple's bitmap emoji
+proc detectCategory(ctFont: CTFont, fontName: string = ""): FontCategory =
+  ## Detect font category based on font name and capabilities
+  ## Note: Only categorize fonts with clear CJK naming patterns
   if hasColorGlyphs(ctFont):
-    return fcFallback
+    return fcEmoji
 
   if isMonospaceFont(ctFont):
     return fcMonospace
 
-  # Check CJK support using representative characters
-  if fontSupportsChar(ctFont, 0x4E2D'u32) or
-     fontSupportsChar(ctFont, 0x3042'u32) or
-     fontSupportsChar(ctFont, 0xAC00'u32):
-    return fcCJK
+  let nameLower = fontName.toLowerAscii()
 
-  # Check Arabic support using Alif (U+0627)
-  if fontSupportsChar(ctFont, 0x0627'u32):
+  # Check Arabic fonts by name (Geeza, Al Nile, Al Tarikh, etc.)
+  if nameLower.contains("geeza") or nameLower.contains("alnile") or
+     nameLower.contains("altarikh") or nameLower.contains("albayan") or
+     nameLower.contains("damascus") or nameLower.contains("kufi"):
     return fcArabic
+
+  # Check Japanese fonts by name (Hiragino, YuMincho, YuGothic, Osaka, Takao, etc.)
+  # Also check for .ttc font collection files that may contain Japanese fonts
+  if nameLower.contains("hiragino") or nameLower.contains("yugothic") or
+     nameLower.contains("yumincho") or nameLower.contains("osaka") or
+     nameLower.contains("takao") or nameLower.contains("kyokasho") or
+     nameLower.contains("hiramaru") or nameLower.contains("ヒラギノ"):
+    return fcJapanese
+
+  # Check Korean fonts by name (AppleSDGothic, Nanum, etc.)
+  if nameLower.contains("applesdgothic") or nameLower.contains("nanum"):
+    return fcKorean
+
+  # Check Chinese fonts by name (PingFang, Heiti, STHeiti, STSong, etc.)
+  if nameLower.contains("pingfang") or nameLower.contains("heiti") or
+     nameLower.contains("stsong") or nameLower.contains("stfangsong"):
+    return fcChinese
+
+  # Check for serif fonts by name (Times, Georgia, Palatino, etc.)
+  # Also includes typewriter fonts which are typically serif
+  if nameLower.contains("times") or nameLower.contains("georgia") or
+     nameLower.contains("palatino") or nameLower.contains("serif") or
+     nameLower.contains("garamond") or nameLower.contains("bodoni") or
+     nameLower.contains("didot") or nameLower.contains("hoefler") or
+     nameLower.contains("typewriter"):
+    return fcSerif
 
   return fcSansSerif
 
@@ -169,7 +190,7 @@ proc tryLoadFont(vg: NVGContext, ctFont: CTFont, name: string = ""): bool =
   let path = getFontPathFromCTFont(ctFont)
   if path.len == 0: return false
   let fontName = if name.len > 0: name else: $cast[NSString](copyPostScriptName(ctFont))
-  let category = detectCategory(ctFont)
+  let category = detectCategory(ctFont, fontName)
 
   let handle = vg.createFont(fontName, path)
   if handle != NoFont:
@@ -181,43 +202,18 @@ proc tryLoadFont(vg: NVGContext, ctFont: CTFont, name: string = ""): bool =
 
 proc loadFontsDynamically*(vg: NVGContext) =
   ## Load fonts dynamically from system
+  ## Adapted from crown_excel/src/crown_excel/fonts.nim
   gFonts.setLen(0)
+  gMonospaceFont = NoFont
+  gChineseFont = NoFont
+  gJapaneseFont = NoFont
+  gKoreanFont = NoFont
 
-  # 1. Load system UI font (sans-serif default)
-  var sysFont = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12.0, nil)
-  if tryLoadFont(vg, sysFont, "System UI"):
-    gDefaultFont = gFonts[^1].handle
-  if not sysFont.isNil: sysFont.release()
-
-  # If system UI font failed, try explicit font names
-  if gDefaultFont == NoFont:
-    let fallbackFonts = @[
-      "SFPro-Regular",
-      "SFProText-Regular",
-      "HelveticaNeue",
-      "Helvetica",
-      "Arial"
-    ]
-    for fontName in fallbackFonts:
-      let cfName = CFStringCreate(fontName)
-      let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
-      cfName.release()
-      if not ctFont.isNil:
-        if tryLoadFont(vg, ctFont, fontName):
-          gDefaultFont = gFonts[^1].handle
-          info "Loaded fallback default font", name = fontName
-        ctFont.release()
-        if gDefaultFont != NoFont:
-          break
-
-  # 2. Load system monospace font
-  var monoFont = CTFontCreateUIFontForLanguage(kCTFontUIFontUserFixedPitch, 12.0, nil)
-  if tryLoadFont(vg, monoFont, "System Monospace"):
-    gMonospaceFont = gFonts[^1].handle
-  if not monoFont.isNil: monoFont.release()
-
-  # 3. Enumerate all fonts and find best for each category
-  let allDesc = CTFontDescriptorCreateWithAttributes(nil)
+  # Enumerate all fonts and find best for each category
+  # Create an empty mutable dictionary for font descriptor attributes
+  let emptyDict = CFDictionaryCreateMutable[CFString, CFPropertyList](nil, 0, kCFTypeDictionaryKeyCallBacks, kCFTypeDictionaryValueCallBacks)
+  defer: emptyDict.release()
+  let allDesc = CTFontDescriptorCreateWithAttributes(cast[CFDictionary[CFString, CFPropertyList]](emptyDict))
   if not allDesc.isNil:
     defer: allDesc.release()
     let descriptors = CTFontDescriptorCreateMatchingFontDescriptorsRaw(allDesc, nil)
@@ -226,7 +222,7 @@ proc loadFontsDynamically*(vg: NVGContext) =
       let count = CFArrayGetCount(descriptors)
       var seen: seq[string] = @[]
 
-      for i in 0 ..< min(count, 200):
+      for i in 0 ..< min(count, 500):  # Limit to avoid loading too many
         let desc = cast[CTFontDescriptor](CFArrayGetValueAtIndex(descriptors, i))
         if desc.isNil: continue
 
@@ -239,25 +235,28 @@ proc loadFontsDynamically*(vg: NVGContext) =
         if fontName in seen: continue
         seen.add(fontName)
 
+        # Create CTFont to check capabilities
         let cfName = CFStringCreate(fontName)
         let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
         cfName.release()
         if ctFont.isNil: continue
-        defer: ctFont.release()
 
-        let category = detectCategory(ctFont)
+        let category = detectCategory(ctFont, fontName)
         let path = getFontPathFromCTFont(ctFont)
 
+        # Only load if we need this category and don't have it yet
         var shouldLoad = false
         case category:
-        of fcCJK:
-          if gCJKFont == NoFont: shouldLoad = true
+        of fcChinese:
+          if gChineseFont == NoFont: shouldLoad = true
+        of fcJapanese:
+          if gJapaneseFont == NoFont: shouldLoad = true
+        of fcKorean:
+          if gKoreanFont == NoFont: shouldLoad = true
         of fcMonospace:
           if gMonospaceFont == NoFont: shouldLoad = true
-        of fcEmoji, fcFallback:
-          discard
-        else:
-          discard
+        of fcSansSerif, fcSerif, fcArabic, fcEmoji, fcFallback:
+           discard
 
         if shouldLoad and path.len > 0:
           let handle = vg.createFont(fontName, path)
@@ -265,52 +264,60 @@ proc loadFontsDynamically*(vg: NVGContext) =
             gFonts.add(FontInfo(name: fontName, path: path, category: category, handle: handle))
             info "Loaded font", name = fontName, path = path, category = category
             case category:
-            of fcCJK: gCJKFont = handle
+            of fcChinese: gChineseFont = handle
+            of fcJapanese: gJapaneseFont = handle
+            of fcKorean: gKoreanFont = handle
             of fcMonospace: gMonospaceFont = handle
             else: discard
-
-  # If no CJK font found in enumeration, try explicit CJK fonts
-  if gCJKFont == NoFont:
-    let cjkFallbackFonts = @[
-      "PingFangSC-Regular",
-      "PingFangSC-Medium",
-      "PingFangSC-Light",
-      "STHeitiSC-Light",
-      "Heiti SC",
-      "HiraginoSans-W3",
-      "HiraginoSansGB-W3",
-      "AppleSDGothicNeo-Regular",
-      "NotoSansCJK-Regular",
-      "SourceHanSans-Regular",
-    ]
-    for fontName in cjkFallbackFonts:
-      let cfName = CFStringCreate(fontName)
-      let ctFont = CTFontCreateWithName(cfName, 12.0, nil)
-      cfName.release()
-      if not ctFont.isNil:
-        let category = detectCategory(ctFont)
-        if category == fcCJK:
-          if tryLoadFont(vg, ctFont, fontName):
-            gCJKFont = gFonts[^1].handle
-            info "Loaded fallback CJK font", name = fontName
-            ctFont.release()
-            break
         ctFont.release()
 
-  # Configure font fallback chain
-  if gDefaultFont != NoFont and gCJKFont != NoFont:
-    discard vg.addFallbackFont(gDefaultFont, gCJKFont)
-    info "Configured font fallback: default -> CJK"
+  # Log warnings if any CJK fonts were not found during enumeration
+  if gChineseFont == NoFont:
+    warn "No Chinese font found during enumeration"
+  if gJapaneseFont == NoFont:
+    warn "No Japanese font found during enumeration"
+  if gKoreanFont == NoFont:
+    warn "No Korean font found during enumeration"
 
-  if gDefaultFont != NoFont and gMonospaceFont != NoFont:
-    discard vg.addFallbackFont(gMonospaceFont, gDefaultFont)
-    info "Configured font fallback: monospace -> default"
+  # Configure font fallback chain for mixed script rendering
+  # Use Inter Regular as the base font for fallback
+  let interRegular = InterFontHandles[ifRegular]
+  if interRegular != NoFont:
+    if gChineseFont != NoFont:
+      discard vg.addFallbackFont(interRegular, gChineseFont)
+      info "Configured font fallback: Inter -> Chinese"
+
+    if gJapaneseFont != NoFont:
+      discard vg.addFallbackFont(interRegular, gJapaneseFont)
+      info "Configured font fallback: Inter -> Japanese"
+
+    if gKoreanFont != NoFont:
+      discard vg.addFallbackFont(interRegular, gKoreanFont)
+      info "Configured font fallback: Inter -> Korean"
+
+  if gMonospaceFont != NoFont and interRegular != NoFont:
+    discard vg.addFallbackFont(gMonospaceFont, interRegular)
+    info "Configured font fallback: monospace -> Inter"
+
+  # Add direct fallback from monospace to CJK fonts for code editor
+  if gMonospaceFont != NoFont and gChineseFont != NoFont:
+    discard vg.addFallbackFont(gMonospaceFont, gChineseFont)
+    info "Configured font fallback: monospace -> Chinese"
+
+  if gMonospaceFont != NoFont and gJapaneseFont != NoFont:
+    discard vg.addFallbackFont(gMonospaceFont, gJapaneseFont)
+    info "Configured font fallback: monospace -> Japanese"
+
+  if gMonospaceFont != NoFont and gKoreanFont != NoFont:
+    discard vg.addFallbackFont(gMonospaceFont, gKoreanFont)
+    info "Configured font fallback: monospace -> Korean"
 
   info "Font loading complete",
     total = gFonts.len,
-    default = gDefaultFont.int,
     monospace = gMonospaceFont.int,
-    cjk = gCJKFont.int
+    chinese = gChineseFont.int,
+    japanese = gJapaneseFont.int,
+    korean = gKoreanFont.int
 
 proc loadInterFonts(vg: NVGContext) =
   ## Load all Inter font variants from the bundled Inter.ttc collection
@@ -326,82 +333,22 @@ proc loadFonts*(vg: NVGContext) =
   loadInterFonts(vg)
   loadFontsDynamically(vg)
 
-proc detectScript*(text: string): FontCategory =
-  ## Detect the primary script of text
-  if text.len == 0: return fcSansSerif
-
-  var hasCJK = false
-  var hasEmoji = false
-  var hasArabic = false
-  var nonAsciiCount = 0
-
-  for r in text.runes:
-    let ru = r.int
-
-    if ru < 128:
-      continue
-
-    inc nonAsciiCount
-
-    if (ru >= 0x1F600 and ru <= 0x1F64F) or
-       (ru >= 0x1F300 and ru <= 0x1F5FF) or
-       (ru >= 0x2600 and ru <= 0x26FF) or
-       (ru >= 0x2700 and ru <= 0x27BF) or
-       (ru >= 0x1F900 and ru <= 0x1F9FF) or
-       (ru >= 0x1F680 and ru <= 0x1F6FF) or
-       (ru >= 0x2B50 and ru <= 0x2B55):
-      hasEmoji = true
-
-    if (ru >= 0x4E00 and ru <= 0x9FFF) or
-       (ru >= 0x3400 and ru <= 0x4DBF) or
-       (ru >= 0x20000 and ru <= 0x2A6DF) or
-       (ru >= 0x3040 and ru <= 0x309F) or
-       (ru >= 0x30A0 and ru <= 0x30FF) or
-       (ru >= 0xAC00 and ru <= 0xD7AF) or
-       (ru >= 0x3100 and ru <= 0x312F) or
-       (ru >= 0x31F0 and ru <= 0x31FF):
-      hasCJK = true
-
-    if (ru >= 0x0600 and ru <= 0x06FF) or
-       (ru >= 0x0750 and ru <= 0x077F) or
-       (ru >= 0x0590 and ru <= 0x05FF) or
-       (ru >= 0xFB50 and ru <= 0xFDFF):
-      hasArabic = true
-
-    if hasCJK and nonAsciiCount >= 3:
-      break
-
-  if hasCJK: return fcCJK
-  if hasArabic: return fcArabic
-  if hasEmoji: return fcEmoji
-  return fcSansSerif
-
 proc getFontForText*(text: string, preferBold: bool = false): Font =
-  ## Get the best font handle for rendering the given text
-  let script = detectScript(text)
-
-  case script:
-  of fcCJK:
-    if gCJKFont != NoFont: return gCJKFont
-  of fcArabic:
-    if gDefaultFont != NoFont: return gDefaultFont
-  else:
-    discard
-
-  # Check if text contains emoji (for Inter font fallback)
-  if gCJKFont != NoFont:
-    for r in text.runes:
-      let ru = r.int
-      if (ru >= 0x4E00 and ru <= 0x9FFF) or
-         (ru >= 0x3400 and ru <= 0x4DBF) or
-         (ru >= 0x3040 and ru <= 0x309F) or
-         (ru >= 0x30A0 and ru <= 0x30FF) or
-         (ru >= 0xAC00 and ru <= 0xD7AF):
-        return gCJKFont
-
+  ## Get the font handle for rendering text
+  ## Returns Inter font (Regular or Bold), relies on NanoVG font fallback for CJK
+  ## The text parameter is kept for API compatibility but not used for font selection
   if preferBold:
-    return InterFontHandles[ifBold]
-  return InterFontHandles[ifRegular]
+    if InterFontHandles[ifBold] != NoFont:
+      return InterFontHandles[ifBold]
+  else:
+    if InterFontHandles[ifRegular] != NoFont:
+      return InterFontHandles[ifRegular]
+
+  # Fallback to monospace font if Inter not loaded
+  if gMonospaceFont != NoFont:
+    return gMonospaceFont
+
+  return NoFont
 
 proc getLatinFont*(preferBold: bool = false): Font =
   ## Get the Latin font handle directly (Inter Regular or Bold)
@@ -409,9 +356,10 @@ proc getLatinFont*(preferBold: bool = false): Font =
     return InterFontHandles[ifBold]
   return InterFontHandles[ifRegular]
 
-proc getDefaultFont*(): Font =
-  if gDefaultFont != NoFont: return gDefaultFont
-  return InterFontHandles[ifRegular]
+proc getDefaultFont*(font: InterFont = ifRegular): Font =
+  ## Get the default font (Inter)
+  ## Can specify which Inter variant to use (Regular, Bold, etc.)
+  return InterFontHandles[font]
 
 proc getMonospaceFont*(): Font =
   if gMonospaceFont != NoFont: return gMonospaceFont
