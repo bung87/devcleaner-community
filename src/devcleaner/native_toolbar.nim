@@ -17,16 +17,21 @@ type
 var
   gScanCallback: pointer = nil
   gCleanCallback: pointer = nil
+  gDiscordToggleCallback: pointer = nil
   gDelegateClass: ObjcClass = nil
   gDelegateInstance: NSObject = nil
   gScanButton: NSButton = nil
   gScanToolbarItem: NSToolbarItem = nil
+  gDiscordButton: NSButton = nil
+  gDiscordToolbarItem: NSToolbarItem = nil
   gToolbar: NSToolbar = nil
   gTotalLabel: NSTextField = nil
   gFreeLabel: NSTextField = nil
+  gDiscordEnabled: bool = false
 
 proc mdcScanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.}
 proc mdcCleanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.}
+proc mdcDiscordToggleHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.}
 proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.}
 proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.}
 proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID, itemIdentifier: NSString, willBeInsertedIntoToolbar: BOOL): ID {.cdecl.}
@@ -38,10 +43,11 @@ proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
 
 
 
-proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer) =
+proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer, onDiscordToggle: pointer = nil) =
   ## Setup native NSToolbar for the GLFW window
   gScanCallback = onScan
   gCleanCallback = onClean
+  gDiscordToggleCallback = onDiscordToggle
   
   initToolbarDelegate()
   
@@ -118,17 +124,33 @@ proc mdcCleanActionHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
     let cb = cast[proc() {.cdecl.}](gCleanCallback)
     cb()
 
+proc mdcDiscordToggleHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
+  gDiscordEnabled = not gDiscordEnabled
+  if gDiscordButton != nil:
+    let imageName = if gDiscordEnabled: @"gamecontroller.fill" else: @"gamecontroller"
+    let image = NSImage.imageWithSystemSymbolName(imageName, imageName)
+    if not image.isNil:
+      gDiscordButton.setImage(image)
+    let tooltip = if gDiscordEnabled: @"Discord Rich Presence: ON" else: @"Discord Rich Presence: OFF"
+    if not gDiscordToolbarItem.isNil:
+      gDiscordToolbarItem.setToolTip(tooltip)
+  if gDiscordToggleCallback != nil:
+    let cb = cast[proc(enabled: bool) {.cdecl.}](gDiscordToggleCallback)
+    cb(gDiscordEnabled)
+
 proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
-  let arr = mutableArrayWithCapacity[NSString](3)
+  let arr = mutableArrayWithCapacity[NSString](4)
   arr.add(@"DiskInfo")
   arr.add(@"NSToolbarFlexibleSpaceItem")
+  arr.add(@"DiscordButton")
   arr.add(@"ScanButton")
   result = cast[ID](arr)
 
 proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
-  let arr = mutableArrayWithCapacity[NSString](3)
+  let arr = mutableArrayWithCapacity[NSString](4)
   arr.add(@"DiskInfo")
   arr.add(@"NSToolbarFlexibleSpaceItem")
+  arr.add(@"DiscordButton")
   arr.add(@"ScanButton")
   result = cast[ID](arr)
 
@@ -221,31 +243,78 @@ proc createDiskInfoItem(item: NSToolbarItem) =
   item.setView(contentStack)
   item.setPaletteLabel(@"Disk Info")
 
+proc createDiscordButton(item: NSToolbarItem): NSButton =
+  ## Create the Discord toggle button for the toolbar
+  let button = NSButton.alloc()
+  discard button.initWithFrame(NSMakeRect(0, 0, 44, 32))
+
+  button.setBezelStyle(11.NSInteger)
+  button.setButtonType(NSButtonType.NSButtonTypeToggle)
+
+  let imageName = if gDiscordEnabled: @"gamecontroller.fill" else: @"gamecontroller"
+  let image = NSImage.imageWithSystemSymbolName(imageName, imageName)
+  if not image.isNil:
+    button.setImage(image)
+
+  button.setImagePosition(0.NSInteger)
+  button.setImageScaling(0.NSInteger)
+
+  button.setTarget(gDelegateInstance)
+  button.setAction(selector("mdcDiscordToggleHandler:"))
+
+  gDiscordButton = button
+  gDiscordToolbarItem = item
+
+  let tooltip = if gDiscordEnabled: @"Discord Rich Presence: ON" else: @"Discord Rich Presence: OFF"
+  item.setView(button)
+  item.setToolTip(tooltip)
+  item.setPaletteLabel(@"Discord")
+
+  result = button
+
+proc updateDiscordButtonState*(enabled: bool) =
+  ## Update the Discord button state
+  gDiscordEnabled = enabled
+  if gDiscordButton != nil:
+    let imageName = if enabled: @"gamecontroller.fill" else: @"gamecontroller"
+    let image = NSImage.imageWithSystemSymbolName(imageName, imageName)
+    if not image.isNil:
+      gDiscordButton.setImage(image)
+    let tooltip = if enabled: @"Discord Rich Presence: ON" else: @"Discord Rich Presence: OFF"
+    if not gDiscordToolbarItem.isNil:
+      gDiscordToolbarItem.setToolTip(tooltip)
+
 proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
                                    itemIdentifier: NSString,
                                    willBeInsertedIntoToolbar: BOOL): ID {.cdecl.} =
   let identifier = itemIdentifier.UTF8String
-  
+
   if identifier == "ScanButton":
     let item = NSToolbarItem.alloc()
     discard item.initWithItemIdentifier(itemIdentifier)
     item.setEnabled(YES)
     discard createScanButton(item)
     result = cast[ID](item)
-  
+
   elif identifier == "DiskInfo":
     let item = NSToolbarItem.alloc()
     discard item.initWithItemIdentifier(itemIdentifier)
     createDiskInfoItem(item)
     result = cast[ID](item)
-  
+
+  elif identifier == "DiscordButton":
+    let item = NSToolbarItem.alloc()
+    discard item.initWithItemIdentifier(itemIdentifier)
+    discard createDiscordButton(item)
+    result = cast[ID](item)
+
   else:
     result = cast[ID](nil)
 
 proc initToolbarDelegate() =
   if gDelegateClass.isNil:
     gDelegateClass = allocateClassPair(getClass("NSObject"), "DevCleanerToolbarDelegate", 0)
-    
+
     discard addMethod(gDelegateClass, selector("toolbarDefaultItemIdentifiers:"),
       cast[IMP](mdcToolbarDefaultItemIdentifiers), "@@:@")
     discard addMethod(gDelegateClass, selector("toolbarAllowedItemIdentifiers:"),
@@ -256,6 +325,8 @@ proc initToolbarDelegate() =
       cast[IMP](mdcScanActionHandler), "v@:@")
     discard addMethod(gDelegateClass, selector("mdcCleanActionHandler:"),
       cast[IMP](mdcCleanActionHandler), "v@:@")
-    
+    discard addMethod(gDelegateClass, selector("mdcDiscordToggleHandler:"),
+      cast[IMP](mdcDiscordToggleHandler), "v@:@")
+
     registerClassPair(gDelegateClass)
     gDelegateInstance = cast[NSObject](objc_msgSend(objc_msgSend(gDelegateClass, selector("alloc")), selector("init")))

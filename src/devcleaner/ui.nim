@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils, options]
-import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, ui_utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets]
+import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, ui_utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets, discord_rpc]
 import chronicles
 import pixie except Color
 import nanovg
@@ -218,12 +218,12 @@ proc initTasks(ui: UI) =
 # Global UI reference for macOS native toolbar callbacks
 when defined(macosx):
   var gUIInstance: UI = nil
-  
+
   proc toolbarScanCallback() {.cdecl.} =
     if gUIInstance != nil and getAppState() == asScan:
       gUIInstance.showEmptyState = false  # Clear empty state message
       gUIInstance.scanAll()
-  
+
   proc toolbarCleanCallback() {.cdecl.} =
     let state = getAppState()
     debug "Toolbar clean callback triggered", appState = state
@@ -258,6 +258,10 @@ when defined(macosx):
     gUIInstance.confirmDialog.showDialog()
     gUIInstance.window.mouseReleased = false  # Consume event
 
+  proc toolbarDiscordToggleCallback(enabled: bool) {.cdecl.} =
+    setDiscordEnabled(enabled)
+    info "Discord Rich Presence toggled", enabled = enabled
+
 proc handleStaticScanMessage*(ui: UI, msg: Message) =
   ## Handle messages from the static scan batch worker
   case msg.kind
@@ -284,11 +288,18 @@ proc handleStaticScanMessage*(ui: UI, msg: Message) =
     if ui.pendingScans.len == 0 and ui.appState == asScanning:
       setAppState(asClean)
       var allEmpty = true
+      var totalSize: int64 = 0
+      var totalItems: int = 0
       for app in ui.apps:
         if app.status != "Nothing found":
           allEmpty = false
-          break
+        if app.task != nil:
+          totalItems += app.task.cache.len
+          for item in app.task.cache:
+            totalSize += item.size
       ui.showEmptyState = allEmpty
+      # Update Discord status with results
+      updateDiscordStatus(scanning = false, totalSize = totalSize, itemCount = totalItems)
   of mkScanResult:
     # Add file to the appropriate task's cache
     for i, app in ui.apps:
@@ -337,7 +348,7 @@ proc newUI*(width, height: int32): UI =
     gUIInstance = result
     let nativeHandle = result.window.getNativeHandle()
     assert nativeHandle != nil, "Failed to get native window handle for toolbar"
-    setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback))
+    setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback), cast[pointer](toolbarDiscordToggleCallback))
     debug "Native toolbar setup complete"
 
   # Initialize tasks
@@ -354,10 +365,13 @@ proc newUI*(width, height: int32): UI =
 
 proc destroyUI*(ui: UI) =
   ## Clean up UI resources
+  # Disconnect Discord RPC
+  disconnectDiscord()
+
   for app in ui.apps:
     if app.task != nil:
       app.task.closeChannel()
-  
+
   if ui.window != nil:
     ui.window.destroy()
 
@@ -1070,18 +1084,21 @@ proc run*(ui: UI) =
 
 proc scanAll*(ui: UI) =
   ## Start scanning all apps
-  
+
   # Note: First launch folder selection is now handled in main() before GLFW window creation
   # This avoids conflicts between NSOpenPanel and GLFW's event loop
-  
+
   # Pre-check Documents access on macOS before starting threads
   # This prevents multiple TCC prompts from different scan threads
   when defined(macosx):
     preflightDocumentsAccess()  # Trigger TCC dialog once in main thread
-  
+
   setAppState(asScanning)
   ui.showEmptyState = false  # Clear empty state message
-  
+
+  # Update Discord status
+  updateDiscordStatus(scanning = true)
+
   ui.pendingScans.clear()
   
   # Separate static scans from recursive scans
@@ -1118,3 +1135,5 @@ proc cleanAll*(ui: UI) =
       app.task.startCleanAsync()
   # Reset to scan state after clean
   setAppState(asScan)
+  # Reset Discord status to idle
+  updateDiscordStatus(scanning = false, totalSize = 0, itemCount = 0)
