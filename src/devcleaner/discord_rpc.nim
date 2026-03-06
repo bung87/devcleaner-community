@@ -30,13 +30,18 @@ proc getDiscordIPCPath(): string =
   let tmpDir = getTempDir()
   for i in 0..9:
     let path = tmpDir & "discord-ipc-" & $i
+    echo "[DiscordRPC] Checking IPC path: " & path & " exists: " & $fileExists(path)
     if fileExists(path):
+      echo "[DiscordRPC] Found Discord IPC at: " & path
       return path
-  return tmpDir & "discord-ipc-0"
+  let defaultPath = tmpDir & "discord-ipc-0"
+  echo "[DiscordRPC] Using default IPC path: " & defaultPath
+  return defaultPath
 
 proc sendIPC(opcode: int32, data: JsonNode): bool =
   ## Send IPC message to Discord
   if gDiscordSocket.isNil or not gDiscordConnected:
+    echo "[DiscordRPC] Cannot send IPC: socket nil or not connected"
     return false
 
   let payload = $data
@@ -45,10 +50,14 @@ proc sendIPC(opcode: int32, data: JsonNode): bool =
   let len = payload.len.int32
   copyMem(addr header[4], addr len, 4)
 
+  echo "[DiscordRPC] Sending IPC opcode=" & $opcode & " payload=" & payload[0..min(100, payload.len-1)]
+
   try:
     gDiscordSocket.send(header & payload)
+    echo "[DiscordRPC] IPC message sent successfully"
     return true
   except:
+    echo "[DiscordRPC] Failed to send IPC message: " & getCurrentExceptionMsg()
     gDiscordConnected = false
     return false
 
@@ -116,28 +125,37 @@ proc clearActivity*() =
 
 proc connectDiscord*(): bool =
   ## Connect to Discord IPC
+  echo "[DiscordRPC] connectDiscord called, current state: connected=" & $gDiscordConnected
   if gDiscordConnected:
+    echo "[DiscordRPC] Already connected"
     return true
 
   let ipcPath = getDiscordIPCPath()
   if not fileExists(ipcPath):
+    echo "[DiscordRPC] Discord IPC not found at: " & ipcPath
     warn "Discord IPC not found", path = ipcPath
     return false
 
+  echo "[DiscordRPC] Attempting to connect to: " & ipcPath
   try:
     gDiscordSocket = newSocket(AF_UNIX, SOCK_STREAM, IPPROTO_IP)
+    echo "[DiscordRPC] Socket created"
     gDiscordSocket.connectUnix(ipcPath)
+    echo "[DiscordRPC] Socket connected"
     gDiscordConnected = true
 
     if handshake():
+      echo "[DiscordRPC] Handshake successful"
       info "Discord Rich Presence connected"
       return true
     else:
+      echo "[DiscordRPC] Handshake failed"
       gDiscordConnected = false
       gDiscordSocket.close()
       gDiscordSocket = nil
       return false
   except:
+    echo "[DiscordRPC] Connection exception: " & getCurrentExceptionMsg()
     gDiscordConnected = false
     if not gDiscordSocket.isNil:
       gDiscordSocket.close()
@@ -160,10 +178,14 @@ proc isDiscordEnabled*(): bool =
 
 proc setDiscordEnabled*(enabled: bool) =
   ## Enable/disable Discord integration
+  echo "[DiscordRPC] setDiscordEnabled called: " & $enabled
   gDiscordEnabled = enabled
   if enabled:
-    discard connectDiscord()
+    echo "[DiscordRPC] Enabling Discord, attempting to connect..."
+    let connected = connectDiscord()
+    echo "[DiscordRPC] Connection result: " & $connected
   else:
+    echo "[DiscordRPC] Disabling Discord..."
     disconnectDiscord()
 
 proc isDiscordConnected*(): bool =
@@ -172,12 +194,19 @@ proc isDiscordConnected*(): bool =
 
 proc updateDiscordStatus*(scanning: bool = false, totalSize: int64 = 0, itemCount: int = 0) =
   ## Update Discord status based on app state
+  echo "[DiscordRPC] updateDiscordStatus called: scanning=" & $scanning & " totalSize=" & $totalSize & " itemCount=" & $itemCount
+  echo "[DiscordRPC] Current state: enabled=" & $gDiscordEnabled & " connected=" & $gDiscordConnected
+
   if not gDiscordEnabled:
+    echo "[DiscordRPC] Discord not enabled, skipping"
     return
 
   if not gDiscordConnected:
+    echo "[DiscordRPC] Not connected, attempting to connect..."
     if not connectDiscord():
+      echo "[DiscordRPC] Failed to connect, skipping status update"
       return
+    echo "[DiscordRPC] Connected successfully"
 
   var activity = DiscordActivity(
     largeImageKey: "devcleaner",
@@ -214,4 +243,6 @@ proc updateDiscordStatus*(scanning: bool = false, totalSize: int64 = 0, itemCoun
     activity.startTimestamp = none(int64)
     gActivityStartTime = Time()
 
+  echo "[DiscordRPC] Setting activity: details=" & activity.details & " state=" & activity.state
   setActivity(activity)
+  echo "[DiscordRPC] Activity set successfully"
