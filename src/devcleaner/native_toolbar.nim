@@ -256,7 +256,8 @@ proc createDiscordButton(item: NSToolbarItem): NSButton =
   if not image.isNil:
     button.setImage(image)
 
-  button.setImagePosition(0.NSInteger)
+  button.setTitle(@"")  # Empty title, only show icon
+  button.setImagePosition(2.NSInteger)  # NSImageOnly
   button.setImageScaling(0.NSInteger)
 
   button.setTarget(gDelegateInstance)
