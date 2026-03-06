@@ -1,6 +1,6 @@
 ## Font loading utilities for GLFW + NanoVG
 
-import std/[os, unicode, strutils]
+import std/[os, strutils]
 import nanovg, nanovg/wrapper as nvgWrapper
 import darwin/core_text
 import darwin/core_foundation/[cfbase, cfstring, cfcharacterset, cfdictionary]
