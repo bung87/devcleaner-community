@@ -1,6 +1,6 @@
 import std/os
 import chronicles
-import devcleaner/[constants, ui, path_env]
+import devcleaner/[constants, ui, path_env, discord_rpc]
 
 proc getLogDirectory(): string =
   ## Get the log directory (standard location, no Sandbox)
@@ -31,6 +31,9 @@ proc main() =
       showFullDiskAccessDialog()
       # Continue anyway - user might grant access later
 
+  # Initialize Discord RPC
+  initDiscordRPC()
+
   # Create UI with GLFW window
   let ui = newUI(800, 600)
 
@@ -46,6 +49,9 @@ proc main() =
 
   # Clean up
   ui.destroyUI()
+
+  # Shutdown Discord RPC
+  shutdownDiscordRPC()
 
 when isMainModule:
   main()
