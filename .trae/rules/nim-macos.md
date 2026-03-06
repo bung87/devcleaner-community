@@ -96,7 +96,6 @@ description: 代码注释不要有单元注释，不要有连续行的注释
 ---
 alwaysApply: false
 description: 文字的渲染
-`getFontForText` 函数用于根据文本内容获取合适的字体
 `measureText` 函数用于测量文本的宽度
 `drawText` 函数用于绘制文本
 `drawTextCentered` 函数用于绘制居中的文本

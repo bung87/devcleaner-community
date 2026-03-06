@@ -333,12 +333,6 @@ proc loadFonts*(vg: NVGContext) =
   loadInterFonts(vg)
   loadFontsDynamically(vg)
 
-proc getLatinFont*(preferBold: bool = false): Font =
-  ## Get the Latin font handle directly (Inter Regular or Bold)
-  if preferBold:
-    return InterFontHandles[ifBold]
-  return InterFontHandles[ifRegular]
-
 proc getDefaultFont*(font: InterFont = ifRegular): Font =
   ## Get the default font (Inter)
   ## Can specify which Inter variant to use (Regular, Bold, etc.)
