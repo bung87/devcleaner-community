@@ -17,7 +17,7 @@ htmldocs/
 *.bck
 * - Copy.*
 * - Copy (?).*
-
+*.zip
 *.out
 nimble.develop
 nimble.paths

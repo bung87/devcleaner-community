@@ -1,0 +1,1 @@
+ditto -c -k --keepParent build/macos/Release/DevCleaner.app DevCleaner.zip
