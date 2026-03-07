@@ -1,6 +1,22 @@
 import std/os
+import std/posix
 import chronicles
 import devcleaner/[constants, ui, path_env, discord_rpc, user_prefs]
+import devcleaner/glfw_nanovg
+
+when defined(macosx) and defined(release):
+  import devcleaner/macos_utils
+
+var gShouldQuit = false
+var gWindow: GNVGWindow = nil
+
+proc handleSignal(sig: cint) {.noconv.} =
+  ## Handle SIGTERM and SIGINT for graceful shutdown
+  gShouldQuit = true
+  info "Received signal, initiating graceful shutdown", signal = sig
+  # Signal GLFW to close window (thread-safe way to wake up event loop)
+  if gWindow != nil:
+    gWindow.setShouldClose(true)
 
 proc getLogDirectory(): string =
   ## Get the log directory (standard location, no Sandbox)
@@ -45,8 +61,13 @@ proc main() =
     debug "Discord preference load error", error = e.msg
     discordPref = false
 
+  # Register signal handlers for graceful shutdown
+  discard signal(SIGTERM, handleSignal)
+  discard signal(SIGINT, handleSignal)
+
   # Create UI with GLFW window
   let ui = newUI(800, 600)
+  gWindow = ui.window
 
   # Set up callbacks
   ui.onScan = proc() =
@@ -55,8 +76,9 @@ proc main() =
   ui.onClean = proc() =
     ui.cleanAll()
 
-  # Run main event loop
-  ui.run()
+  # Run main event loop (pass shouldQuit flag for graceful shutdown)
+  ui.run(addr gShouldQuit)
+  gWindow = nil
 
   # Clean up
   ui.destroyUI()

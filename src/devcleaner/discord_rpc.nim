@@ -452,6 +452,7 @@ proc shutdownDiscordRPC*() =
   ## Shutdown Discord RPC
   debug "Discord RPC shutting down"
   gShouldStop = true
-  joinThread(gWorkerThread)
+  # Don't wait for thread - let it exit on its own
+  # joinThread(gWorkerThread)
   gMessageChannel.close()
   debug "Discord RPC shutdown complete"
