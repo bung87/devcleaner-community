@@ -24,6 +24,7 @@ var
   gScanToolbarItem: NSToolbarItem = nil
   gDiscordButton: NSButton = nil
   gDiscordToolbarItem: NSToolbarItem = nil
+  gDiskInfoToolbarItem: NSToolbarItem = nil
   gToolbar: NSToolbar = nil
   gTotalLabel: NSTextField = nil
   gFreeLabel: NSTextField = nil
@@ -36,12 +37,6 @@ proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cde
 proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.}
 proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID, itemIdentifier: NSString, willBeInsertedIntoToolbar: BOOL): ID {.cdecl.}
 proc initToolbarDelegate()
-
-proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePosition:".}
-proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScaling:".}
-proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
-proc setState*(self: NSButton, state: NSInteger) {.objc: "setState:".}
-
 
 
 proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer, onDiscordToggle: pointer = nil, initialDiscordState: bool = false) =
@@ -63,6 +58,7 @@ proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: po
   toolbar.setDisplayMode(NSToolbarDisplayModeIconOnly)
   toolbar.setSizeMode(NSToolbarSizeModeRegular)
   toolbar.setDelegate(gDelegateInstance)
+  toolbar.setAutosavesConfiguration(NO)
 
   gToolbar = toolbar
 
@@ -141,27 +137,29 @@ proc mdcDiscordToggleHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
     cb(gDiscordEnabled)
 
 proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
-  let arr = mutableArrayWithCapacity[NSString](4)
+  let arr = mutableArrayWithCapacity[NSString](6)
   arr.add(@"DiskInfo")
-  arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"DiscordButton")
-  arr.add(@"ScanButton")
+  arr.add(@"NSToolbarFlexibleSpaceItem")  # 第一个弹簧：把 ScanButton 往右推
+  arr.add(@"ScanButton")                   # 目标居中项
+  arr.add(@"NSToolbarFlexibleSpaceItem")  # 第二个弹簧：把 ScanButton 往左推
   result = cast[ID](arr)
 
 proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
-  let arr = mutableArrayWithCapacity[NSString](4)
+  let arr = mutableArrayWithCapacity[NSString](6)
   arr.add(@"DiskInfo")
-  arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"DiscordButton")
+  arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"ScanButton")
+  arr.add(@"NSToolbarFlexibleSpaceItem")
   result = cast[ID](arr)
 
 proc createScanButton(item: NSToolbarItem): NSButton =
   ## Create the scan/clean button for the toolbar
   let button = NSButton.alloc()
-  discard button.initWithFrame(NSMakeRect(0, 0, 120, 32))
-  
-  button.setBezelStyle(11.NSInteger)
+  discard button.initWithFrame(NSMakeRect(0, 0, 80, 32))
+
+  button.setBezelStyle(0.NSInteger)  # NSBezelStyleAutomatic，让系统自动应用工具栏样式
   button.setButtonType(NSButtonType.NSButtonTypeMomentaryLight)
   button.setEnabled(YES)
   
@@ -170,8 +168,8 @@ proc createScanButton(item: NSToolbarItem): NSButton =
     button.setImage(image)
   
   button.setTitle(@"Scan")
-  button.setImagePosition(2.NSInteger)
-  button.setImageScaling(0.NSInteger)
+  cast[NSButtonCell](button).setImagePosition(nscell.NSCellImagePosition.NSImageOnly)
+  cast[NSButtonCell](button).setImageScaling(nscell.NSImageScaling.NSImageScaleProportionallyDown)
   
   button.setTarget(gDelegateInstance)
   button.setAction(selector("mdcScanActionHandler:"))
@@ -254,7 +252,7 @@ proc createDiscordButton(item: NSToolbarItem): NSButton =
   button.setButtonType(NSButtonType.NSButtonTypeToggle)
 
   # Set initial button state (0 = off, 1 = on)
-  button.setState(if gDiscordEnabled: 1 else: 0)
+  button.setState(if gDiscordEnabled: NSControlStateValueOn else: NSControlStateValueOff)
 
   let imageName = if gDiscordEnabled: @"gamecontroller.fill" else: @"gamecontroller"
   let image = NSImage.imageWithSystemSymbolName(imageName, imageName)
@@ -262,8 +260,8 @@ proc createDiscordButton(item: NSToolbarItem): NSButton =
     button.setImage(image)
 
   button.setTitle(@"")  # Empty title, only show icon
-  button.setImagePosition(2.NSInteger)  # NSImageOnly
-  button.setImageScaling(0.NSInteger)
+  cast[NSButtonCell](button).setImagePosition(nscell.NSCellImagePosition.NSImageOnly)
+  cast[NSButtonCell](button).setImageScaling(nscell.NSImageScaling.NSImageScaleProportionallyDown)
 
   button.setTarget(gDelegateInstance)
   button.setAction(selector("mdcDiscordToggleHandler:"))
@@ -296,23 +294,29 @@ proc mdcToolbarItemForItemIdentifier(self: ID, cmd: SEL, toolbar: ID,
   let identifier = itemIdentifier.UTF8String
 
   if identifier == "ScanButton":
-    let item = NSToolbarItem.alloc()
-    discard item.initWithItemIdentifier(itemIdentifier)
-    item.setEnabled(YES)
-    discard createScanButton(item)
-    result = cast[ID](item)
+    if gScanToolbarItem.isNil:
+      let item = NSToolbarItem.alloc()
+      discard item.initWithItemIdentifier(itemIdentifier)
+      item.setEnabled(YES)
+      discard createScanButton(item)
+      gScanToolbarItem = item
+    result = cast[ID](gScanToolbarItem)
 
   elif identifier == "DiskInfo":
-    let item = NSToolbarItem.alloc()
-    discard item.initWithItemIdentifier(itemIdentifier)
-    createDiskInfoItem(item)
-    result = cast[ID](item)
+    if gDiskInfoToolbarItem.isNil:
+      let item = NSToolbarItem.alloc()
+      discard item.initWithItemIdentifier(itemIdentifier)
+      createDiskInfoItem(item)
+      gDiskInfoToolbarItem = item
+    result = cast[ID](gDiskInfoToolbarItem)
 
   elif identifier == "DiscordButton":
-    let item = NSToolbarItem.alloc()
-    discard item.initWithItemIdentifier(itemIdentifier)
-    discard createDiscordButton(item)
-    result = cast[ID](item)
+    if gDiscordToolbarItem.isNil:
+      let item = NSToolbarItem.alloc()
+      discard item.initWithItemIdentifier(itemIdentifier)
+      discard createDiscordButton(item)
+      gDiscordToolbarItem = item
+    result = cast[ID](gDiscordToolbarItem)
 
   else:
     result = cast[ID](nil)
