@@ -1,31 +1,38 @@
 #!/bin/bash
 
 # ============================================================================
-# RELEASE BUILD SCRIPT (for distribution outside App Store)
+# LOCAL BUILD SCRIPT (for development and testing)
 # ============================================================================
-# USAGE:
-#   export SIGNING_IDENTITY="Developer ID Application: Your Name (TEAM_ID)"
-#   export INSTALLER_SIGNING_IDENTITY="Developer ID Installer: Your Name (TEAM_ID)"
-#   ./scripts/build_pkg.sh
+# This script builds the app WITHOUT App Sandbox for full file system access.
+# Uses ad-hoc signing (no Developer ID required).
 #
-# CODESIGN OPTIONS:
-#   --force: Replace any existing signature
-#   --options runtime: Enable Hardened Runtime (required for notarization)
-#   --deep: Sign all nested binaries and frameworks
-#   --sign: Specify the signing identity
-#   --entitlements: Apply entitlements from plist file
+# The app will show "downloaded from internet" warning but no
+# "unverified developer" warning.
 #
-# NOTE: This script is for direct distribution, NOT App Store
+# For distribution with Developer ID, use build_pkg.sh
 # ============================================================================
 
-# Sign the app with entitlements first (required for App Sandbox)
-codesign --force --options runtime --deep --sign "3rd Party Mac Developer Application: zhou peng (3X87QE2S97)" \
-  --entitlements "app.entitlements" \
-  "build/macos/Release/DevCleaner.app"
+# Build the app (assumes already built via nimble)
+if [ ! -d "build/macos/Release/DevCleaner.app" ]; then
+    echo "Error: build/macos/Release/DevCleaner.app not found"
+    echo "Please build first: nimble build"
+    exit 1
+fi
 
-# Then build the installer package
-productbuild \
-  --component "build/macos/Release/DevCleaner.app" /Applications \
-  --sign "3rd Party Mac Developer Installer: zhou peng (3X87QE2S97)" \
-  --product "build/macos/Release/DevCleaner.app/Contents/Info.plist" \
-  "DevCleaner.pkg"
+# Ad-hoc sign the app WITHOUT Sandbox
+# -s - means ad-hoc signing (no identity)
+# --deep signs all nested binaries
+# --options runtime enables Hardened Runtime (recommended even for ad-hoc)
+codesign --force --options runtime --deep --sign - \
+    --entitlements "app.entitlements" \
+    "build/macos/Release/DevCleaner.app"
+
+echo "Build complete: build/macos/Release/DevCleaner.app"
+echo ""
+echo "Note: This build uses ad-hoc signing WITHOUT App Sandbox."
+echo "This allows full file system access for the cleaning tool."
+echo ""
+echo "Users will see 'downloaded from internet' warning on first launch."
+echo "To bypass: Right-click app > Open, then click Open in dialog."
+echo ""
+echo "For distribution with Developer ID, use build_pkg.sh"

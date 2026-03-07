@@ -195,20 +195,20 @@ proc sendIPC(sock: IPCSocket; opcode: int32; data: JsonNode): bool =
 
 proc tryConnect(): IPCSocket =
   let ipcPath = getDiscordIPCPath()
-  info "[DiscordRPC] tryConnect: IPC path", path = ipcPath
+  debug "Discord RPC connecting", path = ipcPath
 
   var sock = newIPCSocket()
   if not sock.isValid:
-    echo "[DiscordRPC] Failed to create socket"
+    debug "Discord RPC failed to create socket"
     return IPCSocket(fd: -1)
 
-  echo "[DiscordRPC] Connecting to " & ipcPath
+  debug "Discord RPC connecting to IPC"
   if not sock.connectUnix(ipcPath):
-    echo "[DiscordRPC] Connection failed"
+    debug "Discord RPC connection failed"
     sock.close()
     return IPCSocket(fd: -1)
 
-  echo "[DiscordRPC] Connected, sending handshake"
+  debug "Discord RPC connected, sending handshake"
 
   # Send handshake
   let data = %*{ "v": 1, "client_id": DiscordClientID }
@@ -263,21 +263,21 @@ proc discordWorker() {.thread.} =
   ## Background thread for Discord IPC communication
   var socket = IPCSocket(fd: -1)
 
-  info "[DiscordRPC] Worker thread started"
+  debug "Discord RPC worker started"
 
   while not gShouldStop:
     let (available, msg) = gMessageChannel.tryRecv()
     if available:
-      info "[DiscordRPC] Received command", cmd = $msg.cmd
+      debug "Discord RPC received command", cmd = $msg.cmd
       case msg.cmd
       of dcConnect:
-        info "[DiscordRPC] Connect requested"
+        debug "Discord RPC connect requested"
         if not socket.isValid:
-          info "[DiscordRPC] Attempting to connect..."
+          debug "Discord RPC attempting to connect"
           socket = tryConnect()
           if socket.isValid:
             gDiscordConnected = true
-            info "[DiscordRPC] Connected successfully"
+            info "Discord Rich Presence connected"
             # Send initial idle status
             let idleActivity = DiscordActivity(
               details: "⏳ Idle",
@@ -293,10 +293,10 @@ proc discordWorker() {.thread.} =
             }
             discard sendIPC(socket, 1, data)
           else:
-            info "[DiscordRPC] Connection failed"
+            debug "Discord RPC connection failed"
             socket = IPCSocket(fd: -1)
         else:
-          info "[DiscordRPC] Already have socket"
+          debug "Discord RPC already connected"
       of dcDisconnect:
         if socket.isValid:
           try:
@@ -312,7 +312,7 @@ proc discordWorker() {.thread.} =
           socket = IPCSocket(fd: -1)
           gDiscordConnected = false
       of dcSetActivity:
-        info "[DiscordRPC] Setting activity", details = msg.activity.details, state = msg.activity.state
+        debug "Discord RPC setting activity", details = msg.activity.details, state = msg.activity.state
         if socket.isValid:
           var act = %*{}
           if msg.activity.details.len > 0:
@@ -352,18 +352,17 @@ proc discordWorker() {.thread.} =
             "args": { "pid": getCurrentProcessId(), "activity": act },
             "nonce": $epochTime()
           }
-          echo "[DiscordRPC] Sending activity data: " & $data
-          info "[DiscordRPC] Sending activity data"
+          debug "Discord RPC sending activity data", data = $data
           let success = sendIPC(socket, 1, data)
           if success:
-            info "[DiscordRPC] Activity sent successfully"
+            debug "Discord RPC activity sent successfully"
           else:
-            info "[DiscordRPC] Failed to send activity"
+            debug "Discord RPC failed to send activity"
             socket.close()
             socket = IPCSocket(fd: -1)
             gDiscordConnected = false
         else:
-          info "[DiscordRPC] Cannot set activity: socket is invalid"
+          debug "Discord RPC cannot set activity: not connected"
     sleep(100)  # 100ms polling
 
   # Cleanup on exit
@@ -372,17 +371,17 @@ proc discordWorker() {.thread.} =
 
 proc connectDiscord*() =
   ## Request connection to Discord
-  info "[DiscordRPC] connectDiscord called"
+  debug "Discord RPC connect requested"
   gMessageChannel.send(DiscordMessage(cmd: dcConnect))
 
 proc disconnectDiscord*() =
   ## Request disconnection from Discord
-  info "[DiscordRPC] disconnectDiscord called"
+  debug "Discord RPC disconnect requested"
   gMessageChannel.send(DiscordMessage(cmd: dcDisconnect))
 
 proc setDiscordEnabled*(enabled: bool) =
   ## Enable/disable Discord integration
-  info "[DiscordRPC] setDiscordEnabled", enabled = enabled
+  info "Discord Rich Presence", status = (if enabled: "enabled" else: "disabled")
   gDiscordEnabled = enabled
   if enabled:
     connectDiscord()
@@ -394,7 +393,7 @@ proc isDiscordConnected*(): bool = gDiscordConnected
 
 proc updateDiscordStatus*(scanning: bool = false; cleaning: bool = false; totalSize: int64 = 0; cleanedSize: int64 = 0; itemCount: int = 0; appName: string = "") =
   ## Update Discord status based on app state
-  info "[DiscordRPC] updateDiscordStatus", enabled = gDiscordEnabled, connected = gDiscordConnected, appName = appName
+  debug "Discord RPC updating status", enabled = gDiscordEnabled, connected = gDiscordConnected, appName = appName
   if not gDiscordEnabled:
     return
 
@@ -444,16 +443,15 @@ proc updateDiscordStatus*(scanning: bool = false; cleaning: bool = false; totalS
 
 proc initDiscordRPC*() =
   ## Initialize Discord RPC worker thread
-  info "[DiscordRPC] initDiscordRPC called"
+  debug "Discord RPC initializing"
   gMessageChannel.open()
-  info "[DiscordRPC] Channel opened"
   createThread(gWorkerThread, discordWorker)
-  info "[DiscordRPC] Worker thread created"
+  debug "Discord RPC initialized"
 
 proc shutdownDiscordRPC*() =
   ## Shutdown Discord RPC
-  info "[DiscordRPC] shutdownDiscordRPC called"
+  debug "Discord RPC shutting down"
   gShouldStop = true
   joinThread(gWorkerThread)
   gMessageChannel.close()
-  info "[DiscordRPC] Shutdown complete"
+  debug "Discord RPC shutdown complete"

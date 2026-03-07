@@ -195,9 +195,11 @@ proc tryLoadFont(vg: NVGContext, ctFont: CTFont, name: string = ""): bool =
   let handle = vg.createFont(fontName, path)
   if handle != NoFont:
     gFonts.add(FontInfo(name: fontName, path: path, category: category, handle: handle))
-    info "Loaded font", name = fontName, path = path, category = category
+    info "Font loaded", name = fontName
+    debug "Font details", path = path, category = category
     return true
-  warn "Failed to load font", name = fontName, path = path
+  warn "Failed to load font", name = fontName
+  debug "Font load failed", path = path
   return false
 
 proc loadFontsDynamically*(vg: NVGContext) =
@@ -312,12 +314,15 @@ proc loadFontsDynamically*(vg: NVGContext) =
     discard vg.addFallbackFont(gMonospaceFont, gKoreanFont)
     info "Configured font fallback: monospace -> Korean"
 
-  info "Font loading complete",
-    total = gFonts.len,
-    monospace = gMonospaceFont.int,
-    chinese = gChineseFont.int,
-    japanese = gJapaneseFont.int,
-    korean = gKoreanFont.int
+  info "Font loading complete"
+  debug "Font loading status",
+    totalLoaded = gFonts.len,
+    hasDefault = gDefaultFont != NoFont,
+    hasMonospace = gMonospaceFont != NoFont,
+    hasChinese = gChineseFont != NoFont,
+    hasJapanese = gJapaneseFont != NoFont,
+    hasKorean = gKoreanFont != NoFont,
+    hasEmoji = gEmojiFont != NoFont
 
 proc loadInterFonts(vg: NVGContext) =
   ## Load all Inter font variants from the bundled Inter.ttc collection

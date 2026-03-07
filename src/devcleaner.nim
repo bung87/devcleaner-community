@@ -39,9 +39,10 @@ proc main() =
   try:
     discordPref = loadDiscordEnabled()
     setDiscordEnabled(discordPref)
-    info "Loaded Discord preference on startup", enabled = discordPref
+    debug "Discord preference loaded", enabled = discordPref
   except CatchableError as e:
-    warn "Failed to load Discord preference, using default (disabled)", error = e.msg
+    warn "Failed to load Discord preference, using default"
+    debug "Discord preference load error", error = e.msg
     discordPref = false
 
   # Create UI with GLFW window

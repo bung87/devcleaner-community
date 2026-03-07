@@ -172,17 +172,17 @@ proc initTasks(ui: UI) =
       case state.taskType
       of ttScan:
         if state.status == tsDone:
-          info "onTaskState received", app = state.name, total = state.total
+          debug "Scan completed", app = state.name, total = state.total
           var needFadeOut: seq[int] = @[]  # Collect indices of apps to fade out
           for i, app in ui.apps:
             if app.name == state.name:
               ui.apps[i].duration = state.duration
               if state.total == 0:
-                info "Setting status to Nothing found", app = state.name
+                debug "No items found", app = state.name
                 ui.apps[i].status = "Nothing found"
                 needFadeOut.add(i)
               else:
-                info "Setting status to size", app = state.name, size = fileSizeHumanReadable(state.total)
+                debug "Items found", app = state.name, size = fileSizeHumanReadable(state.total)
                 ui.apps[i].status = fileSizeHumanReadable(state.total)
                 # Update Discord status with current app info
                 updateDiscordStatus(scanning = true, totalSize = state.total, itemCount = ui.apps[i].task.cache.len, appName = state.name)
@@ -221,7 +221,7 @@ proc initTasks(ui: UI) =
               updateDiscordStatus(scanning = false, totalSize = totalSize, itemCount = totalItems)
       of ttClean:
         if state.status == tsDone:
-          info "Clean done received", app = state.name, total = state.total
+          debug "Clean completed", app = state.name, total = state.total
           for i, app in ui.apps:
             if app.name == state.name:
               ui.apps[i].status = "cleaned"
@@ -231,7 +231,6 @@ proc initTasks(ui: UI) =
               break
           ui.diskInfo = getDiskSpaceInfo()
           # Update Discord status with cleaned size
-          info "Updating Discord status for clean", app = state.name, cleanedSize = state.total
           updateDiscordStatus(cleaning = true, cleanedSize = state.total, appName = state.name)
 
     ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, expanded: false, expandAnim: 0.0, fadeOutAnim: FadeInactiveValue))
@@ -264,9 +263,9 @@ when defined(macosx):
     
     debug "Total size to clean", totalSize = totalSize
     if totalSize == 0:
-      info "No items to clean"
+      debug "No items to clean"
       return
-    
+
     # Show custom confirmation dialog
     let totalSizeStr = fileSizeHumanReadable(totalSize)
     debug "Showing clean confirmation dialog", size = totalSizeStr
@@ -282,7 +281,7 @@ when defined(macosx):
   proc toolbarDiscordToggleCallback(enabled: bool) {.cdecl.} =
     setDiscordEnabled(enabled)
     saveDiscordEnabled(enabled)
-    info "Discord Rich Presence toggled", enabled = enabled
+    info "Discord Rich Presence", status = (if enabled: "enabled" else: "disabled")
 
 proc handleStaticScanMessage*(ui: UI, msg: Message) =
   ## Handle messages from the static scan batch worker
@@ -291,7 +290,7 @@ proc handleStaticScanMessage*(ui: UI, msg: Message) =
     # Internal signal, ignore
     discard
   of mkScanDone:
-    info "Static scan done", app = msg.name, total = msg.total
+    debug "Static scan completed", app = msg.name, total = msg.total
     var needFadeOut: seq[int] = @[]
     for i, app in ui.apps:
       if app.name == msg.name:

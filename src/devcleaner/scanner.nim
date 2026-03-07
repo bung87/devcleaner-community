@@ -285,10 +285,10 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
         let expanded = expandTilde(folder)
         if dirExists(expanded):
           userFolders.add(expanded)
-      info "Using user-selected folders for scan", count = userFolders.len
+      debug "Using user-selected folders for scan", count = userFolders.len
 
     total = scanProject(config, resultChannel, userFolders)
-    info "Scan complete", app = appName, total = fileSizeHumanReadable(total)
+    info "Scan completed", app = appName, total = fileSizeHumanReadable(total)
   except CatchableError:
     debug "Scan failed"
   finally:
@@ -332,7 +332,7 @@ proc staticScanBatchWorker(resultChannel: ptr Channel[Message]) {.thread.} =
     
     try:
       total = scanProject(config, resultChannel)
-      info "Scan complete", app = configName, total = fileSizeHumanReadable(total)
+      info "Scan completed", app = configName, total = fileSizeHumanReadable(total)
     except CatchableError:
       debug "Scan failed", app = configName
     finally:

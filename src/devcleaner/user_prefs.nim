@@ -76,14 +76,16 @@ proc loadUserPrefs*(): UserPrefs =
     else:
       result.discordEnabled = false
 
-    info "Loaded user preferences from file",
+    info "User preferences loaded"
+    debug "User preferences details",
       selectedFolders = result.selectedFolders.len,
       staticFolders = result.staticFolders.len,
       isFirstLaunch = result.isFirstLaunch,
       discordEnabled = result.discordEnabled
 
   except CatchableError as e:
-    warn "Failed to load preferences, using empty defaults", error = e.msg
+    warn "Failed to load preferences, using defaults"
+    debug "Preferences load error", error = e.msg
     result.staticFolders = @[]
     result.isFirstLaunch = true
     result.discordEnabled = false
@@ -110,9 +112,10 @@ proc savePrefs*(prefs: UserPrefs) =
 
   try:
     writeFile(prefsPath, pretty(json))
-    info "Saved preferences to file", path = prefsPath
+    debug "Preferences saved", path = prefsPath
   except CatchableError as e:
-    warn "Failed to save preferences", error = e.msg
+    warn "Failed to save preferences"
+    debug "Preferences save error", error = e.msg
 
 proc saveSelectedFolders*(folders: seq[string]) =
   ## Save user-selected folders to preferences
@@ -120,34 +123,34 @@ proc saveSelectedFolders*(folders: seq[string]) =
   prefs.selectedFolders = folders
   prefs.isFirstLaunch = false
   savePrefs(prefs)
-  info "Saved selected folders", count = folders.len
+  debug "Selected folders saved", count = folders.len
 
 proc saveStaticFolders*(folders: seq[string]) =
   ## Save static folders to preferences
   var prefs = loadUserPrefs()
   prefs.staticFolders = folders
   savePrefs(prefs)
-  info "Saved static folders", count = folders.len
+  debug "Static folders saved", count = folders.len
 
 proc removeSelectedFolder*(path: string) =
   ## Remove a selected folder
   var prefs = loadUserPrefs()
   prefs.selectedFolders = prefs.selectedFolders.filterIt(it != path)
   savePrefs(prefs)
-  info "Removed folder", path = path
+  debug "Folder removed", path = path
 
 proc saveDiscordEnabled*(enabled: bool) =
   ## Save Discord Rich Presence enabled state to preferences
   var prefs = loadUserPrefs()
   prefs.discordEnabled = enabled
   savePrefs(prefs)
-  info "Saved Discord enabled state", enabled = enabled
+  debug "Discord enabled state saved", enabled = enabled
 
 proc loadDiscordEnabled*(): bool =
   ## Load Discord Rich Presence enabled state from preferences
   let prefs = loadUserPrefs()
   result = prefs.discordEnabled
-  info "Loaded Discord enabled state", enabled = result
+  debug "Discord enabled state loaded", enabled = result
 
 proc resetToDefaults*() =
   ## Reset all preferences to defaults (empty, base config from builtin.scfg)
@@ -158,7 +161,7 @@ proc resetToDefaults*() =
     discordEnabled: false
   )
   savePrefs(prefs)
-  info "Reset preferences to defaults (empty)"
+  info "Preferences reset to defaults"
 
 proc getEffectiveScanFolders*(): seq[string] =
   ## Get all folders that should be scanned

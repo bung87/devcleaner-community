@@ -79,7 +79,7 @@ proc setupPath*() =
     if shellPath.len > 0:
       # Use the shell's PATH
       putEnv("PATH", shellPath)
-      info "PATH set from user shell", path = shellPath
+      debug "PATH set from user shell"
     else:
       # Fallback to hardcoded default paths
       let defaultPath = getDefaultPath(getHomeDir())
@@ -87,4 +87,4 @@ proc setupPath*() =
         putEnv("PATH", currentPath & ":" & defaultPath)
       else:
         putEnv("PATH", defaultPath)
-      info "PATH set from defaults", path = getEnv("PATH")
+      debug "PATH set from defaults"
