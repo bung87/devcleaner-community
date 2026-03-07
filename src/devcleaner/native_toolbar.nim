@@ -56,7 +56,7 @@ proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: po
   discard toolbar.initWithIdentifier(@"DevCleanerToolbar")
 
   toolbar.setDisplayMode(NSToolbarDisplayModeIconOnly)
-  toolbar.setSizeMode(NSToolbarSizeModeRegular)
+  # toolbar.setSizeMode(NSToolbarSizeModeRegular)
   toolbar.setDelegate(gDelegateInstance)
   toolbar.setAutosavesConfiguration(NO)
 
@@ -159,16 +159,22 @@ proc createScanButton(item: NSToolbarItem): NSButton =
   let button = NSButton.alloc()
   discard button.initWithFrame(NSMakeRect(0, 0, 80, 32))
 
-  button.setBezelStyle(0.NSInteger)  # NSBezelStyleAutomatic，让系统自动应用工具栏样式
-  button.setButtonType(NSButtonType.NSButtonTypeMomentaryLight)
+  # button.setBezelStyle(0.NSInteger)  # NSBezelStyleAutomatic，让系统自动应用工具栏样式
+  # button.setButtonType(NSButtonType.NSButtonType)
   button.setEnabled(YES)
   
   let image = NSImage.imageWithSystemSymbolName(@"magnifyingglass", @"magnifyingglass")
   if not image.isNil:
     button.setImage(image)
   
+
+  # NSImageScaling* {.size: sizeof(uint).} = enum
+  #   NSImageScaleProportionallyDown
+  #   NSImageScaleAxesIndependently
+  #   NSImageScaleNone
+  #   NSImageScaleProportionallyUpOrDown
   button.setTitle(@"Scan")
-  cast[NSButtonCell](button).setImagePosition(nscell.NSCellImagePosition.NSImageOnly)
+  cast[NSButtonCell](button).setImagePosition(nscell.NSCellImagePosition.NSImageLeading)
   cast[NSButtonCell](button).setImageScaling(nscell.NSImageScaling.NSImageScaleProportionallyDown)
   
   button.setTarget(gDelegateInstance)
