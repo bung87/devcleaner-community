@@ -202,10 +202,33 @@ proc tryLoadFont(vg: NVGContext, ctFont: CTFont, name: string = ""): bool =
   debug "Font load failed", path = path
   return false
 
+proc tryLoadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string, category: FontCategory): bool =
+  ## Try to load font from file
+  let path = getFontPathFromCTFont(ctFont)
+  if path.len == 0: return false
+
+  # Try standard file loading
+  # Note: createFont throws NVGError on failure, so we need to catch it
+  var handle = NoFont
+  try:
+    handle = vg.createFont(fontName, path)
+  except NVGError:
+    handle = NoFont
+  except:
+    handle = NoFont
+
+  if handle.int > 0:
+    gFonts.add(FontInfo(name: fontName, path: path, category: category, handle: handle))
+    info "Font loaded", name = fontName
+    debug "Font load details", category = $category, handle = handle.int
+    return true
+  return false
+
 proc loadFontsDynamically*(vg: NVGContext) =
   ## Load fonts dynamically from system
   ## Adapted from crown_excel/src/crown_excel/fonts.nim
   gFonts.setLen(0)
+
   gMonospaceFont = NoFont
   gChineseFont = NoFont
   gJapaneseFont = NoFont
@@ -228,12 +251,12 @@ proc loadFontsDynamically*(vg: NVGContext) =
         let desc = cast[CTFontDescriptor](CFArrayGetValueAtIndex(descriptors, i))
         if desc.isNil: continue
 
-        let psNameRef = copyAttribute(desc, kCTFontPostScriptNameKey)
+        let psNameRef = copyAttribute(desc, kCTFontNameAttribute)
         if psNameRef.isNil: continue
         defer: psNameRef.release()
 
         let psName = cast[CFString](psNameRef)
-        let fontName = $cast[NSString](psName)
+        let fontName = $psName
         if fontName in seen: continue
         seen.add(fontName)
 
@@ -249,6 +272,8 @@ proc loadFontsDynamically*(vg: NVGContext) =
         # Only load if we need this category and don't have it yet
         var shouldLoad = false
         case category:
+        of fcEmoji:
+          if gEmojiFont == NoFont: shouldLoad = true
         of fcChinese:
           if gChineseFont == NoFont: shouldLoad = true
         of fcJapanese:
@@ -257,20 +282,36 @@ proc loadFontsDynamically*(vg: NVGContext) =
           if gKoreanFont == NoFont: shouldLoad = true
         of fcMonospace:
           if gMonospaceFont == NoFont: shouldLoad = true
-        of fcSansSerif, fcSerif, fcArabic, fcEmoji, fcFallback:
-           discard
+        of fcSansSerif:
+          discard
+        of fcSerif:
+          # Serif fonts are NOT used as default font
+          discard
+        of fcArabic:
+          discard
+        of fcFallback:
+          discard
 
         if shouldLoad and path.len > 0:
-          let handle = vg.createFont(fontName, path)
-          if handle != NoFont:
-            gFonts.add(FontInfo(name: fontName, path: path, category: category, handle: handle))
-            info "Loaded font", name = fontName, path = path, category = category
-            case category:
-            of fcChinese: gChineseFont = handle
-            of fcJapanese: gJapaneseFont = handle
-            of fcKorean: gKoreanFont = handle
-            of fcMonospace: gMonospaceFont = handle
-            else: discard
+          if tryLoadFontFromFile(vg, ctFont, fontName, category):
+            case category
+            of fcEmoji:
+              gEmojiFont = gFonts[^1].handle
+            of fcChinese:
+              gChineseFont = gFonts[^1].handle
+            of fcJapanese:
+              gJapaneseFont = gFonts[^1].handle
+            of fcKorean:
+              gKoreanFont = gFonts[^1].handle
+            of fcMonospace:
+              gMonospaceFont = gFonts[^1].handle
+            of fcSansSerif:
+              discard
+            of fcSerif:
+              # Serif fonts are NOT used as default font
+              discard
+            of fcArabic, fcFallback:
+              discard
         ctFont.release()
 
   # Log warnings if any CJK fonts were not found during enumeration

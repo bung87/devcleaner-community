@@ -149,8 +149,8 @@ proc renderEmojiToTexture*(vg: NVGContext, emoji: string, fontSize: float32): Em
     nil,
     width.csize,
     height.csize,
-    8.csize,              # bitsPerComponent: 8 bits per color channel (R/G/B/A)
-    (width * 4).csize,    # bytesPerRow: width * 4 bytes (RGBA = 4 bytes per pixel)
+    8.csize,                # bitsPerComponent: 8 bits per color channel (R/G/B/A)
+    (width * 4).csize,      # bytesPerRow: width * 4 bytes (RGBA = 4 bytes per pixel)
     colorSpace,
     bitmapInfo
   )
