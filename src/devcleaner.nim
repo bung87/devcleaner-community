@@ -34,10 +34,15 @@ proc main() =
   # Initialize Discord RPC
   initDiscordRPC()
 
-  # Load Discord preference and apply it
-  let discordPref = loadDiscordEnabled()
-  setDiscordEnabled(discordPref)
-  info "Loaded Discord preference on startup", enabled = discordPref
+  # Load Discord preference and apply it (with error handling to ensure UI always loads)
+  var discordPref = false
+  try:
+    discordPref = loadDiscordEnabled()
+    setDiscordEnabled(discordPref)
+    info "Loaded Discord preference on startup", enabled = discordPref
+  except CatchableError as e:
+    warn "Failed to load Discord preference, using default (disabled)", error = e.msg
+    discordPref = false
 
   # Create UI with GLFW window
   let ui = newUI(800, 600)

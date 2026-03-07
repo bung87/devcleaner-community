@@ -400,10 +400,10 @@ proc updateDiscordStatus*(scanning: bool = false; cleaning: bool = false; totalS
 
   var activity = DiscordActivity()
   # Party info for "Ask to Join" button (like the official example)
-  activity.partyId = DiscordPartyID
-  activity.partySize = 1
-  activity.partyMax = 5
-  activity.joinSecret = DiscordJoinSecret
+  # activity.partyId = DiscordPartyID
+  # activity.partySize = 1
+  # activity.partyMax = 5
+  # activity.joinSecret = DiscordJoinSecret
 
   if scanning:
     if appName.len > 0 and totalSize > 0:

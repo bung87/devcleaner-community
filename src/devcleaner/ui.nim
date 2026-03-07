@@ -383,7 +383,12 @@ proc newUI*(width, height: int32): UI =
     gUIInstance = result
     let nativeHandle = result.window.getNativeHandle()
     assert nativeHandle != nil, "Failed to get native window handle for toolbar"
-    let discordEnabled = isDiscordEnabled()
+    var discordEnabled = false
+    try:
+      discordEnabled = isDiscordEnabled()
+    except CatchableError as e:
+      warn "Failed to get Discord enabled state, using default (disabled)", error = e.msg
+      discordEnabled = false
     setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback), cast[pointer](toolbarDiscordToggleCallback), discordEnabled)
     debug "Native toolbar setup complete"
 

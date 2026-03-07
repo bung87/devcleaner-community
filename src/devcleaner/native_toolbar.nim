@@ -40,6 +40,7 @@ proc initToolbarDelegate()
 proc setImagePosition*(self: NSButton, position: NSInteger) {.objc: "setImagePosition:".}
 proc setImageScaling*(self: NSButton, scaling: NSInteger) {.objc: "setImageScaling:".}
 proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
+proc setState*(self: NSButton, state: NSInteger) {.objc: "setState:".}
 
 
 
@@ -251,6 +252,9 @@ proc createDiscordButton(item: NSToolbarItem): NSButton =
 
   button.setBezelStyle(11.NSInteger)
   button.setButtonType(NSButtonType.NSButtonTypeToggle)
+
+  # Set initial button state (0 = off, 1 = on)
+  button.setState(if gDiscordEnabled: 1 else: 0)
 
   let imageName = if gDiscordEnabled: @"gamecontroller.fill" else: @"gamecontroller"
   let image = NSImage.imageWithSystemSymbolName(imageName, imageName)
