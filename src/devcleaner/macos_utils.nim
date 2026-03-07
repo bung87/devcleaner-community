@@ -1,10 +1,11 @@
 ## macOS utilities for DevCleaner
 ## Provides macOS-specific functionality using Darwin bindings
 
-import std/os
+import std/[os, strutils]
 import chronicles
 import darwin/objc/runtime
 import darwin/[app_kit, foundation]
+import darwin/foundation/nsbundle
 
 proc moveToTrash*(path: string): bool =
   ## Move a file or directory to trash using NSFileManager
@@ -164,3 +165,30 @@ proc preflightDocumentsAccess*() =
       except CatchableError:
         # Access denied - threads will handle this gracefully
         discard
+
+proc getAppPath*(): string =
+  ## Get the path to the current application executable
+  ## Tries to find the .app bundle and return the executable inside
+  when defined(macosx):
+    let exePath = getAppFilename()
+    # Check if we're inside an .app bundle
+    # Path would be like: /path/DevCleaner.app/Contents/MacOS/DevCleaner
+    var path = exePath
+    # Walk up to find .app
+    for i in 0..<5:  # Limit depth
+      let parent = parentDir(path)
+      if parent == "":
+        break
+      path = parent
+      if path.endsWith(".app"):
+        # Found the bundle, now find the executable
+        let macosDir = path / "Contents" / "MacOS"
+        if dirExists(macosDir):
+          for kind, filePath in walkDir(macosDir):
+            if kind == pcFile:
+              return filePath
+        break
+    # Fallback to current executable path
+    return exePath
+  else:
+    return getAppFilename()

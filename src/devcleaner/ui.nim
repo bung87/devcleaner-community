@@ -1,4 +1,4 @@
-import std/[times, sets, os, strutils, options]
+import std/[times, sets, os, osproc, strutils, options]
 import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, ui_utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets, discord_rpc, user_prefs]
 import chronicles
 import pixie except Color
@@ -68,6 +68,11 @@ type
     lastCursorWasHand: bool
     showEmptyState*: bool  # Show "Nothing found" message in center of list
     staticScanChannel*: ptr Channel[Message]  # Shared channel for static scans
+    # Full Disk Access monitoring
+    fdaCheckInterval: float32  # Seconds between FDA checks
+    lastFDACheckTime: float64  # Last time we checked FDA status
+    fdaInitiallyGranted: bool  # Whether FDA was granted at app startup
+    fdaCheckCount: int         # Number of checks performed
 
 # Helper template to access current app state
 template appState(ui: UI): AppState = getAppState()
@@ -366,8 +371,18 @@ proc newUI*(width, height: int32): UI =
     hoverTrashPathIndex: -1,
     hoverTrashAppIndex: -1,
     appVersion: Version,
-    lastCursorWasHand: false
+    lastCursorWasHand: false,
+    fdaCheckInterval: 1.0,  # Check every 1 second
+    lastFDACheckTime: 0.0,
+    fdaInitiallyGranted: false,
+    fdaCheckCount: 0
   )
+
+  # Record initial Full Disk Access status
+  when defined(macosx) and defined(release):
+    result.fdaInitiallyGranted = hasFullDiskAccess()
+    if result.fdaInitiallyGranted:
+      debug "Full Disk Access already granted at startup"
 
   # Initialize dialogs
   result.infoDialog = Dialog(state: dsHidden)
@@ -407,6 +422,12 @@ proc destroyUI*(ui: UI) =
   ## Clean up UI resources
   # Disconnect Discord RPC
   disconnectDiscord()
+
+  # Close static scan channel if open
+  if ui.staticScanChannel != nil:
+    ui.staticScanChannel[].close()
+    dealloc(ui.staticScanChannel)
+    ui.staticScanChannel = nil
 
   for app in ui.apps:
     if app.task != nil:
@@ -1075,9 +1096,30 @@ proc updateWindowSize(ui: UI) =
   ui.fbHeight = fbh.int32
   ui.scale = ui.window.pixelRatio
 
-proc run*(ui: UI) =
+proc checkAndRelaunchIfFDAGranted(ui: UI) =
+  ## Check if Full Disk Access was granted and relaunch if so
+  ## Only relaunch if FDA was NOT granted at startup but IS granted now
+  when defined(macosx) and defined(release):
+    let currentTime = cpuTime()
+    if currentTime - ui.lastFDACheckTime >= ui.fdaCheckInterval:
+      ui.lastFDACheckTime = currentTime
+      ui.fdaCheckCount.inc
+      # Skip first check (startup delay), then check immediately
+      # Only relaunch if FDA was not granted at startup
+      if ui.fdaCheckCount > 1 and not ui.fdaInitiallyGranted:
+        if hasFullDiskAccess():
+          info "Full Disk Access granted, relaunching app"
+          # Relaunch the app
+          let appPath = getAppPath()
+          discard startProcess(appPath, options = {poParentStreams})
+          # Signal to quit
+          ui.window.setShouldClose(true)
+
+proc run*(ui: UI, shouldQuit: ptr bool = nil) =
   ## Main event loop
-  while not ui.window.shouldClose:
+  ## shouldQuit - optional pointer to a flag that can signal the loop to exit
+  ##              (used for graceful shutdown on SIGTERM)
+  while not ui.window.shouldClose and (shouldQuit == nil or not shouldQuit[]):
     glfw_nanovg.glfwWrapper.pollEvents()
 
     # Update window size
@@ -1085,6 +1127,9 @@ proc run*(ui: UI) =
 
     # Update theme from system (follows dark/light mode changes)
     updateThemeFromSystem()
+
+    # Check for Full Disk Access grant and auto-relaunch
+    ui.checkAndRelaunchIfFDAGranted()
 
     # Handle scroll input (respects system scroll direction setting)
     let (_, scrollDeltaY) = ui.window.getAndClearScrollDelta(ui.scale)
@@ -1115,7 +1160,7 @@ proc run*(ui: UI) =
         if not recvResult.dataAvailable:
           break
         ui.handleStaticScanMessage(recvResult.msg)
-    
+
     # Then poll individual task channels
     for app in ui.apps.mitems:
       if app.detected and app.task != nil:
