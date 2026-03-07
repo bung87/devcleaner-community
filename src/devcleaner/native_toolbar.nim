@@ -43,27 +43,28 @@ proc setNeedsDisplay*(self: NSView, flag: BOOL) {.objc: "setNeedsDisplay:".}
 
 
 
-proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer, onDiscordToggle: pointer = nil) =
+proc setupNativeToolbar*(glfwWindowHandle: pointer, onScan: pointer, onClean: pointer, onDiscordToggle: pointer = nil, initialDiscordState: bool = false) =
   ## Setup native NSToolbar for the GLFW window
   gScanCallback = onScan
   gCleanCallback = onClean
   gDiscordToggleCallback = onDiscordToggle
-  
+  gDiscordEnabled = initialDiscordState
+
   initToolbarDelegate()
-  
+
   let nsWindow = cast[NSObject](glfwWindowHandle)
   if nsWindow.isNil:
     return
-  
+
   let toolbar = NSToolbar.alloc()
   discard toolbar.initWithIdentifier(@"DevCleanerToolbar")
-  
+
   toolbar.setDisplayMode(NSToolbarDisplayModeIconOnly)
   toolbar.setSizeMode(NSToolbarSizeModeRegular)
   toolbar.setDelegate(gDelegateInstance)
-  
+
   gToolbar = toolbar
-  
+
   type SetToolbarProc = proc(self: NSObject, cmd: SEL, toolbar: NSToolbar) {.cdecl.}
   let setToolbarP = cast[SetToolbarProc](objc_msgSend)
   setToolbarP(nsWindow, selector("setToolbar:"), toolbar)

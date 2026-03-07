@@ -2,13 +2,14 @@
 ## Stores user-selected folders and app settings in a JSON file
 ## Note: Base scan configuration comes from builtin.scfg, user prefs are supplemental
 
-import std/[os, strutils, sequtils, json]
+import std/[os, sequtils, json]
 import chronicles
 const
   PrefsFileName = "preferences.json"
   PrefsKeySelectedFolders = "selectedFolders"
   PrefsKeyStaticFolders = "staticFolders"
   PrefsKeyFirstLaunch = "firstLaunch"
+  PrefsKeyDiscordEnabled = "discordEnabled"
 
 type
   UserPrefs* = object
@@ -17,6 +18,7 @@ type
     selectedFolders*: seq[string]  # User-selected folders for recursive scanning
     staticFolders*: seq[string]    # User-defined static folders (supplemental)
     isFirstLaunch*: bool
+    discordEnabled*: bool          # Discord Rich Presence enabled state
 
 proc getPrefsPath(): string =
   ## Get the path to the preferences file
@@ -25,29 +27,22 @@ proc getPrefsPath(): string =
   createDir(appSupport)
   result = appSupport / PrefsFileName
 
-proc expandHome*(path: string): string =
-  ## Expand ~ to home directory
-  if path.startsWith("~/"):
-    result = getHomeDir() & path[2..^1]
-  elif path.startsWith("~"):
-    result = getHomeDir() & path[1..^1]
-  else:
-    result = path
-
 proc loadUserPrefs*(): UserPrefs =
   ## Load user preferences from JSON file
   result = UserPrefs(
     selectedFolders: @[],
     staticFolders: @[],
-    isFirstLaunch: true
+    isFirstLaunch: true,
+    discordEnabled: false
   )
-  
+
   let prefsPath = getPrefsPath()
-  
+
   if not fileExists(prefsPath):
     # First launch - empty preferences, base config comes from builtin.scfg
     result.staticFolders = @[]
     result.isFirstLaunch = true
+    result.discordEnabled = false
     info "First launch, using empty preferences (base config from builtin.scfg)"
     return result
   
@@ -74,16 +69,24 @@ proc loadUserPrefs*(): UserPrefs =
         let path = item.getStr()
         if path.len > 0:
           result.staticFolders.add(path)
-    
-    info "Loaded user preferences from file", 
+
+    # Load Discord enabled state
+    if json.hasKey(PrefsKeyDiscordEnabled):
+      result.discordEnabled = json[PrefsKeyDiscordEnabled].getBool()
+    else:
+      result.discordEnabled = false
+
+    info "Loaded user preferences from file",
       selectedFolders = result.selectedFolders.len,
       staticFolders = result.staticFolders.len,
-      isFirstLaunch = result.isFirstLaunch
-      
+      isFirstLaunch = result.isFirstLaunch,
+      discordEnabled = result.discordEnabled
+
   except CatchableError as e:
     warn "Failed to load preferences, using empty defaults", error = e.msg
     result.staticFolders = @[]
     result.isFirstLaunch = true
+    result.discordEnabled = false
 
 proc savePrefs*(prefs: UserPrefs) =
   ## Save user preferences to JSON file
@@ -101,7 +104,10 @@ proc savePrefs*(prefs: UserPrefs) =
   for folder in prefs.staticFolders:
     staticArr.add(%folder)
   json[PrefsKeyStaticFolders] = staticArr
-  
+
+  # Save Discord enabled state
+  json[PrefsKeyDiscordEnabled] = %prefs.discordEnabled
+
   try:
     writeFile(prefsPath, pretty(json))
     info "Saved preferences to file", path = prefsPath
@@ -130,12 +136,26 @@ proc removeSelectedFolder*(path: string) =
   savePrefs(prefs)
   info "Removed folder", path = path
 
+proc saveDiscordEnabled*(enabled: bool) =
+  ## Save Discord Rich Presence enabled state to preferences
+  var prefs = loadUserPrefs()
+  prefs.discordEnabled = enabled
+  savePrefs(prefs)
+  info "Saved Discord enabled state", enabled = enabled
+
+proc loadDiscordEnabled*(): bool =
+  ## Load Discord Rich Presence enabled state from preferences
+  let prefs = loadUserPrefs()
+  result = prefs.discordEnabled
+  info "Loaded Discord enabled state", enabled = result
+
 proc resetToDefaults*() =
   ## Reset all preferences to defaults (empty, base config from builtin.scfg)
   var prefs = UserPrefs(
     selectedFolders: @[],
     staticFolders: @[],
-    isFirstLaunch: true
+    isFirstLaunch: true,
+    discordEnabled: false
   )
   savePrefs(prefs)
   info "Reset preferences to defaults (empty)"
@@ -149,13 +169,13 @@ proc getEffectiveScanFolders*(): seq[string] =
   
   # Add user-selected folders
   for folder in prefs.selectedFolders:
-    let expanded = expandHome(folder)
+    let expanded = expandTilde(folder)
     if dirExists(expanded):
       result.add(expanded)
-  
+
   # Add static folders (cache directories)
   for folder in prefs.staticFolders:
-    let expanded = expandHome(folder)
+    let expanded = expandTilde(folder)
     if dirExists(expanded):
       result.add(expanded)
   

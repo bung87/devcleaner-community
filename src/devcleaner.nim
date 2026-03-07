@@ -1,6 +1,6 @@
 import std/os
 import chronicles
-import devcleaner/[constants, ui, path_env, discord_rpc]
+import devcleaner/[constants, ui, path_env, discord_rpc, user_prefs]
 
 proc getLogDirectory(): string =
   ## Get the log directory (standard location, no Sandbox)
@@ -33,6 +33,11 @@ proc main() =
 
   # Initialize Discord RPC
   initDiscordRPC()
+
+  # Load Discord preference and apply it
+  let discordPref = loadDiscordEnabled()
+  setDiscordEnabled(discordPref)
+  info "Loaded Discord preference on startup", enabled = discordPref
 
   # Create UI with GLFW window
   let ui = newUI(800, 600)

@@ -282,7 +282,7 @@ proc scanWorker(arg: ScanWorkerArg) {.thread.} =
     if config.search.isSome and config.search.get().searchType == stRecursive:
       let prefs = loadUserPrefs()
       for folder in prefs.selectedFolders:
-        let expanded = expandHome(folder)
+        let expanded = expandTilde(folder)
         if dirExists(expanded):
           userFolders.add(expanded)
       info "Using user-selected folders for scan", count = userFolders.len

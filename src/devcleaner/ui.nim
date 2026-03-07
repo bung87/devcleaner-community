@@ -1,5 +1,5 @@
 import std/[times, sets, os, strutils, options]
-import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, ui_utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets, discord_rpc]
+import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, ui_utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets, discord_rpc, user_prefs]
 import chronicles
 import pixie except Color
 import nanovg
@@ -281,6 +281,7 @@ when defined(macosx):
 
   proc toolbarDiscordToggleCallback(enabled: bool) {.cdecl.} =
     setDiscordEnabled(enabled)
+    saveDiscordEnabled(enabled)
     info "Discord Rich Presence toggled", enabled = enabled
 
 proc handleStaticScanMessage*(ui: UI, msg: Message) =
@@ -382,7 +383,8 @@ proc newUI*(width, height: int32): UI =
     gUIInstance = result
     let nativeHandle = result.window.getNativeHandle()
     assert nativeHandle != nil, "Failed to get native window handle for toolbar"
-    setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback), cast[pointer](toolbarDiscordToggleCallback))
+    let discordEnabled = isDiscordEnabled()
+    setupNativeToolbar(nativeHandle, cast[pointer](toolbarScanCallback), cast[pointer](toolbarCleanCallback), cast[pointer](toolbarDiscordToggleCallback), discordEnabled)
     debug "Native toolbar setup complete"
 
   # Initialize tasks
