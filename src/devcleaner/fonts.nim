@@ -250,15 +250,17 @@ proc initFontTableForCategory(category: FontCategory) =
   if category notin gFontTable:
     gFontTable[category] = initTable[(FontWeight, FontStyle), Font]()
 
-proc loadInterFonts(vg: NVGContext) =
-  ## Load all Inter font variants from the bundled Inter.ttc collection
+proc loadInterFonts(vg: NVGContext, weights: set[FontWeight] = {fwRegular, fwMedium, fwSemiBold, fwBold}) =
+  ## Load Inter font variants from the bundled Inter.ttc collection
   ## Maps them to fcSansSerif with appropriate weights and styles
+  ## By default loads commonly used weights only (regular, medium, semibold, bold)
+  ## Pass all FontWeight values to load complete set
   let fontPath = getAppAssetsDir() / "fonts" / "Inter.ttc"
-  
+
   initFontTableForCategory(fcSansSerif)
-  
-  # Iterate over enum values directly
-  for weight in FontWeight:
+
+  # Iterate over requested weight subset
+  for weight in weights:
     for style in FontStyle:
       let fontIndex = InterWeightStyleMap[weight.ord][style.ord]
       let fontName = "inter-" & $weight & "-" & $style
@@ -269,7 +271,7 @@ proc loadInterFonts(vg: NVGContext) =
         gFontHandleToName[handle.Font] = fontName
         debug "Inter font variant loaded", variant = fontName, weight = $weight, style = $style
       else:
-        warn "Font variant unavailable", variant = fontName
+        debug "Font variant unavailable", variant = fontName
 
 proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
   ## Load system fonts as fallback for categories not loaded by Inter
@@ -329,8 +331,8 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
 
 proc loadFonts*(vg: NVGContext) =
   ## Load all fonts - Inter for UI and system fonts for fallback
-  loadInterFonts(vg)
-  loadSystemFonts(vg)
+  loadInterFonts(vg, {fwRegular, fwBold})
+  loadSystemFonts(vg, {fcSansSerif})
   
   # Check what we loaded
   var sansLoaded = false
