@@ -37,27 +37,6 @@ type
 
   FontError* = object of CatchableError
 
-  # Internal: Inter font index mapping for .ttc file
-  InterFontIndex = enum
-    iiRegular                    = 0
-    iiBlack                      = 1
-    iiBlackItalic                = 2
-    iiItalic                     = 3
-    iiThin                       = 4
-    iiThinItalic                 = 5
-    iiLight                      = 6
-    iiLightItalic                = 7
-    iiExtraLight                 = 8
-    iiExtraLightItalic           = 9
-    iiMedium                     = 10
-    iiMediumItalic               = 11
-    iiSemiBold                   = 12
-    iiSemiBoldItalic             = 13
-    iiBold                       = 14
-    iiBoldItalic                 = 15
-    iiExtraBold                  = 16
-    iiExtraBoldItalic            = 17
-
 proc weightNumber*(w: FontWeight): int =
   ## Get OpenType weight class value (100-900)
   case w
@@ -70,29 +49,6 @@ proc weightNumber*(w: FontWeight): int =
   of fwBold:       700
   of fwExtraBold:  800
   of fwBlack:      900
-
-const
-  # Map (weight, style) to Inter .ttc index
-  InterWeightStyleMap: array[9, array[2, int]] = [
-    # fwThin (ord = 0)
-    [iiThin.ord, iiThinItalic.ord],
-    # fwExtraLight (ord = 1)
-    [iiExtraLight.ord, iiExtraLightItalic.ord],
-    # fwLight (ord = 2)
-    [iiLight.ord, iiLightItalic.ord],
-    # fwRegular (ord = 3)
-    [iiRegular.ord, iiItalic.ord],
-    # fwMedium (ord = 4)
-    [iiMedium.ord, iiMediumItalic.ord],
-    # fwSemiBold (ord = 5)
-    [iiSemiBold.ord, iiSemiBoldItalic.ord],
-    # fwBold (ord = 6)
-    [iiBold.ord, iiBoldItalic.ord],
-    # fwExtraBold (ord = 7)
-    [iiExtraBold.ord, iiExtraBoldItalic.ord],
-    # fwBlack (ord = 8)
-    [iiBlack.ord, iiBlackItalic.ord],
-  ]
 
 var
   # Font tables: category -> (weight, style) -> Font
@@ -256,39 +212,8 @@ proc initFontTableForCategory(category: FontCategory) =
   if category notin gFontTable:
     gFontTable[category] = initTable[(FontWeight, FontStyle), Font]()
 
-proc loadInterFonts(vg: NVGContext, weights: set[FontWeight] = {fwRegular, fwMedium, fwSemiBold, fwBold}) =
-  ## Load Inter font variants from the bundled Inter.ttc collection
-  ## Maps them to fcSansSerif with appropriate weights and styles
-  ## By default loads commonly used weights only (regular, medium, semibold, bold)
-  ## Pass all FontWeight values to load complete set
-  let fontPath = getAppAssetsDir() / "fonts" / "Inter.ttc"
-
-  initFontTableForCategory(fcSansSerif)
-
-  info "Loading Inter fonts", path = fontPath, requestedWeights = weights.len
-
-  # NOTE: There's a mysterious issue where the first font loaded from a TTC file
-  # may fail (returns handle 0), but subsequent loads succeed. This appears to be
-  # related to NanoVG/fontstash internal state initialization. We work around this
-  # by doing a "warm-up" load that we discard.
-  discard nvgCreateFontAtIndexC(cast[pointer](vg), "_warmup_".cstring, fontPath.cstring, 0.cint)
-
-  # Iterate over requested weight subset
-  for weight in weights:
-    for style in FontStyle:
-      let fontIndex = InterWeightStyleMap[weight.ord][style.ord]
-      let fontName = "inter-" & $weight & "-" & $style
-      let handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, fontPath.cstring, fontIndex.cint)
-      if handle > 0:
-        gFontTable[fcSansSerif][(weight, style)] = handle.Font
-        gFontNameToHandle[fontName] = handle.Font
-        gFontHandleToName[handle.Font] = fontName
-        debug "Inter font loaded", name = fontName, handle = handle, index = fontIndex
-      else:
-        debug "Font variant unavailable", name = fontName, index = fontIndex
-
 proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
-  ## Load system fonts as fallback for categories not loaded by Inter
+  ## Load system fonts for specified categories
   ## Only loads regular weight, system fonts don't have easy weight selection
   let preferredLangs = getPreferredLanguages()
   defer: preferredLangs.release()
@@ -297,7 +222,7 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
   if count == 0:
     raise newException(FontError, "No preferred languages found")
 
-  # Load sans-serif font (only if Inter didn't load any fonts)
+  # Load sans-serif font
   if fcSansSerif in categories:
     # Check if any fonts were loaded for this category
     var hasSansFonts = false
@@ -344,9 +269,8 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
       raise newException(FontError, "Failed to load monospace font")
 
 proc loadFonts*(vg: NVGContext) =
-  ## Load all fonts - Inter for UI and system fonts as fallback
-  loadInterFonts(vg, {fwRegular, fwBold})
-  loadSystemFonts(vg, {fcSansSerif})
+  ## Load all fonts - system fonts only
+  loadSystemFonts(vg, {fcSansSerif, fcMonospace})
 
   # Check what we loaded
   var sansLoaded = false
