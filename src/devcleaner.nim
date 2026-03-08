@@ -42,10 +42,11 @@ proc main() =
   setupPath()
 
   # Check for Full Disk Access on macOS
-  when defined(macosx) and defined(release):
-    if not hasFullDiskAccess():
-      showFullDiskAccessDialog()
-      # Continue anyway - user might grant access later
+  when defined(macosx):
+    if isRunningInBundle():
+      if not hasFullDiskAccess():
+        showFullDiskAccessDialog()
+        # Continue anyway - user might grant access later
 
   # Initialize Discord RPC
   initDiscordRPC()

@@ -192,3 +192,16 @@ proc getAppPath*(): string =
     return exePath
   else:
     return getAppFilename()
+
+proc isRunningInBundle*(): bool =
+  ## Check if the app is running from a .app bundle using NSBundle API
+  ## Returns true if the main bundle is not the system default bundle
+  when not defined(macosx):
+    return false
+  
+  let mainBundle = NSBundle.mainBundle()
+  let bundlePath = $mainBundle.bundlePath()
+  
+  # If running from a .app bundle, the path will end with .app
+  # If running from command line, the path will be the executable path
+  result = bundlePath.contains(".app")
