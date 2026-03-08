@@ -100,3 +100,8 @@ description: 文字的渲染
 `drawText` 函数用于绘制文本
 `drawTextCentered` 函数用于绘制居中的文本
 ---
+
+---
+alwaysApply: true
+description: 日志位置 `~/Library/Logs/DevCleaner/devcleaner.log`
+---

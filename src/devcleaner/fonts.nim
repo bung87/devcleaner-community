@@ -111,9 +111,15 @@ proc getFont*(category: FontCategory, weight: FontWeight = fwRegular, style: Fon
   let key = (weight, style)
   if key in weightTable:
     return weightTable[key]
-  # Fallback to regular weight if specific weight not available
+  # Fallback to regular weight with same style
   if (fwRegular, style) in weightTable:
     return weightTable[(fwRegular, style)]
+  # Fallback to requested weight with normal style
+  if (weight, fsNormal) in weightTable:
+    return weightTable[(weight, fsNormal)]
+  # Fallback to regular weight with normal style (most common)
+  if (fwRegular, fsNormal) in weightTable:
+    return weightTable[(fwRegular, fsNormal)]
   # Fallback to any available font in this category
   for _, font in weightTable:
     return font
@@ -259,6 +265,14 @@ proc loadInterFonts(vg: NVGContext, weights: set[FontWeight] = {fwRegular, fwMed
 
   initFontTableForCategory(fcSansSerif)
 
+  info "Loading Inter fonts", path = fontPath, requestedWeights = weights.len
+
+  # NOTE: There's a mysterious issue where the first font loaded from a TTC file
+  # may fail (returns handle 0), but subsequent loads succeed. This appears to be
+  # related to NanoVG/fontstash internal state initialization. We work around this
+  # by doing a "warm-up" load that we discard.
+  discard nvgCreateFontAtIndexC(cast[pointer](vg), "_warmup_".cstring, fontPath.cstring, 0.cint)
+
   # Iterate over requested weight subset
   for weight in weights:
     for style in FontStyle:
@@ -269,9 +283,9 @@ proc loadInterFonts(vg: NVGContext, weights: set[FontWeight] = {fwRegular, fwMed
         gFontTable[fcSansSerif][(weight, style)] = handle.Font
         gFontNameToHandle[fontName] = handle.Font
         gFontHandleToName[handle.Font] = fontName
-        debug "Inter font variant loaded", variant = fontName, weight = $weight, style = $style
+        debug "Inter font loaded", name = fontName, handle = handle, index = fontIndex
       else:
-        debug "Font variant unavailable", variant = fontName
+        debug "Font variant unavailable", name = fontName, index = fontIndex
 
 proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
   ## Load system fonts as fallback for categories not loaded by Inter
@@ -330,20 +344,27 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
       raise newException(FontError, "Failed to load monospace font")
 
 proc loadFonts*(vg: NVGContext) =
-  ## Load all fonts - Inter for UI and system fonts for fallback
+  ## Load all fonts - Inter for UI and system fonts as fallback
   loadInterFonts(vg, {fwRegular, fwBold})
   loadSystemFonts(vg, {fcSansSerif})
-  
+
   # Check what we loaded
   var sansLoaded = false
   var monoLoaded = false
+  var regularLoaded = false
   if fcSansSerif in gFontTable:
     sansLoaded = gFontTable[fcSansSerif].len > 0
+    regularLoaded = (fwRegular, fsNormal) in gFontTable[fcSansSerif]
   if fcMonospace in gFontTable:
     monoLoaded = gFontTable[fcMonospace].len > 0
-  
-  info "Fonts ready"
-  debug "Font loading details", sans = sansLoaded, mono = monoLoaded, variants = (if fcSansSerif in gFontTable: gFontTable[fcSansSerif].len else: 0)
+
+  if regularLoaded:
+    let regularFont = gFontTable[fcSansSerif][(fwRegular, fsNormal)]
+    let regularName = gFontHandleToName.getOrDefault(regularFont, "unknown")
+    info "Fonts ready", regular = regularName
+  else:
+    warn "Fonts ready but Regular not loaded!"
+  debug "Font loading details", sans = sansLoaded, mono = monoLoaded, variants = (if fcSansSerif in gFontTable: gFontTable[fcSansSerif].len else: 0), regularLoaded = regularLoaded
 
 # Dynamic font loading
 proc CTFontCreateForString*(currentFont: CTFont, str: CFString, range: CFRange): CTFont {.importc.}
