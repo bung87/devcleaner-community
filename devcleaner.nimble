@@ -1,9 +1,9 @@
 # Package
 
-version       = "0.1.1"
-author        = "Your Name"
+version       = "1.0.0"
+author        = "Bradley Nash"
 description   = "DevCleaner - Clean development cache files"
-license       = "MIT"
+license       = "ISC"
 bin           = @["devcleaner"]
 srcDir        = "src"
 # Dependencies
