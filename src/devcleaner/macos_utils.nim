@@ -22,7 +22,8 @@ proc moveToTrash*(path: string): bool =
 
 proc playTrashSound*() =
   ## Play the macOS "Move to Trash" sound effect using NSSound
-  let sound = NSSound.soundNamed(@"Trash")
+  ## Note: "Trash" is not a standard NSSound name, use "Pop" as alternative
+  let sound = NSSound.soundNamed(@"Pop")
   if sound != nil:
     discard sound.play()
 

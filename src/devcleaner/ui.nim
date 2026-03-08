@@ -84,6 +84,7 @@ template appState(ui: UI): AppState = getAppState()
 proc showDialog*(d: var Dialog) =
   d.state = dsOpening
   d.anim = 0.0
+  d.clickedPrimary = false
 
 proc close*(d: var Dialog) =
   d.state = dsClosing
@@ -1014,16 +1015,20 @@ proc handleTrashConfirm(ui: UI) =
   let i = ui.confirmDialog.appIndex
   let j = ui.confirmDialog.pathIndex
   let dirToClean = ui.confirmDialog.itemPath
-  when defined(macosx):
-    playTrashSound()
 
   if i == -1:
+    when defined(macosx):
+      playTrashSound()
     ui.cleanAll()
   elif j == -1:
+    when defined(macosx):
+      playTrashSound()
     if ui.apps[i].task != nil:
       ui.apps[i].task.startCleanAsync()
   else:
     if moveToTrash(dirToClean):
+      when defined(macosx):
+        playTrashSound()
       ui.apps[i].task.cache.delete(j)
       ui.apps[i].cachedDisplayPaths.delete(j)
       ui.apps[i].cachedSizeTexts.delete(j)
@@ -1068,7 +1073,7 @@ proc handleInput*(ui: UI) =
     let dialogH = ConfirmDialogHeight * s
     let dialogX = (w - dialogW) / 2
     let dialogY = (h - dialogH) / 2
-    
+
     case ui.confirmDialog.handleInput(mx, my, ui.window.mouseReleased, DialogBounds(x: dialogX, y: dialogY, w: dialogW, h: dialogH))
     of dirHoverBtn: setHandCursor()
     of dirClickBtn:
