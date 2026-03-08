@@ -82,6 +82,7 @@ proc drawTextRaw(vg: NVGContext, x, y: float32, text: string, fontSize: float32,
 # Text drawing procs with dynamic font loading
 proc drawText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font = NoFont) =
   ## Draw text with dynamic font loading for multi-language support
+  ## Optimized: uses reusable buffer to minimize allocations
   ## If font is NoFont, uses the default font from fonts module
   vg.fontSize(fontSize)
   let actualFont = if font != NoFont: font else: getDefaultFont()
@@ -89,35 +90,36 @@ proc drawText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, c
   vg.textAlign(haLeft, vaMiddle)
   
   var currentX = x
-  var currentRunes: seq[Rune] = @[]
-  # Pre-allocate capacity to avoid reallocations
-  currentRunes.setLen(text.len)  # Upper bound
-  var runeCount = 0
   var currentFont = actualFont
+  
+  # Thread-local reusable buffer to avoid per-call allocation
+  var buffer {.threadvar.}: string
+  buffer.setLen(0)
+  # Pre-allocate capacity (UTF-8 max 4 bytes per rune)
+  if buffer.len < text.len * 4:
+    buffer.setLen(text.len * 4)
+  buffer.setLen(0)
   
   for r in text.runes:
     let charStr = $r
     let charFont = getFontForString(vg, actualFont, charStr)
     
-    if charFont != currentFont and runeCount > 0:
-      # Flush previous characters - use slice to create string
+    if charFont != currentFont and buffer.len > 0:
+      # Flush buffer
       vg.fontFace(currentFont)
-      let runeStr = currentRunes[0..<runeCount].join("")
-      discard vg.text(currentX, y, runeStr)
+      discard vg.text(currentX, y, buffer)
       # Measure width for advance
-      let (bounds, _) = vg.textBounds(currentX, y, runeStr)
+      let (bounds, _) = vg.textBounds(currentX, y, buffer)
       currentX = bounds.x2
-      runeCount = 0
+      buffer.setLen(0)
     
     currentFont = charFont
-    currentRunes[runeCount] = r
-    runeCount += 1
+    buffer.add(charStr)
   
   # Flush remaining characters
-  if runeCount > 0:
+  if buffer.len > 0:
     vg.fontFace(currentFont)
-    let runeStr = currentRunes[0..<runeCount].join("")
-    discard vg.text(currentX, y, runeStr)
+    discard vg.text(currentX, y, buffer)
   
   vg.textAlign(haLeft, vaBaseline)
 
@@ -234,14 +236,15 @@ proc measureTextWithEmoji*(vg: NVGContext, text: string, fontSize: float32, font
   return totalWidth
 
 # Image creation and drawing procs
-proc createImageFromRGBA*(vg: NVGContext, width, height: int, data: seq[uint8]): nanovg.Image =
+proc createImageFromRGBA*(vg: NVGContext, width, height: int, data: sink seq[uint8]): nanovg.Image =
   ## Create an image from RGBA data
+  ## Uses sink parameter to avoid unnecessary copying - ORC will move the data
   result = nanovg.NoImage
   if data.len < width * height * 4:
     return nanovg.NoImage
 
-  var dataCopy = data
-  result = vg.createImageRGBA(width, height, {}, dataCopy)
+  # data is sink, so it's moved (not copied) to createImageRGBA
+  result = vg.createImageRGBA(width, height, {}, data)
 
 proc drawImage*(vg: NVGContext, img: nanovg.Image, x, y, w, h: float32) =
   ## Draw an image at the specified position and size using nanovg.Image handle
