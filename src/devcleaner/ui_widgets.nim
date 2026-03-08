@@ -65,7 +65,7 @@ proc drawStyledButton*(vg: NVGContext, x, y, w, h: float32, text: string, hovere
 
   # Draw button text
   vg.fontSize(13 * scale)
-  vg.fontFace("inter-regular")
+  vg.fontFace(getDefaultFont())
   vg.fillColor(textColor)
   vg.textAlign(haCenter, vaMiddle)
   discard vg.text(x + w / 2, y + h / 2 + 1.0 * scale, text)
