@@ -1,6 +1,9 @@
 import std/os
 import ./getattrlistbulk
 
+when defined(macosx):
+  import ./macos_utils
+
 proc directorySize*(dir: string): int64 =
   result = 0
   if not dirExists(dir):
@@ -11,14 +14,17 @@ proc directorySize*(dir: string): int64 =
   result = directorySizeBulk(dir)
 
 proc getAppAssetsDir*():string =
-  when defined(release):
-    when defined(linux):
+  when defined(macosx):
+    if isRunningInBundle():
+      result = getAppDir() / ".." / "Resources" / "assets"
+    else:
+      result = getCurrentDir() / "assets"
+  elif defined(linux):
+    when defined(release):
       if existsEnv("APPDIR"):
         result = getEnv("APPDIR") / "/usr/share/devcleaner/assets/"
       else:
         result = "/usr/share/devcleaner/assets/"
-    elif defined(macosx):
-      result = getAppDir() / ".." / "Resources" / "assets"
     else:
       result = getCurrentDir() / "assets"
   else:

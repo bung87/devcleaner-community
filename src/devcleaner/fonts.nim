@@ -19,16 +19,16 @@ type
     fcMonospace
 
   FontWeight* = enum
-    ## Font weight variants
-    fwThin       = 100
-    fwExtraLight = 200
-    fwLight      = 300
-    fwRegular    = 400
-    fwMedium     = 500
-    fwSemiBold   = 600
-    fwBold       = 700
-    fwExtraBold  = 800
-    fwBlack      = 900
+    ## Font weight variants (ordinal values 0-8, use weightValue() to get CSS weight)
+    fwThin
+    fwExtraLight
+    fwLight
+    fwRegular
+    fwMedium
+    fwSemiBold
+    fwBold
+    fwExtraBold
+    fwBlack
 
   FontStyle* = enum
     ## Font style variants
@@ -57,6 +57,19 @@ type
     iiBoldItalic                 = 15
     iiExtraBold                  = 16
     iiExtraBoldItalic            = 17
+
+proc weightNumber*(w: FontWeight): int =
+  ## Get OpenType weight class value (100-900)
+  case w
+  of fwThin:       100
+  of fwExtraLight: 200
+  of fwLight:      300
+  of fwRegular:    400
+  of fwMedium:     500
+  of fwSemiBold:   600
+  of fwBold:       700
+  of fwExtraBold:  800
+  of fwBlack:      900
 
 const
   # Map (weight, style) to Inter .ttc index
@@ -243,12 +256,10 @@ proc loadInterFonts(vg: NVGContext) =
   
   initFontTableForCategory(fcSansSerif)
   
-  # Use low()..high() to iterate over enum with custom values
-  for weightOrd in ord(low(FontWeight))..ord(high(FontWeight)):
-    for styleOrd in ord(low(FontStyle))..ord(high(FontStyle)):
-      let weight = FontWeight(weightOrd)
-      let style = FontStyle(styleOrd)
-      let fontIndex = InterWeightStyleMap[weightOrd][styleOrd]
+  # Iterate over enum values directly
+  for weight in FontWeight:
+    for style in FontStyle:
+      let fontIndex = InterWeightStyleMap[weight.ord][style.ord]
       let fontName = "inter-" & $weight & "-" & $style
       let handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, fontPath.cstring, fontIndex.cint)
       if handle > 0:
@@ -269,25 +280,31 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
   if count == 0:
     raise newException(FontError, "No preferred languages found")
 
-  # Load sans-serif font (only if Inter didn't load)
-  if fcSansSerif in categories and fcSansSerif notin gFontTable:
-    initFontTableForCategory(fcSansSerif)
-    var sansFontLoaded = false
-    var lastError: ref FontError = nil
-    for i in 0 ..< count:
-      let lang = preferredLangs[i]
-      if lang.isNil:
-        continue
-      try:
-        let font = loadUIFontForLanguage(vg, kCTFontUIFontSystem, lang)
-        gFontTable[fcSansSerif][(fwRegular, fsNormal)] = font
-        sansFontLoaded = true
-        info "Loaded system sans-serif font", language = $lang
-        break
-      except FontError as e:
-        lastError = e
-    if not sansFontLoaded:
-      raise newException(FontError, "Failed to load sans-serif font: " & lastError.msg)
+  # Load sans-serif font (only if Inter didn't load any fonts)
+  if fcSansSerif in categories:
+    # Check if any fonts were loaded for this category
+    var hasSansFonts = false
+    if fcSansSerif in gFontTable:
+      hasSansFonts = gFontTable[fcSansSerif].len > 0
+    
+    if not hasSansFonts:
+      initFontTableForCategory(fcSansSerif)
+      var sansFontLoaded = false
+      var lastError: ref FontError = nil
+      for i in 0 ..< count:
+        let lang = preferredLangs[i]
+        if lang.isNil:
+          continue
+        try:
+          let font = loadUIFontForLanguage(vg, kCTFontUIFontSystem, lang)
+          gFontTable[fcSansSerif][(fwRegular, fsNormal)] = font
+          sansFontLoaded = true
+          info "Loaded system sans-serif font", language = $lang
+          break
+        except FontError as e:
+          lastError = e
+      if not sansFontLoaded:
+        raise newException(FontError, "Failed to load sans-serif font: " & lastError.msg)
 
   # Load monospace font
   if fcMonospace in categories:
