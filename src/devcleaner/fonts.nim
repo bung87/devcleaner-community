@@ -18,115 +18,109 @@ type
     fcSansSerif
     fcMonospace
 
+  FontWeight* = enum
+    ## Font weight variants
+    fwThin       = 100
+    fwExtraLight = 200
+    fwLight      = 300
+    fwRegular    = 400
+    fwMedium     = 500
+    fwSemiBold   = 600
+    fwBold       = 700
+    fwExtraBold  = 800
+    fwBlack      = 900
+
+  FontStyle* = enum
+    ## Font style variants
+    fsNormal
+    fsItalic
+
   FontError* = object of CatchableError
 
-  InterFont* = enum
-    ## Inter font variants from Inter.ttc collection
-    ifRegular                    ## 0: Inter Regular
-    ifBlack                      ## 1: Inter Black
-    ifBlackItalic                ## 2: Inter Black Italic
-    ifItalic                     ## 3: Inter Italic
-    ifThin                       ## 4: Inter Thin
-    ifThinItalic                 ## 5: Inter Thin Italic
-    ifLight                      ## 6: Inter Light
-    ifLightItalic                ## 7: Inter Light Italic
-    ifExtraLight                 ## 8: Inter ExtraLight
-    ifExtraLightItalic           ## 9: Inter ExtraLight Italic
-    ifMedium                     ## 10: Inter Medium
-    ifMediumItalic               ## 11: Inter Medium Italic
-    ifSemiBold                   ## 12: Inter SemiBold
-    ifSemiBoldItalic             ## 13: Inter SemiBold Italic
-    ifBold                       ## 14: Inter Bold
-    ifBoldItalic                 ## 15: Inter Bold Italic
-    ifExtraBold                  ## 16: Inter ExtraBold
-    ifExtraBoldItalic            ## 17: Inter ExtraBold Italic
-    ifDisplayBlack               ## 18: Inter Display Black
-    ifDisplayBlackItalic         ## 19: Inter Display Black Italic
-    ifDisplayRegular             ## 20: Inter Display Regular
-    ifDisplayItalic              ## 21: Inter Display Italic
-    ifDisplayThin                ## 22: Inter Display Thin
-    ifDisplayThinItalic          ## 23: Inter Display Thin Italic
-    ifDisplayLight               ## 24: Inter Display Light
-    ifDisplayLightItalic         ## 25: Inter Display Light Italic
-    ifDisplayExtraLight          ## 26: Inter Display ExtraLight
-    ifDisplayExtraLightItalic    ## 27: Inter Display ExtraLight Italic
-    ifDisplayMedium              ## 28: Inter Display Medium
-    ifDisplayMediumItalic        ## 29: Inter Display Medium Italic
-    ifDisplaySemiBold            ## 30: Inter Display SemiBold
-    ifDisplaySemiBoldItalic      ## 31: Inter Display SemiBold Italic
-    ifDisplayBold                ## 32: Inter Display Bold
-    ifDisplayBoldItalic          ## 33: Inter Display Bold Italic
-    ifDisplayExtraBold           ## 34: Inter Display ExtraBold
-    ifDisplayExtraBoldItalic     ## 35: Inter Display ExtraBold Italic
+  # Internal: Inter font index mapping for .ttc file
+  InterFontIndex = enum
+    iiRegular                    = 0
+    iiBlack                      = 1
+    iiBlackItalic                = 2
+    iiItalic                     = 3
+    iiThin                       = 4
+    iiThinItalic                 = 5
+    iiLight                      = 6
+    iiLightItalic                = 7
+    iiExtraLight                 = 8
+    iiExtraLightItalic           = 9
+    iiMedium                     = 10
+    iiMediumItalic               = 11
+    iiSemiBold                   = 12
+    iiSemiBoldItalic             = 13
+    iiBold                       = 14
+    iiBoldItalic                 = 15
+    iiExtraBold                  = 16
+    iiExtraBoldItalic            = 17
 
 const
-  InterFontNames: array[InterFont, string] = [
-    "inter-regular",
-    "inter-black",
-    "inter-black-italic",
-    "inter-italic",
-    "inter-thin",
-    "inter-thin-italic",
-    "inter-light",
-    "inter-light-italic",
-    "inter-extralight",
-    "inter-extralight-italic",
-    "inter-medium",
-    "inter-medium-italic",
-    "inter-semibold",
-    "inter-semibold-italic",
-    "inter-bold",
-    "inter-bold-italic",
-    "inter-extrabold",
-    "inter-extrabold-italic",
-    "inter-display-black",
-    "inter-display-black-italic",
-    "inter-display-regular",
-    "inter-display-italic",
-    "inter-display-thin",
-    "inter-display-thin-italic",
-    "inter-display-light",
-    "inter-display-light-italic",
-    "inter-display-extralight",
-    "inter-display-extralight-italic",
-    "inter-display-medium",
-    "inter-display-medium-italic",
-    "inter-display-semibold",
-    "inter-display-semibold-italic",
-    "inter-display-bold",
-    "inter-display-bold-italic",
-    "inter-display-extrabold",
-    "inter-display-extrabold-italic",
+  # Map (weight, style) to Inter .ttc index
+  InterWeightStyleMap: array[9, array[2, int]] = [
+    # fwThin (ord = 0)
+    [iiThin.ord, iiThinItalic.ord],
+    # fwExtraLight (ord = 1)
+    [iiExtraLight.ord, iiExtraLightItalic.ord],
+    # fwLight (ord = 2)
+    [iiLight.ord, iiLightItalic.ord],
+    # fwRegular (ord = 3)
+    [iiRegular.ord, iiItalic.ord],
+    # fwMedium (ord = 4)
+    [iiMedium.ord, iiMediumItalic.ord],
+    # fwSemiBold (ord = 5)
+    [iiSemiBold.ord, iiSemiBoldItalic.ord],
+    # fwBold (ord = 6)
+    [iiBold.ord, iiBoldItalic.ord],
+    # fwExtraBold (ord = 7)
+    [iiExtraBold.ord, iiExtraBoldItalic.ord],
+    # fwBlack (ord = 8)
+    [iiBlack.ord, iiBlackItalic.ord],
   ]
 
 var
-  gFontTable*: Table[FontCategory, Font] = initTable[FontCategory, Font]()
-  InterFontHandles: array[InterFont, Font]
+  # Font tables: category -> (weight, style) -> Font
+  gFontTable*: Table[FontCategory, Table[(FontWeight, FontStyle), Font]] = initTable[FontCategory, Table[(FontWeight, FontStyle), Font]]()
   
   # Dynamic font loading cache
   gFontNameToHandle*: Table[string, Font] = initTable[string, Font]()  # PostScript name -> NVG Font
   gFontHandleToName*: Table[Font, string] = initTable[Font, string]()  # NVG Font -> PostScript name
   gDynamicFontsLoaded*: Table[string, bool] = initTable[string, bool]()  # Already dynamically loaded fonts
 
-proc getFontForCategory*(category: FontCategory): Font =
+proc getFont*(category: FontCategory, weight: FontWeight = fwRegular, style: FontStyle = fsNormal): Font =
+  ## Get font for category with specific weight and style
   if category notin gFontTable:
     raise newException(FontError, "Font not loaded for category: " & $category)
-  result = gFontTable[category]
+  let weightTable = gFontTable[category]
+  let key = (weight, style)
+  if key in weightTable:
+    return weightTable[key]
+  # Fallback to regular weight if specific weight not available
+  if (fwRegular, style) in weightTable:
+    return weightTable[(fwRegular, style)]
+  # Fallback to any available font in this category
+  for _, font in weightTable:
+    return font
+  raise newException(FontError, "No font available for category: " & $category)
 
-proc getDefaultFont*(font: InterFont = ifRegular): Font =
-  ## Get the default font (Inter)
-  ## Can specify which Inter variant to use (Regular, Bold, etc.)
-  if InterFontHandles[font] != NoFont:
-    return InterFontHandles[font]
-  return getFontForCategory(fcSansSerif)
+proc getDefaultFont*(weight: FontWeight = fwRegular, style: FontStyle = fsNormal): Font =
+  ## Get the default font (fcSansSerif) with specified weight and style
+  return getFont(fcSansSerif, weight, style)
 
-proc getMonospaceFont*(): Font =
-  if fcMonospace in gFontTable:
-    return gFontTable[fcMonospace]
-  return getDefaultFont()
+proc getMonospaceFont*(weight: FontWeight = fwRegular, style: FontStyle = fsNormal): Font =
+  ## Get monospace font with specified weight and style
+  return getFont(fcMonospace, weight, style)
 
 proc hasFontLoaded*(): bool =
-  result = gFontTable.len > 0 or InterFontHandles[ifRegular] != NoFont
+  result = gFontTable.len > 0
+
+# Deprecated: kept for backward compatibility
+proc getFontForCategory*(category: FontCategory): Font =
+  ## Get regular font for category (deprecated, use getFont instead)
+  return getFont(category, fwRegular, fsNormal)
 
 proc getFontPathFromCTFont(ctFont: CTFont): string =
   if ctFont.isNil:
@@ -214,8 +208,37 @@ proc getPreferredLanguages(): CFArray[CFString] =
   if result.isNil:
     raise newException(FontError, "CFLocaleCopyPreferredLanguages returned nil")
 
-proc loadSystemFonts*(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
-  ## Load system fonts for sans-serif and monospace categories
+proc initFontTableForCategory(category: FontCategory) =
+  ## Initialize empty font table for a category
+  if category notin gFontTable:
+    gFontTable[category] = initTable[(FontWeight, FontStyle), Font]()
+
+proc loadInterFonts(vg: NVGContext) =
+  ## Load all Inter font variants from the bundled Inter.ttc collection
+  ## Maps them to fcSansSerif with appropriate weights and styles
+  let fontPath = getAppAssetsDir() / "fonts" / "Inter.ttc"
+  
+  initFontTableForCategory(fcSansSerif)
+  
+  # Use low()..high() to iterate over enum with custom values
+  for weightOrd in ord(low(FontWeight))..ord(high(FontWeight)):
+    for styleOrd in ord(low(FontStyle))..ord(high(FontStyle)):
+      let weight = FontWeight(weightOrd)
+      let style = FontStyle(styleOrd)
+      let fontIndex = InterWeightStyleMap[weightOrd][styleOrd]
+      let fontName = "inter-" & $weight & "-" & $style
+      let handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, fontPath.cstring, fontIndex.cint)
+      if handle > 0:
+        gFontTable[fcSansSerif][(weight, style)] = handle.Font
+        gFontNameToHandle[fontName] = handle.Font
+        gFontHandleToName[handle.Font] = fontName
+        debug "Loaded Inter font", name = fontName, weight = $weight, style = $style, index = fontIndex
+      else:
+        warn "Failed to load Inter font", name = fontName, index = fontIndex
+
+proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
+  ## Load system fonts as fallback for categories not loaded by Inter
+  ## Only loads regular weight, system fonts don't have easy weight selection
   let preferredLangs = getPreferredLanguages()
   defer: preferredLangs.release()
 
@@ -223,19 +246,20 @@ proc loadSystemFonts*(vg: NVGContext, categories: set[FontCategory] = {fcSansSer
   if count == 0:
     raise newException(FontError, "No preferred languages found")
 
-  # Load sans-serif font
-  if fcSansSerif in categories:
+  # Load sans-serif font (only if Inter didn't load)
+  if fcSansSerif in categories and fcSansSerif notin gFontTable:
+    initFontTableForCategory(fcSansSerif)
     var sansFontLoaded = false
     var lastError: ref FontError = nil
     for i in 0 ..< count:
       let lang = preferredLangs[i]
       if lang.isNil:
         continue
-      if fcSansSerif in gFontTable: break
       try:
-        gFontTable[fcSansSerif] = loadUIFontForLanguage(vg, kCTFontUIFontSystem, lang)
+        let font = loadUIFontForLanguage(vg, kCTFontUIFontSystem, lang)
+        gFontTable[fcSansSerif][(fwRegular, fsNormal)] = font
         sansFontLoaded = true
-        info "Loaded sans-serif font", language = $lang
+        info "Loaded system sans-serif font", language = $lang
         break
       except FontError as e:
         lastError = e
@@ -244,14 +268,16 @@ proc loadSystemFonts*(vg: NVGContext, categories: set[FontCategory] = {fcSansSer
 
   # Load monospace font
   if fcMonospace in categories:
+    initFontTableForCategory(fcMonospace)
     var monoFontLoaded = false
     for i in 0 ..< count:
       let lang = preferredLangs[i]
       if lang.isNil:
         continue
-      if fcMonospace in gFontTable: break
+      if (fwRegular, fsNormal) in gFontTable[fcMonospace]: break
       try:
-        gFontTable[fcMonospace] = loadUIFontForLanguage(vg, kCTFontUIFontUserFixedPitch, lang)
+        let font = loadUIFontForLanguage(vg, kCTFontUIFontUserFixedPitch, lang)
+        gFontTable[fcMonospace][(fwRegular, fsNormal)] = font
         monoFontLoaded = true
         info "Loaded monospace font", language = $lang
         break
@@ -260,31 +286,23 @@ proc loadSystemFonts*(vg: NVGContext, categories: set[FontCategory] = {fcSansSer
     if not monoFontLoaded:
       raise newException(FontError, "Failed to load monospace font")
 
-proc loadInterFonts(vg: NVGContext) =
-  ## Load all Inter font variants from the bundled Inter.ttc collection
-  let fontPath = getAppAssetsDir() / "fonts" / "Inter.ttc"
-  
-  for font in InterFont:
-    let fontIndex = font.ord
-    let fontName = InterFontNames[font]
-    let handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, fontPath.cstring, fontIndex.cint)
-    if handle > 0:
-      InterFontHandles[font] = handle.Font
-      # Also add to dynamic font mapping
-      gFontNameToHandle[fontName] = handle.Font
-      gFontHandleToName[handle.Font] = fontName
-      debug "Loaded Inter font", name = fontName, index = fontIndex
-    else:
-      warn "Failed to load Inter font", name = fontName, index = fontIndex
-
 proc loadFonts*(vg: NVGContext) =
   ## Load all fonts - Inter for UI and system fonts for fallback
   loadInterFonts(vg)
   loadSystemFonts(vg)
+  
+  # Check what we loaded
+  var sansLoaded = false
+  var monoLoaded = false
+  if fcSansSerif in gFontTable:
+    sansLoaded = gFontTable[fcSansSerif].len > 0
+  if fcMonospace in gFontTable:
+    monoLoaded = gFontTable[fcMonospace].len > 0
+  
   info "Font loading complete", 
-    interLoaded = InterFontHandles[ifRegular] != NoFont,
-    sansLoaded = fcSansSerif in gFontTable,
-    monoLoaded = fcMonospace in gFontTable
+    sansLoaded = sansLoaded,
+    monoLoaded = monoLoaded,
+    sansVariants = if fcSansSerif in gFontTable: gFontTable[fcSansSerif].len else: 0
 
 # Dynamic font loading
 proc CTFontCreateForString*(currentFont: CTFont, str: CFString, range: CFRange): CTFont {.importc.}

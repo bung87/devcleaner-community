@@ -493,11 +493,11 @@ proc drawAppList(ui: UI) =
   let headerY = startY + headerHeight / 2 + ListHeaderTextOffset * s
 
   # Draw header text
-  drawText(win.vg, margin + AppColumnX * s, headerY, "App", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(ifBold))
-  drawText(win.vg, margin + StatusColumnX * s, headerY, "Status", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(ifBold))
-  let durationHeaderWidth = measureText(win.vg, "Duration", HeaderFontSize * s, getDefaultFont(ifBold))
+  drawText(win.vg, margin + AppColumnX * s, headerY, "App", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(fwBold))
+  drawText(win.vg, margin + StatusColumnX * s, headerY, "Status", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(fwBold))
+  let durationHeaderWidth = measureText(win.vg, "Duration", HeaderFontSize * s, getDefaultFont(fwBold))
   let durationHeaderX = w - margin - DurationColumnRightOffset * s - durationHeaderWidth
-  drawText(win.vg, durationHeaderX, headerY, "Duration", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(ifBold))
+  drawText(win.vg, durationHeaderX, headerY, "Duration", HeaderFontSize * s, ui.theme.subtitle, getDefaultFont(fwBold))
 
   # Draw underline
   drawLine(win.vg, margin + ListSeparatorPadding * s, startY + headerHeight + ListContentPadding * s,

@@ -41,8 +41,8 @@ proc main() =
   # Setup PATH before anything else
   setupPath()
 
-  # Check for Full Disk Access on macOS
-  when defined(macosx):
+  # Check for Full Disk Access on macOS (only when running from app bundle)
+  when defined(macosx) and defined(release):
     if isRunningInBundle():
       if not hasFullDiskAccess():
         showFullDiskAccessDialog()

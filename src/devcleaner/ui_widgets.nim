@@ -130,7 +130,7 @@ proc drawDialog*(
   
   let bannerHeight = InfoDialogBannerHeight * scale
   let bannerY = dialogY + InfoDialogBannerYOffset * scale
-  drawDialogTitle(vg, dialogX, bannerY, dialogW, bannerHeight, scale, bgAlpha, theme, cfg.title, getDefaultFont(ifBold))
+  drawDialogTitle(vg, dialogX, bannerY, dialogW, bannerHeight, scale, bgAlpha, theme, cfg.title, getDefaultFont(fwBold))
   
   # Draw custom content
   let contentY = bannerY + bannerHeight
