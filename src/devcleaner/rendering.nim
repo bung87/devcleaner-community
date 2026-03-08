@@ -3,7 +3,6 @@
 ## Refactored based on bookmarkey's rendering system
 
 import std/[unicode, strutils]
-import chronicles
 import nanovg
 import ./fonts
 import ./emoji_renderer
@@ -70,39 +69,57 @@ proc drawRadialGradient*(vg: NVGContext, cx, cy, inr, outr: float32, icol, ocol:
   vg.fillPaint(paint)
   vg.fill()
 
+# Internal helper: draw text without dynamic font lookup (font already resolved)
+proc drawTextRaw(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font) =
+  ## Draw text with given font (no dynamic font loading)
+  vg.fontSize(fontSize)
+  vg.fontFace(font)
+  vg.fillColor(color)
+  vg.textAlign(haLeft, vaMiddle)
+  discard vg.text(x, y, text)
+  vg.textAlign(haLeft, vaBaseline)
+
 # Text drawing procs with dynamic font loading
 proc drawText*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font = NoFont) =
-  ## Draw text with dynamic font loading for CJK characters
+  ## Draw text with dynamic font loading for multi-language support
+  ## If font is NoFont, uses the default font from fonts module
   vg.fontSize(fontSize)
   let actualFont = if font != NoFont: font else: getDefaultFont()
   vg.fillColor(color)
+  vg.textAlign(haLeft, vaMiddle)
   
   var currentX = x
   var currentRunes: seq[Rune] = @[]
+  # Pre-allocate capacity to avoid reallocations
+  currentRunes.setLen(text.len)  # Upper bound
+  var runeCount = 0
   var currentFont = actualFont
   
   for r in text.runes:
     let charStr = $r
     let charFont = getFontForString(vg, actualFont, charStr)
     
-    if charFont != currentFont and currentRunes.len > 0:
-      # Flush previous characters
+    if charFont != currentFont and runeCount > 0:
+      # Flush previous characters - use slice to create string
       vg.fontFace(currentFont)
-      let runeStr = currentRunes.join("")
+      let runeStr = currentRunes[0..<runeCount].join("")
       discard vg.text(currentX, y, runeStr)
-      # Measure width using textBounds
+      # Measure width for advance
       let (bounds, _) = vg.textBounds(currentX, y, runeStr)
       currentX = bounds.x2
-      currentRunes = @[]
+      runeCount = 0
     
     currentFont = charFont
-    currentRunes.add(r)
+    currentRunes[runeCount] = r
+    runeCount += 1
   
   # Flush remaining characters
-  if currentRunes.len > 0:
+  if runeCount > 0:
     vg.fontFace(currentFont)
-    let runeStr = currentRunes.join("")
+    let runeStr = currentRunes[0..<runeCount].join("")
     discard vg.text(currentX, y, runeStr)
+  
+  vg.textAlign(haLeft, vaBaseline)
 
 proc drawTextCentered*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font = NoFont) =
   ## Draw centered text with dynamic font loading
@@ -188,15 +205,18 @@ proc drawTextWithEmoji*(vg: NVGContext, x, y: float32, text: string, fontSize: f
   var currentText = ""
   let actualFont = if font != NoFont: font else: getDefaultFont()
 
+  # Pre-allocate buffer capacity to minimize reallocations
+  currentText.setLen(text.len + 16)  # Upper bound + padding
+  currentText.setLen(0)
+
   for r in text.runes:
     if isEmoji(r):
       # Flush current text buffer
       if currentText.len > 0:
-        # Get appropriate font for this text segment
         let segmentFont = getFontForString(vg, actualFont, currentText)
-        drawText(vg, currentX, y, currentText, fontSize, color, segmentFont)
+        drawTextRaw(vg, currentX, y, currentText, fontSize, color, segmentFont)
         currentX += measureText(vg, currentText, fontSize, segmentFont)
-        currentText = ""
+        currentText.setLen(0)
       # Draw emoji
       let emojiStr = $r
       drawEmoji(vg, currentX, y, emojiStr, fontSize)
@@ -207,7 +227,7 @@ proc drawTextWithEmoji*(vg: NVGContext, x, y: float32, text: string, fontSize: f
   # Flush remaining text
   if currentText.len > 0:
     let segmentFont = getFontForString(vg, actualFont, currentText)
-    drawText(vg, currentX, y, currentText, fontSize, color, segmentFont)
+    drawTextRaw(vg, currentX, y, currentText, fontSize, color, segmentFont)
 
 proc measureTextWithEmoji*(vg: NVGContext, text: string, fontSize: float32, font: Font = NoFont): float32 =
   ## Measure text width with emoji support and dynamic font loading
@@ -215,13 +235,17 @@ proc measureTextWithEmoji*(vg: NVGContext, text: string, fontSize: float32, font
   var currentText = ""
   let actualFont = if font != NoFont: font else: getDefaultFont()
 
+  # Pre-allocate buffer capacity
+  currentText.setLen(text.len + 16)
+  currentText.setLen(0)
+
   for r in text.runes:
     if isEmoji(r):
       # Flush current text buffer
       if currentText.len > 0:
         let segmentFont = getFontForString(vg, actualFont, currentText)
         totalWidth += measureText(vg, currentText, fontSize, segmentFont)
-        currentText = ""
+        currentText.setLen(0)
       totalWidth += measureEmoji(vg, $r, fontSize)
     else:
       currentText.add($r)

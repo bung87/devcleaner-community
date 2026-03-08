@@ -145,34 +145,57 @@ proc getFontPathFromCTFont(ctFont: CTFont): string =
 
 proc CFLocaleCopyPreferredLanguages(): CFArray[CFString] {.importc.}
 
-# Font index mapping for known .ttc files
-const TTCFontIndexMap* = {
-  "STSongti-SC-Regular": 6,  # Songti.ttc index 6
-  "STSongti-SC-Bold": 1,
-  "STSongti-SC-Black": 0,
-  "STSongti-SC-Light": 3,
-  "STSongti-TC-Regular": 7,
-  "STSongti-TC-Bold": 2,
-  "STSongti-TC-Light": 5,
-  "STSong": 4,
-}.toTable()
+# Runtime cache for TTC font indices: (path, fontName) -> index
+var gTTCFontIndexCache: Table[(string, string), int] = initTable[(string, string), int]()
 
 proc loadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string): Font =
   let path = getFontPathFromCTFont(ctFont)
+  info "Loading font from file", fontName = fontName, path = path
   
   # Check if it's a TrueType Collection (.ttc) file
   if path.endsWith(".ttc"):
-    # For .ttc files, use the known index mapping
-    let index = TTCFontIndexMap.getOrDefault(fontName, 0)
-    # Use direct C function call to avoid Nim wrapper recursion bug
-    let handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, path.cstring, index.cint)
+    let cacheKey = (path, fontName)
+    var startIndex = 0
+    
+    # Check if we have a cached index for this font
+    if cacheKey in gTTCFontIndexCache:
+      startIndex = gTTCFontIndexCache[cacheKey]
+      info "TTC file detected, using cached index", startIndex = startIndex
+    else:
+      info "TTC file detected, no cached index, will search"
+    
+    # Try to load font starting from startIndex
+    var handle: cint = 0
+    var usedIndex = -1
+    
+    # Try startIndex first
+    handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, path.cstring, startIndex.cint)
+    if handle > 0:
+      usedIndex = startIndex
+    
+    # If that fails, try other indices 0-50
     if handle <= 0:
-      raise newException(FontError, "Failed to create font from TTC: " & fontName & " at index " & $index)
+      for index in 0..50:
+        if index == startIndex:
+          continue
+        handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, path.cstring, index.cint)
+        if handle > 0:
+          usedIndex = index
+          # Cache the successful index for future use
+          gTTCFontIndexCache[cacheKey] = index
+          break
+    
+    if handle <= 0:
+      error "Failed to create font from TTC", fontName = fontName
+      raise newException(FontError, "Failed to create font from TTC: " & fontName)
+    info "Font loaded successfully", fontName = fontName, handle = handle, usedIndex = usedIndex
     result = handle.Font
   else:
     let handle = vg.createFont(fontName, path)
     if handle.int <= 0:
+      error "Failed to create font", fontName = fontName
       raise newException(FontError, "Failed to create font: " & fontName)
+    info "Font loaded successfully", fontName = fontName, handle = handle.int
     result = handle
 
 proc getCTFontForLanguage(uiType: CTFontUIFontType, language: CFString): CTFont =
@@ -332,9 +355,38 @@ proc loadDynamicFont*(vg: NVGContext, ctFont: CTFont): Font =
 
 proc CTFontCreateWithName*(name: CFString, size: cdouble, matrix: pointer): CTFont {.importc.}
 
+# Cache for base CTFonts to avoid creating them every time
+var gBaseCTFontCache: Table[string, CTFont] = initTable[string, CTFont]()
+
+proc getBaseCTFont(fontName: string): CTFont =
+  ## Get cached CTFont for a base font, creating and caching if necessary
+  if fontName in gBaseCTFontCache:
+    return gBaseCTFontCache[fontName]
+  
+  # Create CTFont
+  if fontName.startsWith("."):
+    result = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12.0, nil)
+  else:
+    let fontNameCF = CFStringCreate(fontName)
+    if fontNameCF.isNil:
+      return nil
+    defer: fontNameCF.release()
+    result = CTFontCreateWithName(fontNameCF, 12.0, nil)
+  
+  # Cache it (we retain it by not releasing - cache lives for app lifetime)
+  if not result.isNil:
+    gBaseCTFontCache[fontName] = result
+
+proc hasNonAsciiFast(s: string): bool {.inline.} =
+  ## Fast check for non-ASCII characters without rune iteration
+  for c in s:
+    if c.uint8 > 127:
+      return true
+  return false
+
 proc getFontForString*(vg: NVGContext, baseFont: Font, str: string): Font =
-  ## Get font capable of rendering the string, dynamically loading if necessary
-  ## Returns font handle, returns baseFont if it can render the string
+  ## Get font that can render this string, dynamically loading if necessary
+  ## Uses CTFontCreateForString to find the best font for the given string
   
   # Get baseFont's font name
   if baseFont notin gFontHandleToName:
@@ -342,36 +394,22 @@ proc getFontForString*(vg: NVGContext, baseFont: Font, str: string): Font =
   
   let baseFontName = gFontHandleToName[baseFont]
   
-  # Check if string contains non-ASCII characters (e.g., Chinese)
-  var hasNonAscii = false
-  for r in str.runes:
-    if r.int > 127:
-      hasNonAscii = true
-      break
+  # Fast path: if string is all ASCII, base font should work
+  if not hasNonAsciiFast(str):
+    return baseFont
   
-  # Create CFString
+  # Create CFString from input
   let cfStr = CFStringCreate(str)
   if cfStr.isNil:
     return baseFont
   defer: cfStr.release()
   
-  # Get baseFont's CTFont
-  # For system fonts (starting with "."), use UI API to avoid CoreText warnings
-  let baseCTFont = if baseFontName.startsWith("."):
-    CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12.0, nil)
-  else:
-    let baseFontNameCF = CFStringCreate(baseFontName)
-    if baseFontNameCF.isNil:
-      return baseFont
-    defer: baseFontNameCF.release()
-    CTFontCreateWithName(baseFontNameCF, 12.0, nil)
-  
+  # Get baseFont's CTFont from cache (no release needed - cached)
+  let baseCTFont = getBaseCTFont(baseFontName)
   if baseCTFont.isNil:
     return baseFont
-  defer: baseCTFont.release()
   
   # Use CTFontCreateForString to find suitable font
-  # Note: CFRange uses UTF-16 encoding units, not byte count
   let ctFont = CTFontCreateForString(baseCTFont, cfStr, CFRangeMake(0, str.runeLen.cint))
   if ctFont.isNil:
     return baseFont
@@ -385,28 +423,12 @@ proc getFontForString*(vg: NVGContext, baseFont: Font, str: string): Font =
   
   let foundFontName = $foundPsName
   
-  # If it's baseFont, return directly
+  # If CTFontCreateForString returned the same font name, the base font should
+  # already have the correct glyphs for this string. Just return the base font.
   if foundFontName == baseFontName:
-    # If string contains non-ASCII characters but returns system font,
-    # CTFontCreateForString didn't find a more suitable font
-    # Try loading Chinese font directly
-    if hasNonAscii and baseFontName.startsWith("."):
-      let zhLang = CFStringCreate("zh-Hans")
-      if zhLang.isNil:
-        return baseFont
-      defer: zhLang.release()
-      let zhFont = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12.0, zhLang)
-      if zhFont.isNil:
-        return baseFont
-      defer: zhFont.release()
-      try:
-        result = loadDynamicFont(vg, zhFont)
-        return result
-      except FontError:
-        discard
     return baseFont
   
-  # Dynamically load and return
+  # Dynamically load and return the suggested font
   try:
     result = loadDynamicFont(vg, ctFont)
   except FontError:
