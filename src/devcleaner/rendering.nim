@@ -173,31 +173,7 @@ proc truncateText*(vg: NVGContext, text: string, fontSize: float32, font: Font, 
   else:
     result = "..."
 
-# CJK character detection
-proc isCJK*(r: Rune): bool =
-  ## Check if a rune is a CJK character
-  let c = r.int
-  # CJK Unified Ideographs
-  if c >= 0x4E00 and c <= 0x9FFF: return true
-  # CJK Unified Ideographs Extension A
-  if c >= 0x3400 and c <= 0x4DBF: return true
-  # CJK Unified Ideographs Extension B
-  if c >= 0x20000 and c <= 0x2A6DF: return true
-  # Hiragana
-  if c >= 0x3040 and c <= 0x309F: return true
-  # Katakana
-  if c >= 0x30A0 and c <= 0x30FF: return true
-  # Hangul Syllables
-  if c >= 0xAC00 and c <= 0xD7AF: return true
-  # Hangul Jamo
-  if c >= 0x1100 and c <= 0x11FF: return true
-  # CJK Symbols and Punctuation
-  if c >= 0x3000 and c <= 0x303F: return true
-  # Fullwidth ASCII variants
-  if c >= 0xFF01 and c <= 0xFF5E: return true
-  # Halfwidth Katakana
-  if c >= 0xFF65 and c <= 0xFF9F: return true
-  return false
+
 
 proc drawTextWithEmoji*(vg: NVGContext, x, y: float32, text: string, fontSize: float32, color: Color, font: Font = NoFont) =
   ## Draw text with emoji support and dynamic font loading for CJK

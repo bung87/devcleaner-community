@@ -163,7 +163,8 @@ var gTTCFontIndexCache: Table[(string, string), int] = initTable[(string, string
 
 proc loadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string): Font =
   let path = getFontPathFromCTFont(ctFont)
-  info "Loading font from file", fontName = fontName, path = path
+  info "Loading font", font = fontName
+  debug "Font file path", path = path
   
   # Check if it's a TrueType Collection (.ttc) file
   if path.endsWith(".ttc"):
@@ -173,9 +174,9 @@ proc loadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string): Font =
     # Check if we have a cached index for this font
     if cacheKey in gTTCFontIndexCache:
       startIndex = gTTCFontIndexCache[cacheKey]
-      info "TTC file detected, using cached index", startIndex = startIndex
+      debug "TTC cache hit", startIndex = startIndex
     else:
-      info "TTC file detected, no cached index, will search"
+      debug "TTC cache miss, searching indices"
     
     # Try to load font starting from startIndex
     var handle: cint = 0
@@ -199,16 +200,16 @@ proc loadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string): Font =
           break
     
     if handle <= 0:
-      error "Failed to create font from TTC", fontName = fontName
+      error "Font loading failed", font = fontName
       raise newException(FontError, "Failed to create font from TTC: " & fontName)
-    info "Font loaded successfully", fontName = fontName, handle = handle, usedIndex = usedIndex
+    debug "Font loaded", font = fontName, handle = handle, index = usedIndex
     result = handle.Font
   else:
     let handle = vg.createFont(fontName, path)
     if handle.int <= 0:
-      error "Failed to create font", fontName = fontName
+      error "Font loading failed", font = fontName
       raise newException(FontError, "Failed to create font: " & fontName)
-    info "Font loaded successfully", fontName = fontName, handle = handle.int
+    debug "Font loaded", font = fontName, handle = handle.int
     result = handle
 
 proc getCTFontForLanguage(uiType: CTFontUIFontType, language: CFString): CTFont =
@@ -266,9 +267,9 @@ proc loadInterFonts(vg: NVGContext) =
         gFontTable[fcSansSerif][(weight, style)] = handle.Font
         gFontNameToHandle[fontName] = handle.Font
         gFontHandleToName[handle.Font] = fontName
-        debug "Loaded Inter font", name = fontName, weight = $weight, style = $style, index = fontIndex
+        debug "Inter font variant loaded", variant = fontName, weight = $weight, style = $style
       else:
-        warn "Failed to load Inter font", name = fontName, index = fontIndex
+        warn "Font variant unavailable", variant = fontName
 
 proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
   ## Load system fonts as fallback for categories not loaded by Inter
@@ -299,7 +300,7 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
           let font = loadUIFontForLanguage(vg, kCTFontUIFontSystem, lang)
           gFontTable[fcSansSerif][(fwRegular, fsNormal)] = font
           sansFontLoaded = true
-          info "Loaded system sans-serif font", language = $lang
+          debug "System font loaded", type = "sans-serif", language = $lang
           break
         except FontError as e:
           lastError = e
@@ -319,7 +320,7 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
         let font = loadUIFontForLanguage(vg, kCTFontUIFontUserFixedPitch, lang)
         gFontTable[fcMonospace][(fwRegular, fsNormal)] = font
         monoFontLoaded = true
-        info "Loaded monospace font", language = $lang
+        debug "System font loaded", type = "monospace", language = $lang
         break
       except FontError:
         discard
@@ -339,10 +340,8 @@ proc loadFonts*(vg: NVGContext) =
   if fcMonospace in gFontTable:
     monoLoaded = gFontTable[fcMonospace].len > 0
   
-  info "Font loading complete", 
-    sansLoaded = sansLoaded,
-    monoLoaded = monoLoaded,
-    sansVariants = if fcSansSerif in gFontTable: gFontTable[fcSansSerif].len else: 0
+  info "Fonts ready"
+  debug "Font loading details", sans = sansLoaded, mono = monoLoaded, variants = (if fcSansSerif in gFontTable: gFontTable[fcSansSerif].len else: 0)
 
 # Dynamic font loading
 proc CTFontCreateForString*(currentFont: CTFont, str: CFString, range: CFRange): CTFont {.importc.}
@@ -368,7 +367,7 @@ proc loadDynamicFont*(vg: NVGContext, ctFont: CTFont): Font =
   gFontHandleToName[result] = fontName
   gDynamicFontsLoaded[fontName] = true
   
-  info "Dynamically loaded font", name = fontName
+  debug "Dynamic font loaded", font = fontName
 
 proc CTFontCreateWithName*(name: CFString, size: cdouble, matrix: pointer): CTFont {.importc.}
 
