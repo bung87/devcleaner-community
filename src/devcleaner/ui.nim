@@ -1034,7 +1034,7 @@ proc handleTrashConfirm(ui: UI) =
       ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
       # Update status if no more items
       if ui.apps[i].task.cache.len == 0:
-        ui.apps[i].status = "Nothing found"
+        ui.apps[i].status = "cleaned"
 
 proc handleInput*(ui: UI) =
   ## Unified input handling - dialogs first (on top), then main UI
