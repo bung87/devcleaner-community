@@ -172,13 +172,16 @@ proc initTasks(ui: UI) =
               updateDiscordStatus(scanning = false, totalSize = totalSize, itemCount = totalItems)
       of ttClean:
         if state.status == tsDone:
-          debug "Clean completed", app = state.name, total = state.total
+          info "Clean completed callback", app = state.name, total = state.total
           for i, app in ui.apps:
             if app.name == state.name:
+              info "Updating app status to cleaned", appIndex = i, appName = state.name
               ui.apps[i].status = "cleaned"
               # Clear the cache so trash icon disappears
               if ui.apps[i].task != nil:
+                let cacheLenBefore = ui.apps[i].task.cache.len
                 ui.apps[i].task.cache.setLen(0)
+                info "Cache cleared", appName = state.name, cacheLenBefore = cacheLenBefore
               # Collapse the app entry
               ui.apps[i].expanded = false
               ui.apps[i].expandAnim = 0.0
@@ -960,10 +963,14 @@ proc handleTrashConfirm(ui: UI): bool =
     return true
   elif j == -1:
     # Clean single app
+    info "Cleaning single app", appIndex = i, appName = ui.apps[i].name, hasTask = ui.apps[i].task != nil
     when defined(macosx):
       playTrashSound()
     if ui.apps[i].task != nil:
       ui.apps[i].task.startCleanAsync()
+      info "startCleanAsync called", appName = ui.apps[i].name
+    else:
+      warn "No task for app, cannot clean", appName = ui.apps[i].name
     return true
   else:
     # Delete single cache item
