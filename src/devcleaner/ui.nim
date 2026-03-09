@@ -1,5 +1,6 @@
 import std/[times, sets, os, osproc, strutils, options]
 import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, ui_utils, theme, native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets, discord_rpc, user_prefs]
+import ./dialog_sm
 import chronicles
 import pixie except Color
 import nanovg
@@ -21,26 +22,6 @@ type
     duration: float32  # Scan duration in seconds
 
   ButtonState* = enum bsNormal, bsHover, bsPressed
-  DialogState* = enum dsHidden, dsOpening, dsVisible, dsClosing
-
-  Dialog* = object
-    state*: DialogState
-    anim*: float32
-    title*: string
-    # Button layout (set during draw) - tuples are (x, y, w, h)
-    primaryBtn*: tuple[x, y, w, h: float32]
-    secondaryBtn*: tuple[x, y, w, h: float32]
-    hasSecondary*: bool
-    # Hover state
-    hoverPrimary*, hoverSecondary*: bool
-    # Click tracking
-    clickedPrimary*: bool
-    # Content
-    projectPath*, description*: string  # For info dialog
-    message*: string  # For confirm dialog
-    itemPath*: string
-    itemSize*: int64
-    appIndex*, pathIndex*: int  # -1 for "clean all"
 
   UI* = ref object
     window*: Window
@@ -70,35 +51,7 @@ type
 # Helper template to access current app state
 template appState(ui: UI): AppState = getAppState()
 
-
-proc showDialog*(d: var Dialog) =
-  d.state = dsOpening
-  d.anim = 0.0
-  d.clickedPrimary = false
-
-proc close*(d: var Dialog) =
-  d.state = dsClosing
-
-proc isVisible*(d: Dialog): bool =
-  d.state in [dsOpening, dsVisible, dsClosing] and d.anim > 0
-
-proc update*(d: var Dialog, speed: float32): tuple[shouldDraw: bool, anim: float32] =
-  case d.state
-  of dsHidden:
-    result = (false, 0.0)
-  of dsOpening:
-    d.anim = min(1.0, d.anim + speed)
-    if d.anim >= 1.0:
-      d.state = dsVisible
-    result = (true, d.anim)
-  of dsVisible:
-    result = (true, 1.0)
-  of dsClosing:
-    d.anim = max(0.0, d.anim - speed)
-    if d.anim <= 0.0:
-      d.state = dsHidden
-    result = (d.anim > 0, d.anim)
-
+# Dialog input types
 type
   DialogInputResult* = enum dirNone, dirHoverBtn, dirClickBtn, dirClickOut
   DialogBounds* = object
@@ -107,7 +60,7 @@ type
 proc handleInput*(d: var Dialog, mx, my: float32, mouseReleased: bool, bounds: DialogBounds): DialogInputResult =
   ## Handle dialog input - update hover state and return interaction result
   ## Only process input when dialog is fully visible (not during animations)
-  if d.state != dsVisible:
+  if not d.isInteractive():
     return dirNone
   
   # Update hover state for buttons
@@ -124,22 +77,23 @@ proc handleInput*(d: var Dialog, mx, my: float32, mouseReleased: bool, bounds: D
   
   if mouseReleased:
     if overBtn:
-      d.clickedPrimary = d.hoverPrimary
-      d.state = dsClosing
-      return dirClickBtn
+      if d.hoverPrimary:
+        discard d.confirm()  # Use state machine confirm
+        return dirClickBtn
+      else:
+        discard d.cancel()  # Secondary button cancels
+        return dirClickBtn
     
     # Check if clicked outside dialog
     let overDialog = mx >= bounds.x and mx <= bounds.x + bounds.w and my >= bounds.y and my <= bounds.y + bounds.h
     if not overDialog:
-      d.state = dsClosing
+      discard d.cancel()
       return dirClickOut
   
   if overBtn:
     return dirHoverBtn
   
   return dirNone
-
-proc clickedPrimary*(d: Dialog): bool = d.clickedPrimary
 
 # Forward declarations
 proc draw*(ui: UI)
@@ -380,8 +334,8 @@ proc newUI*(width, height: int32): UI =
       debug "Full Disk Access already granted at startup"
 
   # Initialize dialogs
-  result.infoDialog = Dialog(state: dsHidden)
-  result.confirmDialog = Dialog(state: dsHidden, hasSecondary: true)
+  result.infoDialog.init()
+  result.confirmDialog.init()
 
   # Create window using glfw_nanovg wrapper
   result.window = glfw_nanovg.createWindow(width, height, AppName, resizable = true)
