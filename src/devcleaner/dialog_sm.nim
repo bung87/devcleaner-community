@@ -2,8 +2,6 @@
 ## Manages dialog lifecycle with explicit state transitions
 ## Compatible with existing Dialog interface
 
-import chronicles
-
 # Dialog states - compatible with existing code
 type DialogState* = enum
   dsHidden = 0      # Dialog not shown (compatible)
@@ -84,13 +82,11 @@ proc init*(d: var DialogSM) =
 
 proc showDialog*(d: var DialogSM) =
   ## Show dialog - compatible with existing code
-  info "Dialog show requested", currentState = d.state
   discard d.handleEvent(deShow)
   d.clickedPrimary = false
 
 proc close*(d: var DialogSM) =
   ## Close dialog - compatible with existing code
-  info "Dialog close requested", currentState = d.state
   if d.state == dsVisible:
     discard d.handleEvent(deCancel)
   elif d.state == dsProcessing:
@@ -98,7 +94,6 @@ proc close*(d: var DialogSM) =
 
 proc forceHide*(d: var DialogSM) =
   ## Force immediate hide
-  info "Dialog force hide", currentState = d.state
   discard d.handleEvent(deForceHide)
   d.anim = 0.0
 
@@ -116,7 +111,6 @@ proc isProcessing*(d: DialogSM): bool =
 
 proc confirm*(d: var DialogSM): bool =
   ## User confirmed action
-  info "Dialog confirm", currentState = d.state
   if d.state == dsVisible:
     d.clickedPrimary = true
     return d.handleEvent(deConfirm)
@@ -124,14 +118,12 @@ proc confirm*(d: var DialogSM): bool =
 
 proc cancel*(d: var DialogSM): bool =
   ## User cancelled
-  info "Dialog cancel", currentState = d.state
   if d.state == dsVisible:
     return d.handleEvent(deCancel)
   return false
 
 proc processingComplete*(d: var DialogSM): bool =
   ## Processing complete, close dialog
-  info "Dialog processing complete", currentState = d.state
   if d.state == dsProcessing:
     return d.handleEvent(deProcessComplete)
   return false

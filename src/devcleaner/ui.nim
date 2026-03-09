@@ -172,16 +172,13 @@ proc initTasks(ui: UI) =
               updateDiscordStatus(scanning = false, totalSize = totalSize, itemCount = totalItems)
       of ttClean:
         if state.status == tsDone:
-          info "Clean completed callback", app = state.name, total = state.total
+          debug "Clean completed", app = state.name, total = state.total
           for i, app in ui.apps:
             if app.name == state.name:
-              info "Updating app status to cleaned", appIndex = i, appName = state.name
               ui.apps[i].status = "cleaned"
               # Clear the cache so trash icon disappears
               if ui.apps[i].task != nil:
-                let cacheLenBefore = ui.apps[i].task.cache.len
                 ui.apps[i].task.cache.setLen(0)
-                info "Cache cleared", appName = state.name, cacheLenBefore = cacheLenBefore
               # Collapse the app entry
               ui.apps[i].expanded = false
               ui.apps[i].expandAnim = 0.0
@@ -953,8 +950,6 @@ proc handleTrashConfirm(ui: UI): bool =
   let j = ui.confirmDialog.pathIndex
   let dirToClean = ui.confirmDialog.itemPath
 
-  info "handleTrashConfirm called", appIndex = i, pathIndex = j, dialogState = $ui.confirmDialog.state
-
   if i == -1:
     # Clean all apps
     when defined(macosx):
@@ -963,18 +958,15 @@ proc handleTrashConfirm(ui: UI): bool =
     return true
   elif j == -1:
     # Clean single app
-    info "Cleaning single app", appIndex = i, appName = ui.apps[i].name, hasTask = ui.apps[i].task != nil
     when defined(macosx):
       playTrashSound()
     if ui.apps[i].task != nil:
       ui.apps[i].task.startCleanAsync()
-      info "startCleanAsync called", appName = ui.apps[i].name
     else:
-      warn "No task for app, cannot clean", appName = ui.apps[i].name
+      warn "Cannot clean app, no task available", app = ui.apps[i].name
     return true
   else:
     # Delete single cache item
-    info "Deleting single cache item", appIndex = i, pathIndex = j, path = dirToClean, cacheLenBefore = ui.apps[i].task.cache.len
     if moveToTrash(dirToClean):
       when defined(macosx):
         playTrashSound()
@@ -987,7 +979,6 @@ proc handleTrashConfirm(ui: UI): bool =
       # Update status if no more items
       if ui.apps[i].task.cache.len == 0:
         ui.apps[i].status = "cleaned"
-      info "Deleted single cache item SUCCESS", appIndex = i, pathIndex = j, cacheLenAfter = ui.apps[i].task.cache.len
       return true
     else:
       warn "Failed to move to trash", path = dirToClean
@@ -1039,18 +1030,15 @@ proc handleInput*(ui: UI) =
       of dirHoverBtn: setHandCursor()
       of dirClickBtn:
         if ui.confirmDialog.clickedPrimary():
-          info "Confirm dialog primary button clicked"
           let success = ui.handleTrashConfirm()
           if success:
             # Only close dialog if action was successful
             ui.confirmDialog.state = dsHidden
             ui.confirmDialog.anim = 0.0
             ui.window.mouseReleased = false  # Clear input state
-            info "Dialog hidden, input cleared"
           else:
             # Keep dialog open but clear click state
             ui.confirmDialog.clickedPrimary = false
-            info "Action failed, dialog stays open"
         return
       of dirClickOut: return
       of dirNone: 
@@ -1086,7 +1074,7 @@ proc checkAndRelaunchIfFDAGranted(ui: UI) =
       # Only relaunch if FDA was not granted at startup
       if ui.fdaCheckCount > 1 and not ui.fdaInitiallyGranted:
         if hasFullDiskAccess():
-          info "Full Disk Access granted, relaunching app"
+          debug "Full Disk Access granted, relaunching app"
           # Relaunch the app
           let appPath = getAppPath()
           discard startProcess(appPath, options = {poParentStreams})
