@@ -106,7 +106,8 @@ type
 
 proc handleInput*(d: var Dialog, mx, my: float32, mouseReleased: bool, bounds: DialogBounds): DialogInputResult =
   ## Handle dialog input - update hover state and return interaction result
-  if d.state in [dsHidden]:
+  ## Only process input when dialog is fully visible (not during animations)
+  if d.state != dsVisible:
     return dirNone
   
   # Update hover state for buttons
@@ -1069,26 +1070,31 @@ proc handleInput*(ui: UI) =
     let dialogX = (w - dialogW) / 2
     let dialogY = (h - dialogH) / 2
 
-    case ui.confirmDialog.handleInput(mx, my, ui.window.mouseReleased, DialogBounds(x: dialogX, y: dialogY, w: dialogW, h: dialogH))
-    of dirHoverBtn: setHandCursor()
-    of dirClickBtn:
-      if ui.confirmDialog.clickedPrimary():
-        info "Confirm dialog primary button clicked"
-        let success = ui.handleTrashConfirm()
-        if success:
-          # Only close dialog if action was successful
-          ui.confirmDialog.state = dsHidden
-          ui.confirmDialog.anim = 0.0
-          ui.window.mouseReleased = false  # Clear input state
-          info "Dialog hidden, input cleared"
-        else:
-          # Keep dialog open but clear click state
-          ui.confirmDialog.clickedPrimary = false
-          info "Action failed, dialog stays open"
-      return
-    of dirClickOut: return
-    of dirNone: setArrowCursor()
-    return  # Dialog is open, don't process main UI
+    let inputResult = ui.confirmDialog.handleInput(mx, my, ui.window.mouseReleased, DialogBounds(x: dialogX, y: dialogY, w: dialogW, h: dialogH))
+    
+    # Block main UI while dialog is visible (including animations)
+    if ui.confirmDialog.state != dsHidden:
+      case inputResult
+      of dirHoverBtn: setHandCursor()
+      of dirClickBtn:
+        if ui.confirmDialog.clickedPrimary():
+          info "Confirm dialog primary button clicked"
+          let success = ui.handleTrashConfirm()
+          if success:
+            # Only close dialog if action was successful
+            ui.confirmDialog.state = dsHidden
+            ui.confirmDialog.anim = 0.0
+            ui.window.mouseReleased = false  # Clear input state
+            info "Dialog hidden, input cleared"
+          else:
+            # Keep dialog open but clear click state
+            ui.confirmDialog.clickedPrimary = false
+            info "Action failed, dialog stays open"
+        return
+      of dirClickOut: return
+      of dirNone: 
+        setArrowCursor()
+        return  # Dialog is visible, don't process main UI
 
   # 2. Handle main UI (no dialog open)
   let overList = ui.handleListItemInput(mx, my, s, w, h, margin)
