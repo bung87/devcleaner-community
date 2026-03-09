@@ -994,6 +994,8 @@ proc handleTrashConfirm(ui: UI) =
   let j = ui.confirmDialog.pathIndex
   let dirToClean = ui.confirmDialog.itemPath
 
+  info "handleTrashConfirm called", appIndex = i, pathIndex = j, dialogState = $ui.confirmDialog.state
+
   if i == -1:
     when defined(macosx):
       playTrashSound()
@@ -1004,7 +1006,7 @@ proc handleTrashConfirm(ui: UI) =
     if ui.apps[i].task != nil:
       ui.apps[i].task.startCleanAsync()
   else:
-    debug "Deleting single cache item", appIndex = i, pathIndex = j, path = dirToClean, cacheLenBefore = ui.apps[i].task.cache.len
+    info "Deleting single cache item", appIndex = i, pathIndex = j, path = dirToClean, cacheLenBefore = ui.apps[i].task.cache.len
     if moveToTrash(dirToClean):
       when defined(macosx):
         playTrashSound()
@@ -1017,7 +1019,7 @@ proc handleTrashConfirm(ui: UI) =
       # Update status if no more items
       if ui.apps[i].task.cache.len == 0:
         ui.apps[i].status = "cleaned"
-      debug "Deleted single cache item", appIndex = i, pathIndex = j, cacheLenAfter = ui.apps[i].task.cache.len
+      info "Deleted single cache item SUCCESS", appIndex = i, pathIndex = j, cacheLenAfter = ui.apps[i].task.cache.len
     else:
       warn "Failed to move to trash", path = dirToClean
 
@@ -1063,7 +1065,13 @@ proc handleInput*(ui: UI) =
     of dirHoverBtn: setHandCursor()
     of dirClickBtn:
       if ui.confirmDialog.clickedPrimary():
+        info "Confirm dialog primary button clicked"
         ui.handleTrashConfirm()
+        # Immediately hide dialog to skip close animation and allow immediate UI update
+        ui.confirmDialog.state = dsHidden
+        ui.confirmDialog.anim = 0.0
+        ui.window.mouseReleased = false  # Clear input state
+        info "Dialog hidden, input cleared, continuing to main UI"
       return
     of dirClickOut: return
     of dirNone: setArrowCursor()
