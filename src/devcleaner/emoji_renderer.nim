@@ -6,7 +6,6 @@ import std/[unicode, tables]
 import nanovg
 import darwin/objc/runtime
 import darwin/[foundation, app_kit, core_graphics]
-
 import darwin/core_text
 import darwin/core_foundation/[cfbase, cfstring, cfdictionary, cfattributedstring]
 
@@ -89,11 +88,11 @@ proc renderEmojiToTexture*(vg: NVGContext, emoji: string, fontSize: float32): Em
   # Copy emoji string to attributed string
   let cfEmoji = CFStringCreate(emoji)
   defer: cfEmoji.release()
-  CFAttributedStringReplaceString(attrString, CFRangeMake(0, 0), cfEmoji)
+  replaceString(attrString, CFRangeMake(0, 0), cfEmoji)
 
   # Set font attribute
   let fontRange = CFRangeMake(0, cfEmoji.len)
-  CFAttributedStringSetAttribute(attrString, fontRange, kCTFontAttributeName, ctFont)
+  setAttribute(attrString, fontRange, kCTFontAttributeName, ctFont)
 
   # Create framesetter
   let framesetter = CTFramesetterCreateWithAttributedString(attrString)
