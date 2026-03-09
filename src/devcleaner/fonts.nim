@@ -213,7 +213,7 @@ proc initFontTableForCategory(category: FontCategory) =
     gFontTable[category] = initTable[(FontWeight, FontStyle), Font]()
 
 proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
-  ## Load system fonts for specified categories
+  ## Load system fonts as fallback for categories not loaded by Inter
   ## Only loads regular weight, system fonts don't have easy weight selection
   let preferredLangs = getPreferredLanguages()
   defer: preferredLangs.release()
@@ -222,7 +222,7 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
   if count == 0:
     raise newException(FontError, "No preferred languages found")
 
-  # Load sans-serif font
+  # Load sans-serif font (only if Inter didn't load any fonts)
   if fcSansSerif in categories:
     # Check if any fonts were loaded for this category
     var hasSansFonts = false

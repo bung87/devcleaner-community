@@ -77,9 +77,6 @@ type
 # Helper template to access current app state
 template appState(ui: UI): AppState = getAppState()
 
-#==============================================================================
-# Dialog Methods
-#==============================================================================
 
 proc showDialog*(d: var Dialog) =
   d.state = dsOpening

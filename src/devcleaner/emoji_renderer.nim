@@ -6,8 +6,9 @@ import std/[unicode, tables]
 import nanovg
 import darwin/objc/runtime
 import darwin/[foundation, app_kit, core_graphics]
+
 import darwin/core_text
-import darwin/core_foundation/[cfbase, cfstring, cfdictionary]
+import darwin/core_foundation/[cfbase, cfstring, cfdictionary, cfattributedstring]
 
 proc isEmoji*(rune: Rune): bool =
   ## Check if a Unicode rune is an emoji character
@@ -43,17 +44,9 @@ var emojiCache*: Table[string, EmojiTexture] = initTable[string, EmojiTexture]()
 
 # CoreText attributed string and framesetter types
 type
-  CFAttributedString = ptr object of CFObject
   CTFramesetter = ptr object of CFObject
   CTFrame = ptr object of CFObject
 
-# CGPath types and functions
-type
-  CGMutablePath = pointer  # Opaque pointer for CGMutablePathRef
-
-proc CGPathCreateMutable*(): CGMutablePath {.importc.}
-proc CGPathRelease*(path: CGMutablePath) {.importc: "CGPathRelease".}
-proc CGPathAddRect*(path: CGMutablePath, m: ptr CGAffineTransform, rect: CGRect) {.importc.}
 
 # CGSize helper
 proc CGSizeMake*(width, height: CGFloat): CGSize {.inline.} =
@@ -66,20 +59,6 @@ proc CGRectMake*(x, y, width, height: CGFloat): CGRect {.inline.} =
   result.origin.y = y
   result.size.width = width
   result.size.height = height
-
-# CGContext helper
-proc CGContextFillRect*(c: CGContext, rect: CGRect) {.importc.}
-
-# CGImage helper
-type CGImage = pointer
-proc CGBitmapContextCreateImage*(context: CGContext): CGImage {.importc.}
-proc CGImageRelease*(image: CGImage) {.importc.}
-proc CGBitmapContextGetData*(context: CGContext): pointer {.importc.}
-
-# CoreText attributed string functions
-proc CFAttributedStringCreateMutable*(alloc: CFAllocator, maxLength: CFIndex): CFAttributedString {.importc.}
-proc CFAttributedStringReplaceString*(attrStr: CFAttributedString, range: CFRange, replacement: CFString) {.importc.}
-proc CFAttributedStringSetAttribute*(attrStr: CFAttributedString, range: CFRange, attrName: CFString, value: CFObject) {.importc.}
 
 # CoreText framesetter functions
 proc CTFramesetterCreateWithAttributedString*(attrStr: CFAttributedString): CTFramesetter {.importc.}
@@ -161,14 +140,14 @@ proc renderEmojiToTexture*(vg: NVGContext, emoji: string, fontSize: float32): Em
 
   # Clear background (transparent)
   context.setRGBFillColor(0, 0, 0, 0)
-  CGContextFillRect(context, CGRectMake(0.0, 0.0, CGFloat(width), CGFloat(height)))
+  fillRect(context, CGRectMake(0.0, 0.0, CGFloat(width), CGFloat(height)))
 
   # Create path for text
   let path = CGPathCreateMutable()
-  defer: CGPathRelease(path)
+  defer: release(path)
 
   let bounds = CGRectMake(0.0, 0.0, CGFloat(width), CGFloat(height))
-  CGPathAddRect(path, nil, bounds)
+  addRect(path, nil, bounds)
 
   # Create frame and draw
   let frame = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), path, nil)
@@ -177,13 +156,13 @@ proc renderEmojiToTexture*(vg: NVGContext, emoji: string, fontSize: float32): Em
   CTFrameDraw(frame, context)
 
   # Get the image from context
-  let cgImage = CGBitmapContextCreateImage(context)
+  let cgImage = createImage(context)
   if cgImage.isNil:
     return EmojiTexture()
-  defer: CGImageRelease(cgImage)
+  defer: release(cgImage)
 
   # Get raw pixel data
-  let data = CGBitmapContextGetData(context)
+  let data = getData(context)
   if data.isNil:
     return EmojiTexture()
 
