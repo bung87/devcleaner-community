@@ -19,13 +19,6 @@ type
     expandAnim: float32  # 0.0 = collapsed, 1.0 = expanded, for smooth animation
     fadeOutAnim: float32  # -999.0 = inactive, -N = delay N seconds, 0.0-1.0 = fading, > 1.0 = done
     duration: float32  # Scan duration in seconds
-    # Cached display data for details (to avoid measuring text every frame)
-    cachedDisplayPaths: seq[string]
-    cachedSizeTexts: seq[string]
-    cachedLastAccessed: seq[string]
-    cachedProjectDir: seq[string]  # Project directories for description lookup
-    cachedMaxPathWidth: float32
-    cacheVersion: int  # Incremented when cache changes to trigger recalculation
 
   ButtonState* = enum bsNormal, bsHover, bsPressed
   DialogState* = enum dsHidden, dsOpening, dsVisible, dsClosing
@@ -231,12 +224,15 @@ proc initTasks(ui: UI) =
               # Clear the cache so trash icon disappears
               if ui.apps[i].task != nil:
                 ui.apps[i].task.cache.setLen(0)
+              # Collapse the app entry
+              ui.apps[i].expanded = false
+              ui.apps[i].expandAnim = 0.0
               break
           ui.diskInfo = getDiskSpaceInfo()
           # Update Discord status with cleaned size
           updateDiscordStatus(cleaning = true, cleanedSize = state.total, appName = state.name)
 
-    ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, expanded: false, expandAnim: 0.0, fadeOutAnim: FadeInactiveValue))
+    ui.apps.add(AppEntry(name: config.name, status: "", detected: true, task: task, expanded: false, expandAnim: 0.0, fadeOutAnim: FadeInactiveValue, duration: 0.0))
 
 # Global UI reference for macOS native toolbar callbacks
 when defined(macosx):
@@ -624,39 +620,17 @@ proc drawAppList(ui: UI) =
 
         let totalExpandedHeight = (app.task.cache.len.float32 * expandedItemHeight + ListContentPadding * s) * app.expandAnim
         
-        # Check if cache has changed and needs recalculation
-        let currentCacheVersion = app.task.cache.len
-        if currentCacheVersion != ui.apps[i].cacheVersion:
-          # Recalculate display data and cache it
-          ui.apps[i].cacheVersion = currentCacheVersion
-          ui.apps[i].cachedDisplayPaths.setLen(0)
-          ui.apps[i].cachedSizeTexts.setLen(0)
-          ui.apps[i].cachedMaxPathWidth = 0.0
-          ui.apps[i].cachedLastAccessed.setLen(0)
-          ui.apps[i].cachedProjectDir.setLen(0)
-          
-          for entry in app.task.cache:
-            let sizeText = fileSizeHumanReadable(entry.size)
-            ui.apps[i].cachedSizeTexts.add(sizeText)
-            
-            # Truncate path if too long
-            var displayPath = entry.name
-            if displayPath.len > 50:
-              displayPath = "..." & displayPath[^47..^1]
-            ui.apps[i].cachedDisplayPaths.add(displayPath)
-            
-            # Format last accessed time (already formatted as relative time)
-            ui.apps[i].cachedLastAccessed.add(entry.lastAccessed)
-            
-            # Cache project directory for description lookup
-            let projectDir = parentDir(entry.name)
-            ui.apps[i].cachedProjectDir.add(projectDir)
-            
-            let pathWidth = measureTextWithEmoji(win.vg, displayPath, detailFontSize, getDefaultFont())
-            if pathWidth > ui.apps[i].cachedMaxPathWidth:
-              ui.apps[i].cachedMaxPathWidth = pathWidth
+        # Calculate max path width for layout
+        var maxPathWidth: float32 = 0.0
+        for entry in app.task.cache:
+          var displayPath = entry.name
+          if displayPath.len > 50:
+            displayPath = "..." & displayPath[^47..^1]
+          let pathWidth = measureTextWithEmoji(win.vg, displayPath, detailFontSize, getDefaultFont())
+          if pathWidth > maxPathWidth:
+            maxPathWidth = pathWidth
         
-        let sizeColumnX = pathStartX + ui.apps[i].cachedMaxPathWidth + sizePadding
+        let sizeColumnX = pathStartX + maxPathWidth + sizePadding
         let lastAccessedColumnX = sizeColumnX + ExpandedSizeColumnWidth * s
 
         let sepColor = ui.theme.separator.withAlpha(app.expandAnim)
@@ -670,17 +644,24 @@ proc drawAppList(ui: UI) =
         win.vg.scissor(margin, scissorY, containerWidth, scissorHeight)
         
         var detailY = expandedY + ExpandedItemPadding * s
-        for j in 0 ..< ui.apps[i].cachedDisplayPaths.len:
+        for j in 0 ..< app.task.cache.len:
           let rowProgress = min(1.0, max(0.0, (app.expandAnim * app.task.cache.len.float32 - j.float32)))
           if rowProgress <= 0.0:
             break
 
           let textColor = ui.theme.textSecondary.withAlpha(rowProgress)
           let mutedColor = ui.theme.textMuted.withAlpha(rowProgress)
-
-          drawTextWithEmoji(win.vg, pathStartX, detailY + expandedItemHeight / 2, ui.apps[i].cachedDisplayPaths[j], detailFontSize, textColor, getDefaultFont())
-          drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedSizeTexts[j], detailFontSize, mutedColor, latinFont)
-          drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, ui.apps[i].cachedLastAccessed[j], detailFontSize, mutedColor, latinFont)
+          
+          let entry = app.task.cache[j]
+          
+          # Truncate path if too long
+          var displayPath = entry.name
+          if displayPath.len > 50:
+            displayPath = "..." & displayPath[^47..^1]
+          
+          drawTextWithEmoji(win.vg, pathStartX, detailY + expandedItemHeight / 2, displayPath, detailFontSize, textColor, getDefaultFont())
+          drawText(win.vg, sizeColumnX, detailY + expandedItemHeight / 2, fileSizeHumanReadable(entry.size), detailFontSize, mutedColor, latinFont)
+          drawText(win.vg, lastAccessedColumnX, detailY + expandedItemHeight / 2, entry.lastAccessed, detailFontSize, mutedColor, latinFont)
 
           let iconY = detailY + expandedItemHeight / 2 - DetailIconYOffset * s
           let trashX = w - margin - 60.0 * s
@@ -1023,18 +1004,22 @@ proc handleTrashConfirm(ui: UI) =
     if ui.apps[i].task != nil:
       ui.apps[i].task.startCleanAsync()
   else:
+    debug "Deleting single cache item", appIndex = i, pathIndex = j, path = dirToClean, cacheLenBefore = ui.apps[i].task.cache.len
     if moveToTrash(dirToClean):
       when defined(macosx):
         playTrashSound()
       ui.apps[i].task.cache.delete(j)
-      ui.apps[i].cachedDisplayPaths.delete(j)
-      ui.apps[i].cachedSizeTexts.delete(j)
-      ui.apps[i].cachedLastAccessed.delete(j)
-      ui.apps[i].cachedProjectDir.delete(j)
-      ui.apps[i].cacheVersion = ui.apps[i].task.cache.len
+      # Reset hover state to prevent stale hover indices
+      ui.hoverTrashAppIndex = -1
+      ui.hoverTrashPathIndex = -1
+      ui.hoverInfoAppIndex = -1
+      ui.hoverInfoPathIndex = -1
       # Update status if no more items
       if ui.apps[i].task.cache.len == 0:
         ui.apps[i].status = "cleaned"
+      debug "Deleted single cache item", appIndex = i, pathIndex = j, cacheLenAfter = ui.apps[i].task.cache.len
+    else:
+      warn "Failed to move to trash", path = dirToClean
 
 proc handleInput*(ui: UI) =
   ## Unified input handling - dialogs first (on top), then main UI
