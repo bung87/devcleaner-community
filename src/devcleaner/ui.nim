@@ -988,8 +988,9 @@ proc resetHoverState(ui: UI) =
   ui.hoverTrashAppIndex = -1
   ui.hoverTrashPathIndex = -1
 
-proc handleTrashConfirm(ui: UI) =
+proc handleTrashConfirm(ui: UI): bool =
   ## Execute trash action from confirm dialog
+  ## Returns true if action was successful and dialog should close
   let i = ui.confirmDialog.appIndex
   let j = ui.confirmDialog.pathIndex
   let dirToClean = ui.confirmDialog.itemPath
@@ -997,15 +998,20 @@ proc handleTrashConfirm(ui: UI) =
   info "handleTrashConfirm called", appIndex = i, pathIndex = j, dialogState = $ui.confirmDialog.state
 
   if i == -1:
+    # Clean all apps
     when defined(macosx):
       playTrashSound()
     ui.cleanAll()
+    return true
   elif j == -1:
+    # Clean single app
     when defined(macosx):
       playTrashSound()
     if ui.apps[i].task != nil:
       ui.apps[i].task.startCleanAsync()
+    return true
   else:
+    # Delete single cache item
     info "Deleting single cache item", appIndex = i, pathIndex = j, path = dirToClean, cacheLenBefore = ui.apps[i].task.cache.len
     if moveToTrash(dirToClean):
       when defined(macosx):
@@ -1020,8 +1026,10 @@ proc handleTrashConfirm(ui: UI) =
       if ui.apps[i].task.cache.len == 0:
         ui.apps[i].status = "cleaned"
       info "Deleted single cache item SUCCESS", appIndex = i, pathIndex = j, cacheLenAfter = ui.apps[i].task.cache.len
+      return true
     else:
       warn "Failed to move to trash", path = dirToClean
+      return false
 
 proc handleInput*(ui: UI) =
   ## Unified input handling - dialogs first (on top), then main UI
@@ -1066,12 +1074,17 @@ proc handleInput*(ui: UI) =
     of dirClickBtn:
       if ui.confirmDialog.clickedPrimary():
         info "Confirm dialog primary button clicked"
-        ui.handleTrashConfirm()
-        # Immediately hide dialog to skip close animation and allow immediate UI update
-        ui.confirmDialog.state = dsHidden
-        ui.confirmDialog.anim = 0.0
-        ui.window.mouseReleased = false  # Clear input state
-        info "Dialog hidden, input cleared, continuing to main UI"
+        let success = ui.handleTrashConfirm()
+        if success:
+          # Only close dialog if action was successful
+          ui.confirmDialog.state = dsHidden
+          ui.confirmDialog.anim = 0.0
+          ui.window.mouseReleased = false  # Clear input state
+          info "Dialog hidden, input cleared"
+        else:
+          # Keep dialog open but clear click state
+          ui.confirmDialog.clickedPrimary = false
+          info "Action failed, dialog stays open"
       return
     of dirClickOut: return
     of dirNone: setArrowCursor()
