@@ -123,7 +123,7 @@ proc sendAll(sock: IPCSocket; data: string): bool =
       if err == EAGAIN or err == EWOULDBLOCK:
         discard usleep(1000)
         continue
-      echo "[DiscordRPC] send failed: " & $strerror(err)
+      debug "Discord RPC send failed"
       return false
     elif n == 0:
       return false
@@ -146,7 +146,7 @@ proc readResponse(sock: IPCSocket; timeoutMs: int = 5000): string =
       elif n < 0:
         let err = errno
         if err != EAGAIN and err != EWOULDBLOCK:
-          echo "[DiscordRPC] recv failed: " & $strerror(err)
+          debug "Discord RPC receive failed"
           sock.setNonBlocking(false)
           return ""
         discard usleep(1000)
@@ -167,7 +167,7 @@ proc readResponse(sock: IPCSocket; timeoutMs: int = 5000): string =
         elif n < 0:
           let err = errno
           if err != EAGAIN and err != EWOULDBLOCK:
-            echo "[DiscordRPC] recv failed: " & $strerror(err)
+            debug "Discord RPC receive failed"
             sock.setNonBlocking(false)
             return ""
           discard usleep(1000)
@@ -194,8 +194,7 @@ proc sendIPC(sock: IPCSocket; opcode: int32; data: JsonNode): bool =
   return sock.sendAll(header & payload)
 
 proc tryConnect(): IPCSocket =
-  let ipcPath = getDiscordIPCPath()
-  debug "Discord RPC connecting", path = ipcPath
+  debug "Discord RPC connecting"
 
   var sock = newIPCSocket()
   if not sock.isValid:
@@ -203,7 +202,7 @@ proc tryConnect(): IPCSocket =
     return IPCSocket(fd: -1)
 
   debug "Discord RPC connecting to IPC"
-  if not sock.connectUnix(ipcPath):
+  if not sock.connectUnix(getDiscordIPCPath()):
     debug "Discord RPC connection failed"
     sock.close()
     return IPCSocket(fd: -1)
@@ -220,20 +219,20 @@ proc tryConnect(): IPCSocket =
   copyMem(addr header[4], addr len, 4)
 
   if not sock.sendAll(header & payload):
-    echo "[DiscordRPC] Handshake send failed"
+    debug "Discord RPC handshake failed"
     sock.close()
     return IPCSocket(fd: -1)
 
-  echo "[DiscordRPC] Handshake sent, waiting for response..."
+  debug "Discord RPC handshake sent, waiting for response"
 
   # Read handshake response
   let response = sock.readResponse(5000)
   if response.len == 0:
-    echo "[DiscordRPC] No handshake response received"
+    debug "Discord RPC no handshake response"
     sock.close()
     return IPCSocket(fd: -1)
 
-  echo "[DiscordRPC] Handshake response received, len=" & $response.len
+  debug "Discord RPC handshake response received"
 
   # Parse and log the response
   if response.len > 8:
@@ -241,16 +240,14 @@ proc tryConnect(): IPCSocket =
     copyMem(addr msgLen, addr response[4], 4)
     if response.len >= 8 + msgLen:
       let jsonStr = response[8..<(8+msgLen)]
-      echo "[DiscordRPC] Handshake response: " & jsonStr
+      debug "Discord RPC handshake response parsed"
       # Check for error
       try:
         let jsonData = parseJson(jsonStr)
         if jsonData.hasKey("code"):
           let code = jsonData["code"].getInt
           if code != 0:
-            echo "[DiscordRPC] Handshake error code: " & $code
-            if jsonData.hasKey("message"):
-              echo "[DiscordRPC] Error message: " & jsonData["message"].getStr
+            debug "Discord RPC handshake error"
             sock.close()
             return IPCSocket(fd: -1)
       except:
@@ -268,7 +265,7 @@ proc discordWorker() {.thread.} =
   while not gShouldStop:
     let (available, msg) = gMessageChannel.tryRecv()
     if available:
-      debug "Discord RPC received command", cmd = $msg.cmd
+      debug "Discord RPC received command"
       case msg.cmd
       of dcConnect:
         debug "Discord RPC connect requested"
@@ -312,7 +309,7 @@ proc discordWorker() {.thread.} =
           socket = IPCSocket(fd: -1)
           gDiscordConnected = false
       of dcSetActivity:
-        debug "Discord RPC setting activity", details = msg.activity.details, state = msg.activity.state
+        debug "Discord RPC setting activity"
         if socket.isValid:
           var act = %*{}
           if msg.activity.details.len > 0:
@@ -352,7 +349,7 @@ proc discordWorker() {.thread.} =
             "args": { "pid": getCurrentProcessId(), "activity": act },
             "nonce": $epochTime()
           }
-          debug "Discord RPC sending activity data", data = $data
+          debug "Discord RPC sending activity data"
           let success = sendIPC(socket, 1, data)
           if success:
             debug "Discord RPC activity sent successfully"
@@ -393,7 +390,7 @@ proc isDiscordConnected*(): bool = gDiscordConnected
 
 proc updateDiscordStatus*(scanning: bool = false; cleaning: bool = false; totalSize: int64 = 0; cleanedSize: int64 = 0; itemCount: int = 0; appName: string = "") =
   ## Update Discord status based on app state
-  debug "Discord RPC updating status", enabled = gDiscordEnabled, connected = gDiscordConnected, appName = appName
+  debug "Discord RPC updating status"
   if not gDiscordEnabled:
     return
 
