@@ -12,7 +12,7 @@ const
   PrefsKeyDiscordEnabled = "discordEnabled"
 
 type
-  UserPrefs* = object
+  UserPrefs* = ref object
     ## User preferences container
     ## User-selected folders supplement the base config from builtin.scfg
     selectedFolders*: seq[string]  # User-selected folders for recursive scanning
