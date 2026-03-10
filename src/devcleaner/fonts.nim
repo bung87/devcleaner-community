@@ -52,12 +52,12 @@ proc weightNumber*(w: FontWeight): int =
 
 var
   # Font tables: category -> (weight, style) -> Font
-  gFontTable*: Table[FontCategory, Table[(FontWeight, FontStyle), Font]] = initTable[FontCategory, Table[(FontWeight, FontStyle), Font]]()
-  
+  gFontTable*: TableRef[FontCategory, TableRef[(FontWeight, FontStyle), Font]] = newTable[FontCategory, TableRef[(FontWeight, FontStyle), Font]]()
+
   # Dynamic font loading cache
-  gFontNameToHandle*: Table[string, Font] = initTable[string, Font]()  # PostScript name -> NVG Font
-  gFontHandleToName*: Table[Font, string] = initTable[Font, string]()  # NVG Font -> PostScript name
-  gDynamicFontsLoaded*: Table[string, bool] = initTable[string, bool]()  # Already dynamically loaded fonts
+  gFontNameToHandle*: TableRef[string, Font] = newTable[string, Font]()  # PostScript name -> NVG Font
+  gFontHandleToName*: TableRef[Font, string] = newTable[Font, string]()  # NVG Font -> PostScript name
+  gDynamicFontsLoaded*: TableRef[string, bool] = newTable[string, bool]()  # Already dynamically loaded fonts
 
 proc getFont*(category: FontCategory, weight: FontWeight = fwRegular, style: FontStyle = fsNormal): Font =
   ## Get font for category with specific weight and style
@@ -121,7 +121,7 @@ proc getFontPathFromCTFont(ctFont: CTFont): string =
 proc CFLocaleCopyPreferredLanguages(): CFArray[CFString] {.importc.}
 
 # Runtime cache for TTC font indices: (path, fontName) -> index
-var gTTCFontIndexCache: Table[(string, string), int] = initTable[(string, string), int]()
+var gTTCFontIndexCache: TableRef[(string, string), int] = newTable[(string, string), int]()
 
 proc loadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string): Font =
   let path = getFontPathFromCTFont(ctFont)
@@ -210,7 +210,7 @@ proc getPreferredLanguages(): CFArray[CFString] =
 proc initFontTableForCategory(category: FontCategory) =
   ## Initialize empty font table for a category
   if category notin gFontTable:
-    gFontTable[category] = initTable[(FontWeight, FontStyle), Font]()
+    gFontTable[category] = newTable[(FontWeight, FontStyle), Font]()
 
 proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSerif, fcMonospace}) =
   ## Load system fonts as fallback for categories not loaded by Inter
@@ -319,7 +319,7 @@ proc loadDynamicFont*(vg: NVGContext, ctFont: CTFont): Font =
 proc CTFontCreateWithName*(name: CFString, size: cdouble, matrix: pointer): CTFont {.importc.}
 
 # Cache for base CTFonts to avoid creating them every time
-var gBaseCTFontCache: Table[string, CTFont] = initTable[string, CTFont]()
+var gBaseCTFontCache: TableRef[string, CTFont] = newTable[string, CTFont]()
 
 proc getBaseCTFont(fontName: string): CTFont =
   ## Get cached CTFont for a base font, creating and caching if necessary

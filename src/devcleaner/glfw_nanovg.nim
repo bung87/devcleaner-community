@@ -78,7 +78,7 @@ proc createWindow*(width, height: int, title: string, resizable: bool = true): G
   let (ww, _) = result.glfwWindow.size
   result.pixelRatio = fbw.float32 / ww.float32
 
-var gWindowTable*: Table[glfwWrapper.Window, GNVGWindow]
+var gWindowTable*: TableRef[glfwWrapper.Window, GNVGWindow] = newTable[glfwWrapper.Window, GNVGWindow]()
 
 proc destroy*(win: GNVGWindow) =
   let handle = win.glfwWindow.getHandle()
@@ -127,7 +127,7 @@ proc getCursorPos*(win: GNVGWindow): (float64, float64) =
   let p = win.glfwWindow.cursorPos
   result = (p.x, p.y)
 
-var cursorCache: Table[glfwWrapper.CursorShape, glfwWrapper.Cursor]
+var cursorCache: TableRef[glfwWrapper.CursorShape, glfwWrapper.Cursor] = newTable[glfwWrapper.CursorShape, glfwWrapper.Cursor]()
 
 proc setCursor*(win: GNVGWindow, shape: glfwWrapper.CursorShape) =
   var cursor: glfwWrapper.Cursor

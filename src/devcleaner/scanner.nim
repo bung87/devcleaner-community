@@ -191,6 +191,7 @@ proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
       dir: expandedDir,
       size: size,
       lastAccessed: lastAccessed,
+      projectDescription: none(string)
     ))
 
 proc scanProject*(config: TaskConfig, channel: ptr Channel[Message], userFolders: seq[string] = @[]): int64 =

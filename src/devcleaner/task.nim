@@ -74,11 +74,11 @@ proc pollMessages*(task: Task): bool =
       discard
     of mkScanResult:
       if task.isScanning:
-        task.cache.add(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed))
+        task.addCacheEntry(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed, projectDescription: msg.projectDescription))
       if task.onTaskData != nil:
         task.onTaskData(TaskData(name: task.app, info: msg.dir & " " & fileSizeHumanReadable(msg.size)))
       if task.onDirInfo != nil:
-        task.onDirInfo(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed))
+        task.onDirInfo(DirInfo(name: msg.dir, size: msg.size, lastAccessed: msg.lastAccessed, projectDescription: msg.projectDescription))
     of mkScan:
       discard
 

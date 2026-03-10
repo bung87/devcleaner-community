@@ -11,15 +11,15 @@ import ./icons
 type
   Window* = glfw_nanovg.GNVGWindow
 
-  AppEntry = object
-    name: string
-    status: string
-    detected: bool
-    task: Task
-    expanded: bool
-    expandAnim: float32  # 0.0 = collapsed, 1.0 = expanded, for smooth animation
-    fadeOutAnim: float32  # -999.0 = inactive, -N = delay N seconds, 0.0-1.0 = fading, > 1.0 = done
-    duration: float32  # Scan duration in seconds
+  AppEntry* = ref object
+    name*: string
+    status*: string
+    detected*: bool
+    task*: Task
+    expanded*: bool
+    expandAnim*: float32  # 0.0 = collapsed, 1.0 = expanded, for smooth animation
+    fadeOutAnim*: float32  # -999.0 = inactive, -N = delay N seconds, 0.0-1.0 = fading, > 1.0 = done
+    duration*: float32  # Scan duration in seconds
 
   ButtonState* = enum bsNormal, bsHover, bsPressed
 
@@ -292,7 +292,7 @@ proc handleStaticScanMessage*(ui: UI, msg: Message) =
     # Add file to the appropriate task's cache
     for i, app in ui.apps:
       if app.name == msg.name and app.task != nil:
-        ui.apps[i].task.cache.add(DirInfo(
+        ui.apps[i].task.addCacheEntry(DirInfo(
           name: msg.dir,
           size: msg.size,
           lastAccessed: msg.lastAccessed,
@@ -1012,7 +1012,15 @@ proc handleInput*(ui: UI) =
     
     case ui.infoDialog.handleInput(mx, my, ui.window.mouseReleased, DialogBounds(x: dialogX, y: dialogY, w: dialogW, h: dialogH))
     of dirHoverBtn: setHandCursor()
-    of dirClickBtn, dirClickOut: return
+    of dirClickBtn:
+      # Close button clicked - close the dialog
+      ui.infoDialog.close()
+      ui.window.mouseReleased = false  # Clear input state
+      return
+    of dirClickOut:
+      # Clicked outside - close the dialog
+      ui.infoDialog.close()
+      return
     of dirNone: setArrowCursor()
     return  # Dialog is open, don't process main UI
 
@@ -1027,7 +1035,9 @@ proc handleInput*(ui: UI) =
     # Block main UI while dialog is visible (including animations)
     if ui.confirmDialog.state != dsHidden:
       case inputResult
-      of dirHoverBtn: setHandCursor()
+      of dirHoverBtn: 
+        setHandCursor()
+        return  # Dialog is visible, don't process main UI
       of dirClickBtn:
         if ui.confirmDialog.clickedPrimary():
           let success = ui.handleTrashConfirm()

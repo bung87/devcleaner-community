@@ -39,7 +39,10 @@ type
     width*, height*: int
     advance*: float32
 
-var emojiCache*: Table[string, EmojiTexture] = initTable[string, EmojiTexture]()
+var emojiCache*: TableRef[string, EmojiTexture] = newTable[string, EmojiTexture]()
+
+const
+  MaxEmojiCacheSize* = 256  ## Maximum number of emoji textures to cache
 
 # CoreText attributed string and framesetter types
 type
@@ -67,6 +70,21 @@ proc CTFrameDraw*(frame: CTFrame, context: CGContext) {.importc.}
 
 # CoreText attribute keys
 var kCTFontAttributeName {.importc.}: CFString
+
+proc pruneEmojiCache*(vg: NVGContext) =
+  ## Prune oldest entries when cache exceeds limit (LRU-style: clear half)
+  if emojiCache.len > MaxEmojiCacheSize:
+    # Simple strategy: clear half the cache when limit reached
+    var count = 0
+    let halfSize = emojiCache.len div 2
+    for emoji, texture in emojiCache:
+      if count < halfSize:
+        if texture.imageId != NoImage:
+          vg.deleteImage(texture.imageId)
+        emojiCache.del(emoji)
+        count.inc
+      else:
+        break
 
 proc renderEmojiToTexture*(vg: NVGContext, emoji: string, fontSize: float32): EmojiTexture =
   ## Render an emoji character to a NanoVG texture using macOS CoreGraphics
@@ -179,7 +197,8 @@ proc renderEmojiToTexture*(vg: NVGContext, emoji: string, fontSize: float32): Em
     advance: suggestedSize.width.float32
   )
 
-  # Cache the result
+  # Cache the result (with pruning if needed)
+  pruneEmojiCache(vg)
   emojiCache[emoji] = result
 
 proc drawEmoji*(vg: NVGContext, x, y: float32, emoji: string, fontSize: float32) =

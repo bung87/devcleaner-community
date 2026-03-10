@@ -62,11 +62,11 @@ type
     total*: int64
     duration*: float32  # Scanning/cleaning duration in seconds
 
-  DirInfo* = object
+  DirInfo* = ref object
     name*: string
     size*: int64
     lastAccessed*: string  # Formatted last accessed time
-    projectDescription*: string  # AI-generated or extracted project description
+    projectDescription*: Option[string]  # AI-generated or extracted project description (None if not available)
 
   TaskCallback* = proc(data: TaskData)
   StateCallback* = proc(state: TaskState)
@@ -84,14 +84,13 @@ type
   Message* = object
     name*: string
     case kind*: MessageKind
-    of mkScanResult:      
+    of mkScanResult:
       dir*: string
       size*: int64
       lastAccessed*: string
-      projectDescription*: string  # AI-generated or extracted project description
-      
-    of mkScanDone, mkCleanDone:
+      projectDescription*: Option[string]  # AI-generated or extracted project description (None if not available)
 
+    of mkScanDone, mkCleanDone:
       total*: int64
       duration*: float32
     of mkScan, mkCleanStart:
@@ -103,9 +102,12 @@ type
 
 
 
+const
+  MaxCacheEntriesPerTask* = 10000  ## Maximum number of cache entries per task to prevent unbounded memory growth
+
 type
-  ScanProc* = proc(task: Task)
-  CleanProc* = proc(task: Task)
+  ScanProc* = proc(task: Task) {.nimcall.}
+  CleanProc* = proc(task: Task) {.nimcall.}
   Task* = ref object of RootObj
     app*: string
     cache*: seq[DirInfo]
@@ -120,6 +122,14 @@ type
     configThread*: Thread[ScanWorkerArg]
     scanProc*: ScanProc
     cleanProc*: CleanProc
+
+proc addCacheEntry*(task: Task, entry: DirInfo) =
+  ## Add a cache entry with size limit enforcement
+  if task.cache.len >= MaxCacheEntriesPerTask:
+    # Remove oldest 25% when limit reached
+    let removeCount = MaxCacheEntriesPerTask div 4
+    task.cache = task.cache[removeCount .. ^1]
+  task.cache.add(entry)
 
 proc newTask*(app: string): Task =
   result = Task(

@@ -94,6 +94,18 @@ description: 代码注释不要有单元注释，不要有连续行的注释
 ---
 
 ---
+alwaysApply: true
+description: Rule: Do not define large data structures as value objects.
+
+- Use `ref object` for most user-defined types.
+- Use plain `object` only for small, immutable value types.
+
+For tables:
+- Prefer `TableRef[A, B] = ref Table[A, B]` when the table is stored or passed between components.
+
+---
+
+---
 alwaysApply: false
 description: 文字的渲染
 `measureText` 函数用于测量文本的宽度
