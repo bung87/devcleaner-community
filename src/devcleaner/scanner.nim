@@ -38,15 +38,16 @@ proc getLastAccessedTime(dir: string): string =
 
 # Thread-local scan timing tracking
 type
-  ScanTiming = object
+  ScanTiming = ref object
     startTime: Time
     endTime: Time
     durationMs: float
 
 proc startTiming(): ScanTiming =
+  result = ScanTiming()
   result.startTime = getTime()
 
-proc stopTiming(t: var ScanTiming) =
+proc stopTiming(t: ScanTiming) =
   t.endTime = getTime()
   t.durationMs = (t.endTime - t.startTime).inMilliseconds.float
 
