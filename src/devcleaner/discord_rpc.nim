@@ -32,7 +32,7 @@ type
     label*: string
     url*: string
 
-  DiscordActivity* = object
+  DiscordActivity* = ref object
     details*: string
     state*: string
     largeImageKey*: string

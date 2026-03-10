@@ -163,13 +163,13 @@ proc getStaticDirs(config: SearchConfig, onFound: proc(dir: string) {.gcsafe.}) 
       onFound(expanded)
 
 type
-  ScanContext = object
+  ScanContext = ref object
     total: int64
     config: TaskConfig
     searchConfig: SearchConfig
     channel: ptr Channel[Message]
 
-proc processDir(ctx: var ScanContext, dir: string) {.gcsafe.} =
+proc processDir(ctx: ScanContext, dir: string) {.gcsafe.} =
   ## Process a found directory - check skip list, calculate size, and send result
   let expandedDir = normalizePath(expandTilde(dir))
   if not dirExists(expandedDir):

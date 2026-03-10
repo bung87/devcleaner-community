@@ -6,7 +6,7 @@ type
     stRecursive
     stRegex
 
-  SearchConfig* = object
+  SearchConfig* = ref object
     searchType*: SearchType
     base*: string
     skipDirs*: seq[string]
@@ -26,7 +26,7 @@ type
     ctProject
     ctSystem
 
-  TaskConfig* = object
+  TaskConfig* = ref object
     configType*: ConfigType
     name*: string
     tool*: string
