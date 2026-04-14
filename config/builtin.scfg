@@ -154,6 +154,13 @@ project yarn {
     }
 }
 
+project pnpm {
+    bin pnpm
+    search {
+        type static
+        dirs "~/.pnpm-store" "~/Library/pnpm/store" "~/.local/share/pnpm/store" "~/Library/Caches/pnpm" "~/.cache/pnpm"
+    }
+}
 
 project python {
     bin python python3
@@ -364,13 +371,6 @@ project deno {
     search {
         type static
         dirs "~/Library/Caches/deno"
-    }
-}
-
-project pnpm {
-    search {
-        type static
-        dirs "~/.pnpm-store"
     }
 }
 
