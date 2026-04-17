@@ -3,9 +3,7 @@ import std/posix
 import chronicles
 import devcleaner/[constants, ui, path_env, discord_rpc, user_prefs]
 import devcleaner/glfw_nanovg
-
-when defined(macosx) and defined(release):
-  import devcleaner/macos_utils
+import devcleaner/macos_utils
 
 var gShouldQuit = false
 var gWindow: GNVGWindow = nil
@@ -48,7 +46,7 @@ proc main() =
         showFullDiskAccessDialog()
         # Continue anyway - user might grant access later
 
-  # Initialize Discord RPC
+      # Initialize Discord RPC
   initDiscordRPC()
 
   # Load Discord preference and apply it (with error handling to ensure UI always loads)
