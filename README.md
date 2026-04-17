@@ -2,7 +2,7 @@
 
 A fast, lightweight development cache cleaner for macOS, rewritten in Nim.
 
-![Screenshot](./screenshot.png)
+![Screenshot](./screen_capture.gif)
 
 ## Features
 
