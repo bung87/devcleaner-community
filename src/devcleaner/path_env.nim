@@ -1,40 +1,6 @@
 import std/[os, strutils, osproc]
 import chronicles
 
-const
-  DefaultPathBase = [
-    "/usr/local/bin",
-    "/opt/homebrew/bin",
-    "/usr/bin",
-    "/bin",
-    "/usr/sbin",
-    "/sbin",
-    "/opt/local/bin",           # MacPorts
-    "/usr/local/opt/node@18/bin",   # Homebrew Node
-    "/usr/local/opt/node@16/bin",   # Homebrew Node LTS
-    "/usr/local/opt/python@3.11/bin", # Homebrew Python
-    "/usr/local/opt/ruby/bin"       # Homebrew Ruby
-  ]
-
-proc getDefaultPath(home: string): string =
-  ## Build default PATH with user-specific directories
-  let userPaths = [
-    home / ".local/bin",                    # pip user install
-    home / ".volta/bin",                    # Volta (Node.js version manager)
-    home / ".nimble/bin",                   # Nimble
-    home / ".cargo/bin",                    # Cargo (Rust)
-    home / ".rbenv/shims",                  # rbenv (Ruby)
-    home / ".rvm/bin",                      # RVM (Ruby)
-    home / ".pyenv/shims",                  # pyenv (Python)
-    home / ".nvm/versions/node/current/bin", # NVM default
-    home / ".yarn/bin",                     # Yarn
-    home / ".pnpm"                          # pnpm
-  ]
-  result = DefaultPathBase.join(":")
-  for path in userPaths:
-    result.add(":")
-    result.add(path)
-
 proc getUserPathFromShell*(): string =
   ## Get PATH from user's login shell
   ## This is needed because macOS .apps don't inherit shell environment
@@ -81,10 +47,4 @@ proc setupPath*() =
       putEnv("PATH", shellPath)
       debug "PATH set from user shell"
     else:
-      # Fallback to hardcoded default paths
-      let defaultPath = getDefaultPath(getHomeDir())
-      if currentPath.len > 0:
-        putEnv("PATH", currentPath & ":" & defaultPath)
-      else:
-        putEnv("PATH", defaultPath)
-      debug "PATH set from defaults"
+      debug "Could not determine PATH from shell, leaving as is"
