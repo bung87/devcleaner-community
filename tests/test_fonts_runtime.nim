@@ -2,8 +2,7 @@
 ## Tests actual font loading with NanoVG
 
 import std/[tables, strutils, os]
-import glfw
-import glfw/wrapper as glfwWrapper
+import nglfw
 import nanovg
 import ../src/devcleaner/[fonts, glfw_nanovg]
 
@@ -13,21 +12,22 @@ proc main() =
   echo "║           Font System Runtime Tests                          ║"
   echo "╚══════════════════════════════════════════════════════════════╝"
   echo ""
-  
+
   # Initialize GLFW and NanoVG
-  glfw.initialize()
-  
-  glfwWrapper.windowHint(glfwWrapper.hClientApi.int32, glfwWrapper.oaOpenglApi.int32)
-  glfwWrapper.windowHint(glfwWrapper.hContextVersionMajor.int32, 3'i32)
-  glfwWrapper.windowHint(glfwWrapper.hContextVersionMinor.int32, 2'i32)
-  glfwWrapper.windowHint(glfwWrapper.hOpenglProfile.int32, glfwWrapper.opCoreProfile.int32)
-  glfwWrapper.windowHint(glfwWrapper.hOpenglForwardCompat.int32, 1'i32)
-  glfwWrapper.windowHint(glfwWrapper.hVisible.int32, 0'i32)  # Hidden window
-  
-  let window = glfwWrapper.createWindow(100'i32, 100'i32, "Font Test", nil, nil)
+  nglfw.init()
+
+  nglfw.defaultWindowHints()
+  nglfw.windowHint(nglfw.CLIENT_API, nglfw.OPENGL_API)
+  nglfw.windowHint(nglfw.CONTEXT_VERSION_MAJOR, 3)
+  nglfw.windowHint(nglfw.CONTEXT_VERSION_MINOR, 2)
+  nglfw.windowHint(nglfw.OPENGL_PROFILE, nglfw.OPENGL_CORE_PROFILE)
+  nglfw.windowHint(nglfw.OPENGL_FORWARD_COMPAT, 1)
+  nglfw.windowHint(nglfw.VISIBLE, 0)
+
+  let window = nglfw.createWindow(100, 100, "Font Test", nil, nil)
   if window == nil:
-    echo "❌ Failed to create window"
-    glfw.terminate()
+    echo "Failed to create window"
+    nglfw.terminate()
     return
   
   glfwWrapper.makeContextCurrent(window)

@@ -1,13 +1,12 @@
 import std/[sequtils, tables, os]
-import glfw
-import glfw/wrapper as glfwWrapper
+import nglfw
 import nanovg
 import nanovg/wrapper as nvgWrapper
 import pixie except Color
 import ./fonts
 import ./rendering
 
-export glfwWrapper
+export nglfw
 export Color
 export nanovg.Font, nanovg.NoFont
 
@@ -15,7 +14,7 @@ export nanovg.Font, nanovg.NoFont
 proc glfwGetCocoaWindow(window: pointer): pointer {.cdecl, importc.}
 
 type GNVGWindow* = ref object
-  glfwWindow*: glfw.Window
+  glfwWindow*: nglfw.Window
   vg*: nanovg.NVGContext
   width*, height*: int
   framebufferWidth*, framebufferHeight*: int
@@ -45,26 +44,26 @@ proc createWindow*(width, height: int, title: string, resizable: bool = true): G
   result.height = height
 
   # Initialize GLFW
-  glfw.initialize()
+  discard nglfw.init()
 
-  glfwWrapper.defaultWindowHints()
-  glfwWrapper.windowHint(glfwWrapper.hClientApi.int32, glfwWrapper.oaOpenglApi.int32)
-  glfwWrapper.windowHint(glfwWrapper.hContextVersionMajor.int32, 3'i32)
-  glfwWrapper.windowHint(glfwWrapper.hContextVersionMinor.int32, 2'i32)
-  glfwWrapper.windowHint(glfwWrapper.hOpenglProfile.int32, glfwWrapper.opCoreProfile.int32)
-  glfwWrapper.windowHint(glfwWrapper.hOpenglForwardCompat.int32, 1'i32)
-  glfwWrapper.windowHint(glfwWrapper.hResizable.int32, if resizable: 1 else: 0)
+  nglfw.defaultWindowHints()
+  nglfw.windowHint(nglfw.CLIENT_API, nglfw.OPENGL_API)
+  nglfw.windowHint(nglfw.CONTEXT_VERSION_MAJOR, 3)
+  nglfw.windowHint(nglfw.CONTEXT_VERSION_MINOR, 2)
+  nglfw.windowHint(nglfw.OPENGL_PROFILE, nglfw.OPENGL_CORE_PROFILE)
+  nglfw.windowHint(nglfw.OPENGL_FORWARD_COMPAT, 1)
+  nglfw.windowHint(nglfw.RESIZABLE, if resizable: 1 else: 0)
 
-  let handle = glfwWrapper.createWindow(width.int32, height.int32, title.cstring, nil, nil)
+  let handle = nglfw.createWindow(width.cint, height.cint, title.cstring, nil, nil)
   if handle == nil:
     raise newException(OSError, "Failed to create GLFW window")
 
-  result.glfwWindow = newWindow(handle)
+  result.glfwWindow = handle
 
-  glfwWrapper.makeContextCurrent(handle)
-  glfwWrapper.swapInterval(1)
+  nglfw.makeContextCurrent(handle)
+  nglfw.swapInterval(1)
 
-  nanovg.nvgInit(cast[pointer](glfwWrapper.getProcAddress))
+  nanovg.nvgInit(cast[pointer](nglfw.getProcAddress))
 
   result.vg = nanovg.nvgCreateContext({nifAntialias, nifStencilStrokes})
   if result.vg == nil:
@@ -72,47 +71,49 @@ proc createWindow*(width, height: int, title: string, resizable: bool = true): G
 
   loadFonts(result.vg)
 
-  let (fbw, fbh) = result.glfwWindow.framebufferSize
+  var fbw, fbh, ww, wh: cint
+  nglfw.getFramebufferSize(handle, addr fbw, addr fbh)
+  nglfw.getWindowSize(handle, addr ww, addr wh)
   result.framebufferWidth = fbw.int
   result.framebufferHeight = fbh.int
-  let (ww, _) = result.glfwWindow.size
   result.pixelRatio = fbw.float32 / ww.float32
 
-var gWindowTable*: TableRef[glfwWrapper.Window, GNVGWindow] = newTable[glfwWrapper.Window, GNVGWindow]()
+var gWindowTable*: Table[nglfw.Window, GNVGWindow]
 
 proc destroy*(win: GNVGWindow) =
-  let handle = win.glfwWindow.getHandle()
-  if handle in gWindowTable:
-    gWindowTable.del(handle)
+  let handle = win.glfwWindow
+  gWindowTable.del(handle)
 
   if win.vg != nil:
     win.vg.nvgDeleteContext()
-  win.glfwWindow.destroy()
-  glfw.terminate()
+  nglfw.destroyWindow(handle)
+  nglfw.terminate()
 
 proc shouldClose*(win: GNVGWindow): bool =
-  win.glfwWindow.shouldClose
+  nglfw.windowShouldClose(win.glfwWindow)
 
 proc setShouldClose*(win: GNVGWindow, value: bool) =
-  win.glfwWindow.shouldClose = value
+  nglfw.setWindowShouldClose(win.glfwWindow, value)
 
 proc setTitle*(win: GNVGWindow, title: string) =
-  glfwWrapper.setWindowTitle(win.glfwWindow.getHandle(), title.cstring)
+  nglfw.setWindowTitle(win.glfwWindow, title.cstring)
 
 proc getNativeHandle*(win: GNVGWindow): pointer =
   ## Get the native window handle (NSWindow on macOS)
-  result = glfwGetCocoaWindow(win.glfwWindow.getHandle())
+  result = glfwGetCocoaWindow(win.glfwWindow)
 
 proc swapBuffers*(win: GNVGWindow) =
-  win.glfwWindow.swapBuffers()
+  nglfw.swapBuffers(win.glfwWindow)
 
 proc getSize*(win: GNVGWindow): (int, int) =
-  let s = win.glfwWindow.size
-  result = (s.w.int, s.h.int)
+  var ww, wh: cint
+  nglfw.getWindowSize(win.glfwWindow, addr ww, addr wh)
+  result = (ww.int, wh.int)
 
 proc getFramebufferSize*(win: GNVGWindow): (int, int) =
-  let s = win.glfwWindow.framebufferSize
-  result = (s.w.int, s.h.int)
+  var fbw, fbh: cint
+  nglfw.getFramebufferSize(win.glfwWindow, addr fbw, addr fbh)
+  result = (fbw.int, fbh.int)
 
 proc updateSize*(win: GNVGWindow) =
   let (w, h) = win.getSize()
@@ -124,37 +125,43 @@ proc updateSize*(win: GNVGWindow) =
   win.pixelRatio = fbw.float32 / w.float32
 
 proc getCursorPos*(win: GNVGWindow): (float64, float64) =
-  let p = win.glfwWindow.cursorPos
-  result = (p.x, p.y)
+  var x, y: cdouble
+  nglfw.getCursorPos(win.glfwWindow, addr x, addr y)
+  result = (x, y)
 
-var cursorCache: TableRef[glfwWrapper.CursorShape, glfwWrapper.Cursor] = newTable[glfwWrapper.CursorShape, glfwWrapper.Cursor]()
+var cursorCache: Table[cint, nglfw.CursorHandle]
 
-proc setCursor*(win: GNVGWindow, shape: glfwWrapper.CursorShape) =
-  var cursor: glfwWrapper.Cursor
-  if shape in cursorCache:
-    cursor = cursorCache[shape]
+type CursorShape* = enum
+  csArrow = nglfw.ARROW_CURSOR
+  csIBeam = nglfw.IBEAM_CURSOR
+  csCrosshair = nglfw.CROSSHAIR_CURSOR
+  csHand = nglfw.HAND_CURSOR
+  csResizeEW = nglfw.HRESIZE_CURSOR
+  csResizeNS = nglfw.VRESIZE_CURSOR
+
+proc setCursor*(win: GNVGWindow, shape: CursorShape) =
+  var cursor: nglfw.CursorHandle
+  let shapeCint = shape.cint
+  if shapeCint in cursorCache:
+    cursor = cursorCache[shapeCint]
   else:
-    cursor = glfwWrapper.createStandardCursor(shape)
+    cursor = nglfw.createStandardCursor(shapeCint)
     if cursor != nil:
-      cursorCache[shape] = cursor
-  
+      cursorCache[shapeCint] = cursor
+
   if cursor != nil:
-    win.glfwWindow.cursor = cursor
+    nglfw.setCursor(win.glfwWindow, cursor)
 
 proc isMouseButtonDown*(win: GNVGWindow, button: int): bool =
   let mb = case button
-    of 0: mbLeft
-    of 1: mbRight
-    of 2: mbMiddle
-    else: mbLeft
-  win.glfwWindow.mouseButtonDown(mb)
+    of 0: nglfw.MOUSE_BUTTON_LEFT
+    of 1: nglfw.MOUSE_BUTTON_RIGHT
+    of 2: nglfw.MOUSE_BUTTON_MIDDLE
+    else: nglfw.MOUSE_BUTTON_LEFT
+  nglfw.getMouseButton(win.glfwWindow, mb.cint) == nglfw.PRESS
 
 proc isKeyDown*(win: GNVGWindow, key: int): bool =
-  try:
-    let k = Key(key)
-    win.glfwWindow.isKeyDown(k)
-  except CatchableError:
-    false
+  nglfw.getKey(win.glfwWindow, key.cint) == nglfw.PRESS
 
 proc getAndClearScrollDelta*(win: GNVGWindow, pixelRatio: float32): (float32, float32) =
   let rawDeltaX = win.wheelX
@@ -201,40 +208,40 @@ proc loadImage*(win: GNVGWindow, path: string): nanovg.Image =
   except:
     result = nanovg.NoImage
 
-proc globalScrollCb(handle: glfwWrapper.Window, xOffset, yOffset: cdouble) {.cdecl.} =
+proc globalScrollCb(handle: nglfw.Window, xOffset, yOffset: cdouble) {.cdecl.} =
   if handle in gWindowTable:
     let win = gWindowTable[handle]
     win.wheelX += xOffset
     win.wheelY += yOffset
 
-proc globalMouseButtonCb(handle: glfwWrapper.Window, button, pressed, modKeys: int32) {.cdecl.} =
+proc globalMouseButtonCb(handle: nglfw.Window, button, action, modKeys: cint) {.cdecl.} =
   if handle in gWindowTable:
     let win = gWindowTable[handle]
-    if pressed.bool:
+    if action == nglfw.PRESS:
       win.mouseDown = true
       win.mousePressed = true
     else:
       win.mouseDown = false
       win.mouseReleased = true
 
-proc globalCursorPosCb(handle: glfwWrapper.Window, x, y: cdouble) {.cdecl.} =
+proc globalCursorPosCb(handle: nglfw.Window, x, y: cdouble) {.cdecl.} =
   if handle in gWindowTable:
     let win = gWindowTable[handle]
     win.mouseX = x.float64
     win.mouseY = y.float64
 
-proc globalKeyCb(handle: glfwWrapper.Window, key, scanCode, action, modKeys: int32) {.cdecl.} =
+proc globalKeyCb(handle: nglfw.Window, key, scanCode, action, modKeys: cint) {.cdecl.} =
   if handle in gWindowTable:
     let win = gWindowTable[handle]
-    if action == 1:
+    if action == nglfw.PRESS:
       win.keysPressed.add(key.int)
       if key.int notin win.keysDown:
         win.keysDown.add(key.int)
-    elif action == 0:
+    elif action == nglfw.RELEASE:
       win.keysReleased.add(key.int)
       win.keysDown.keepItIf(it != key.int)
 
-proc globalDropCb(handle: glfwWrapper.Window, count: int32, paths: cstringArray) {.cdecl.} =
+proc globalDropCb(handle: nglfw.Window, count: cint, paths: cstringArray) {.cdecl.} =
   if handle in gWindowTable:
     let win = gWindowTable[handle]
     win.droppedFiles = newSeq[string](count.int)
@@ -242,7 +249,7 @@ proc globalDropCb(handle: glfwWrapper.Window, count: int32, paths: cstringArray)
       win.droppedFiles[i] = $paths[i]
     win.filesDropped = true
 
-proc globalFramebufferSizeCb(handle: glfwWrapper.Window, width, height: int32) {.cdecl.} =
+proc globalFramebufferSizeCb(handle: nglfw.Window, width, height: cint) {.cdecl.} =
   if handle in gWindowTable:
     let win = gWindowTable[handle]
     win.framebufferWidth = width.int
@@ -254,14 +261,14 @@ proc globalFramebufferSizeCb(handle: glfwWrapper.Window, width, height: int32) {
       win.pixelRatio = width.float32 / ww.float32
 
 proc setupCallbacks*(win: GNVGWindow) =
-  let handle = win.glfwWindow.getHandle()
+  let handle = win.glfwWindow
   gWindowTable[handle] = win
-  discard glfwWrapper.setScrollCallback(handle, globalScrollCb)
-  discard glfwWrapper.setMouseButtonCallback(handle, globalMouseButtonCb)
-  discard glfwWrapper.setCursorPosCallback(handle, globalCursorPosCb)
-  discard glfwWrapper.setKeyCallback(handle, globalKeyCb)
-  discard glfwWrapper.setDropCallback(handle, globalDropCb)
-  discard glfwWrapper.setFramebufferSizeCallback(handle, globalFramebufferSizeCb)
+  discard nglfw.setScrollCallback(handle, globalScrollCb)
+  discard nglfw.setMouseButtonCallback(handle, globalMouseButtonCb)
+  discard nglfw.setCursorPosCallback(handle, globalCursorPosCb)
+  discard nglfw.setKeyCallback(handle, globalKeyCb)
+  nglfw.setDropCallback(handle, globalDropCb)
+  discard nglfw.setFramebufferSizeCallback(handle, globalFramebufferSizeCb)
 
 proc clearInputState*(win: GNVGWindow) =
   win.mousePressed = false

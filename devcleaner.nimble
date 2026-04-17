@@ -9,7 +9,8 @@ srcDir        = "src"
 # Dependencies
 
 requires "nim >= 2.0.0"
-requires "glfw"
+requires "nglfw"
+requires "https://github.com/RowDaBoat/nglfw"
 requires "nanovg"
 requires "pixie"
 requires "chroma"

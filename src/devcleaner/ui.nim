@@ -1092,8 +1092,8 @@ proc run*(ui: UI, shouldQuit: ptr bool = nil) =
   ## shouldQuit - optional pointer to a flag that can signal the loop to exit
   ##              (used for graceful shutdown on SIGTERM)
   while not ui.window.shouldClose and (shouldQuit == nil or not shouldQuit[]):
-    # Use waitEventsTimeout to allow CPU to idle while maintaining 60fps for animations
-    waitEventsTimeout(1.0 / 60.0)
+    # Use waitEvents to allow CPU to idle while maintaining 60fps for animations
+    nglfw.waitEvents()
 
     # Update window size
     ui.updateWindowSize()

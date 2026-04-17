@@ -143,10 +143,10 @@ proc renderEmojiToTexture*(vg: NVGContext, emoji: string, fontSize: float32): Em
   let bitmapInfo = 1.uint32  # kCGImageAlphaPremultipliedLast
   let context = CGBitmapContextCreate(
     nil,
-    width.csize,
-    height.csize,
-    8.csize,                # bitsPerComponent: 8 bits per color channel (R/G/B/A)
-    (width * 4).csize,      # bytesPerRow: width * 4 bytes (RGBA = 4 bytes per pixel)
+    width.csize_t,
+    height.csize_t,
+    8.csize_t,                   # bitsPerComponent: 8 bits per color channel (R/G/B/A)
+    (width * 4).csize_t,        # bytesPerRow: width * 4 bytes (RGBA = 4 bytes per pixel)
     colorSpace,
     bitmapInfo
   )
