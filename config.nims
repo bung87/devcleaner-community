@@ -1,6 +1,4 @@
 when defined(macosx):
-  # Use local darwin package with NSToolbar support
-  switch("path", "/Users/bung/nim-works/darwin")
 
   # switch("passC", "-Wno-incompatible-function-pointer-types")
   when defined(arm64):

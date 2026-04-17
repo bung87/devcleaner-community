@@ -7,6 +7,7 @@ import nanovg
 import ./glfw_nanovg
 import ./rendering
 import ./icons
+import ./icon_cache
 
 type
   Window* = glfw_nanovg.GNVGWindow
@@ -361,6 +362,9 @@ proc newUI*(width, height: int32): UI =
   # Initialize disk info (no scan needed)
   result.diskInfo = getDiskSpaceInfo()
 
+  # Initialize icon cache for GPU performance
+  initIconCache(result.window.vg)
+
   # Update native toolbar disk info labels after UI initialization
   when defined(macosx):
     updateDiskInfoLabels()
@@ -371,6 +375,9 @@ proc destroyUI*(ui: UI) =
   ## Clean up UI resources
   # Disconnect Discord RPC
   disconnectDiscord()
+
+  # Clean up icon cache
+  cleanupIconCache(ui.window.vg)
 
   # Close static scan channel if open
   if ui.staticScanChannel != nil:
@@ -553,17 +560,17 @@ proc drawAppList(ui: UI) =
       let trashX = w - margin - 60.0 * s
       let chevronX = w - margin - 30.0 * s
 
-      let trashColor = if ui.hoverTrashIndex == i: ui.theme.accent else: ui.theme.textMuted
-      let chevronColor = if ui.hoverArrowIndex == i: ui.theme.accent else: ui.theme.textMuted
+      let isTrashHovered = ui.hoverTrashIndex == i
+      let isChevronHovered = ui.hoverArrowIndex == i
 
       if app.task != nil and app.task.cache.len > 0:
-        drawTrashIcon(win.vg, trashX, iconY, TrashIconSize * s, trashColor)
+        drawCachedIcon(win.vg, ikTrash, trashX, iconY, TrashIconSize * s, isTrashHovered)
 
       let chevronAngle = app.expandAnim * 90.0
       win.vg.save()
       win.vg.translate(chevronX + IconYOffset * s, iconY + IconYOffset * s)
       win.vg.rotate(chevronAngle * 3.14159 / 180.0)
-      drawChevronRight(win.vg, -IconYOffset * s, -IconYOffset * s, ChevronIconSize * s, chevronColor)
+      drawCachedIcon(win.vg, ikChevronRight, -IconYOffset * s, -IconYOffset * s, ChevronIconSize * s, isChevronHovered)
       win.vg.restore()
       
       if app.expandAnim > 0.0 and app.task.cache.len > 0:
@@ -622,22 +629,11 @@ proc drawAppList(ui: UI) =
           let trashX = w - margin - 60.0 * s
           let infoX = w - margin - 30.0 * s
           
-          # Trash icon color (hover highlight)
-          let trashColor = if ui.hoverTrashAppIndex == i and ui.hoverTrashPathIndex == j:
-                             ui.theme.accent
-                           else:
-                             ui.theme.textMuted
-          let trashColorWithAlpha = trashColor.withAlpha(rowProgress)
-
-          # Info icon color (hover highlight)
-          let infoColor = if ui.hoverInfoAppIndex == i and ui.hoverInfoPathIndex == j:
-                            ui.theme.accent
-                          else:
-                            ui.theme.textMuted
-          let infoColorWithAlpha = infoColor.withAlpha(rowProgress)
+          let isDetailTrashHovered = ui.hoverTrashAppIndex == i and ui.hoverTrashPathIndex == j
+          let isDetailInfoHovered = ui.hoverInfoAppIndex == i and ui.hoverInfoPathIndex == j
           
-          drawTrashIcon(win.vg, trashX, iconY, DetailTrashIconSize * s, trashColorWithAlpha)
-          drawInfoIcon(win.vg, infoX, iconY, DetailInfoIconSize * s, infoColorWithAlpha)
+          drawCachedIcon(win.vg, ikTrashSmall, trashX, iconY, DetailTrashIconSize * s, isDetailTrashHovered, rowProgress)
+          drawCachedIcon(win.vg, ikInfo, infoX, iconY, DetailInfoIconSize * s, isDetailInfoHovered, rowProgress)
           
           detailY += expandedItemHeight
         
@@ -1097,7 +1093,7 @@ proc run*(ui: UI, shouldQuit: ptr bool = nil) =
   ##              (used for graceful shutdown on SIGTERM)
   while not ui.window.shouldClose and (shouldQuit == nil or not shouldQuit[]):
     # Use waitEventsTimeout to allow CPU to idle while maintaining 60fps for animations
-    glfw_nanovg.glfwWrapper.waitEventsTimeout(1.0 / 60.0)
+    waitEventsTimeout(1.0 / 60.0)
 
     # Update window size
     ui.updateWindowSize()
