@@ -10,7 +10,7 @@ Tagline: Clean dev caches in one click, free up your Mac
 
 ## One-liner
 
-Smartly scan and safely clean cache files from 40+ dev tools and frameworks, instantly reclaim gigabytes of disk space.
+Smartly scan and safely clean cache files from 15+ dev tools and frameworks, instantly reclaim gigabytes of disk space.
 
 ---
 
@@ -24,7 +24,7 @@ Development tools accumulate cache files silently: Xcode DerivedData, Node Modul
 ### Core Benefits
 
 1. **Smart Detection**
-   - Auto-detect 40+ development frameworks and tools
+   - Auto-detect 15+ development frameworks and tools
    - Precisely locate cache files safe to delete
    - Intelligently distinguish project files from build artifacts
 
@@ -161,7 +161,7 @@ A: Yes. 30-day no-questions-asked refund.
 DevCleaner - Dev Cache Cleaning Tool
 
 [Tagline]
-Clean 40+ dev tools & frameworks in one click, instantly free up disk space
+Clean 15+ dev tools & frameworks in one click, instantly free up disk space
 
 [Hero Image]
 App screenshot + before/after comparison
@@ -174,7 +174,7 @@ $14.99 Lifetime License
 Buy Now
 
 [Feature Highlights - Icon List]
-✓ Smart detection of 40+ dev tools
+✓ Smart detection of 15+ dev tools
 ✓ Safe cleaning, never deletes wrong files
 ✓ Lightning fast scan in seconds
 ✓ Native macOS interface

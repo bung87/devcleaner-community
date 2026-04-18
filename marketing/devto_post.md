@@ -90,7 +90,7 @@ It took 3 hours. I was paranoid about deleting the wrong thing. And I knew I'd h
 
 I wanted a tool that would:
 
-1. **Find everything automatically** — node_modules, npm cache, pnpm store, yarn cache, and 40+ other dev tools
+1. **Find everything automatically** — node_modules, npm cache, pnpm store, yarn cache, and 15+ other dev tools
 2. **Show me before deleting** — no surprises, no "oops I deleted the wrong folder"
 3. **Move to Trash first** — so I can verify nothing broke before emptying
 4. **Be fast** — scan my entire disk in seconds, not hours
@@ -114,7 +114,7 @@ If you're a JavaScript/TypeScript developer on macOS, I guarantee you have gigab
 DevCleaner finds and cleans:
 - ✅ node_modules (npm/yarn/pnpm)
 - ✅ npm cache, pnpm store, yarn cache
-- ✅ 40+ other dev tools (Xcode, Docker, Rust, Python, etc.)
+- ✅ 15+ other dev tools (Xcode, Docker, Rust, Python, etc.)
 
 **$4.99** while I gather feedback: https://bradleynash.gumroad.com/l/devcleaner
 

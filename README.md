@@ -6,7 +6,7 @@ A fast, lightweight development cache cleaner for macOS, rewritten in Nim.
 
 ## Features
 
-- **40+ Development Tools Supported** - Automatically finds and cleans cache from:
+- **15+ Development Tools Supported** - Automatically finds and cleans cache from:
   - **Languages**: Rust, Go, Zig, Swift, Nim, Python, Ruby, Haskell, Elixir, Deno
   - **Build Tools**: Gradle, Maven, CMake, Cargo, Bundler, Bazel
   - **Package Managers**: npm, yarn, pnpm, pip, Composer
@@ -89,7 +89,7 @@ project rust {
 ```
 DevCleaner/
 ├── config/
-│   └── builtin.scfg          # Cleaning rules configuration (40+ tools)
+│   └── builtin.scfg          # Cleaning rules configuration (15+ tools)
 ├── marketing/                # Marketing materials
 │   ├── product_copy.md       # Product description for Gumroad
 │   ├── privacy_policy.md     # Privacy policy

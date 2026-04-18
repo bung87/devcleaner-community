@@ -20,7 +20,7 @@ I kept running out of disk space and couldn't figure out why. Investigation reve
 
 I built DevCleaner to automate finding and cleaning these safely:
 
-- Scans 40+ dev tools automatically
+- Scans 15+ dev tools automatically
 - Shows everything before deleting
 - Moves to Trash first (not permanent delete)
 - Native macOS app (built with Nim + GLFW)
@@ -152,7 +152,7 @@ My MacBook kept running out of space. Investigation revealed:
 Built DevCleaner to find and clean these safely. One-click scan, 
 preview before delete, moves to Trash (not permanent).
 
-Supports 40+ dev tools.
+Supports 15+ dev tools.
 
 Demo: https://go.screenpal.com/player/cOejbvnZZpH?ff=1&ahc=1&dcc=1&tl=1&bg=transparent&share=1&download=1&embed=1&cl=1&width=100%25&height=100%25
 
