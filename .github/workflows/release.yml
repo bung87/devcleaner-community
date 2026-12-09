@@ -28,7 +28,7 @@ jobs:
         run: nimble install -y nimpacker
 
       - name: Build app bundle
-        run: nimpacker build -t macos -r -a universal
+        run: nimpacker build -t macos -r -a arm64
 
       - name: Ad-hoc sign app
         run: |
@@ -40,10 +40,10 @@ jobs:
         run: |
           ditto -c -k --keepParent \
             "build/macos/Release/DevCleaner.app" \
-            "DevCleaner-macos-universal.zip"
+            "DevCleaner-macos-arm64.zip"
 
       - name: Upload Release
         uses: softprops/action-gh-release@v2
         with:
-          files: DevCleaner-macos-universal.zip
+          files: DevCleaner-macos-arm64.zip
           generate_release_notes: true

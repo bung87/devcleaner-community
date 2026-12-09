@@ -29,15 +29,15 @@ fi
 echo "3. Removing user data..."
 rm -rf ~/Library/Application\ Support/DevCleaner
 rm -rf ~/Library/Logs/DevCleaner
-rm -f ~/Library/Preferences/com.bung.devcleaner.plist
-rm -rf ~/Library/Containers/com.bung.devcleaner  # Sandbox 容器（如果用 Sandbox 测试过）
+rm -f ~/Library/Preferences/com.example.devcleaner.plist
+rm -rf ~/Library/Containers/com.example.devcleaner  # Sandbox 容器（如果用 Sandbox 测试过）
 echo "   ✓ Removed user data"
 
 # 4. 删除 pkg 安装记录（可选，通常不需要）
 echo "4. Checking pkg receipt..."
-if pkgutil --pkgs | grep -q "com.bung.devcleaner"; then
+if pkgutil --pkgs | grep -q "com.example.devcleaner"; then
     echo "   Found pkg receipt, removing..."
-    sudo pkgutil --forget com.bung.devcleaner || true
+    sudo pkgutil --forget com.example.devcleaner || true
     echo "   ✓ Removed pkg receipt"
 else
     echo "   ℹ No pkg receipt found"
@@ -53,5 +53,5 @@ echo "=== Clean Install Complete ==="
 echo ""
 echo "Next steps:"
 echo "  1. Build: nimble build"
-echo "  2. Package: ./scripts/build_pkg.sh (or build_local.sh)"
-echo "  3. Install: open \"DevCleaner.pkg\""
+echo "  2. Package: ./scripts/build.sh"
+echo "  3. Install: open \"build/macos/Release/DevCleaner.app\""
