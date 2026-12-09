@@ -139,6 +139,7 @@ proc mdcDiscordToggleHandler(self: ID, cmd: SEL, sender: ID) {.cdecl.} =
 proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
   let arr = mutableArrayWithCapacity[NSString](6)
   arr.add(@"DiskInfo")
+  arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"DiscordButton")
   arr.add(@"NSToolbarFlexibleSpaceItem")  # 第一个弹簧：把 ScanButton 往右推
   arr.add(@"ScanButton")                   # 目标居中项
@@ -148,6 +149,7 @@ proc mdcToolbarDefaultItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cde
 proc mdcToolbarAllowedItemIdentifiers(self: ID, cmd: SEL, toolbar: ID): ID {.cdecl.} =
   let arr = mutableArrayWithCapacity[NSString](6)
   arr.add(@"DiskInfo")
+  arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"DiscordButton")
   arr.add(@"NSToolbarFlexibleSpaceItem")
   arr.add(@"ScanButton")
