@@ -1,5 +1,5 @@
-import std/[unittest, os, options, strutils]
-import devcleaner/[config_parser, types, scanner, utils, constants]
+import std/[unittest, options]
+import devcleaner/[config_parser, types, constants]
 
 suite "pnpm Config Scan Tests":
   test "Load pnpm config from builtin":

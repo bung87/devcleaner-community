@@ -1,31 +1,32 @@
-import std/[unittest, os, options, strutils]
-import ../src/[config_loader, types, scanner, utils, constants]
+import std/[unittest, os, options, tempfiles]
+import devcleaner/[config_parser, types, ui_utils, constants]
+import scan_helpers
 
 suite "Mac Config Scan Tests":
   test "Load mac config from builtin":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var macConfig: TaskConfig
     var found = false
     for c in configs:
-      if c.name == "mac" and c.configType == ctSystem:
+      if c.name == "macos" and c.configType == ctSystem:
         macConfig = c
         found = true
         break
 
     check found == true
-    check macConfig.name == "mac"
+    check macConfig.name == "macos"
     check macConfig.configType == ctSystem
     echo "Mac config found:"
     echo "  name: ", macConfig.name
     echo "  has search: ", macConfig.search.isSome
 
   test "Mac config has search configuration":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
-    var macConfig: ProjectConfig
+    var macConfig: TaskConfig
     for c in configs:
-      if c.name == "mac" and c.configType == ctSystem:
+      if c.name == "macos" and c.configType == ctSystem:
         macConfig = c
         break
 
@@ -37,30 +38,32 @@ suite "Mac Config Scan Tests":
     echo "  staticDirs: ", search.staticDirs
 
   test "Scan mac system caches":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
-    var macConfig: ProjectConfig
+    var macConfig: TaskConfig
     for c in configs:
-      if c.name == "mac" and c.configType == ctSystem:
+      if c.name == "macos" and c.configType == ctSystem:
         macConfig = c
         break
 
-    echo "\nScanning mac system caches..."
-    let results = scanProject(macConfig)
+    let cacheDir = createTempDir("devcleaner-macos-", "")
+    defer: removeDir(cacheDir)
+    writeFile(cacheDir / "cache.bin", "cache")
+    macConfig.search.get().staticDirs = @[cacheDir]
 
-    echo "Found ", results.len, " cache directories:"
-    var totalSize: int64 = 0
-    for r in results:
-      echo "  - ", r.dir, ": ", r.size
-      totalSize += r.size
-    echo "\nTotal size: ", totalSize
+    let results = scanAndCollect(macConfig)
+
+    check results.len == 1
+    check results[0].dir == cacheDir
+    check results[0].size > 0
+    echo "Found ", results.len, " cache directory: ", results[0].dir
 
   test "Mac shouldShowDirective always returns true":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
-    var macConfig: ProjectConfig
+    var macConfig: TaskConfig
     for c in configs:
-      if c.name == "mac" and c.configType == ctSystem:
+      if c.name == "macos" and c.configType == ctSystem:
         macConfig = c
         break
 

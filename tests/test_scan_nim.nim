@@ -1,68 +1,11 @@
-import std/[unittest, os, options, strutils]
-import ../src/[config_loader, types, utils, scanner, constants]
+import std/[unittest, os, options, tempfiles]
+import devcleaner/[config_parser, types, ui_utils, constants]
+import scan_helpers
 
-
-# Helper proc to scan and collect results
-proc scanAndCollect(config: TaskConfig): seq[tuple[dir: string, size: int64]] =
-  result = @[]
-  if config.search.isNone:
-    return
-
-  let searchConfig = config.search.get()
-
-  case searchConfig.searchType
-  of stStatic:
-    for dir in searchConfig.staticDirs:
-      let expandedDir = expandTilde(dir)
-      if dirExists(expandedDir) and expandedDir notin searchConfig.skipDirs:
-        let size = directorySize(expandedDir)
-        if size > 0:
-          result.add((dir: expandedDir, size: size))
-  of stRecursive:
-    let base = expandTilde(searchConfig.base)
-    if dirExists(base):
-      var stack: seq[string] = @[base]
-      while stack.len > 0:
-        let currentPath = stack.pop()
-        let baseName = extractFilename(currentPath)
-
-        if currentPath in searchConfig.skipDirs:
-          continue
-        if searchConfig.recursiveSkipHidden and baseName.startswith("."):
-          if baseName notin searchConfig.recursiveAllowHidden:
-            continue
-
-        # Check if this directory has markers (indicates a project)
-        # Note: recursive search requires both markers and targets
-        if hasMarkers(currentPath, searchConfig.recursiveMarkers):
-          # This is a project directory, check for targets to clean
-          for target in searchConfig.recursiveTargets:
-            let targetPath = currentPath / target
-            if dirExists(targetPath):
-              let size = directorySize(targetPath)
-              if size > 0:
-                result.add((dir: targetPath, size: size))
-          # Don't traverse into project directories to find nested projects
-          continue
-
-        try:
-          for kind, path in walkDir(currentPath):
-            if kind == pcDir:
-              let name = extractFilename(path)
-              if searchConfig.recursiveSkipHidden and name.startswith("."):
-                if name notin searchConfig.recursiveAllowHidden:
-                  continue
-              if path in searchConfig.skipDirs:
-                continue
-              stack.add(path)
-        except:
-          discard
-  of stRegex:
-    discard
 
 suite "Nim Config Scan Tests":
   test "Load nim config from builtin":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var nimConfig: TaskConfig
     var found = false
@@ -75,12 +18,12 @@ suite "Nim Config Scan Tests":
     check found == true
     check nimConfig.name == "nim"
     check nimConfig.configType == ctProject
-    check nimConfig.bin == "nimble"
+    check nimConfig.bin == @["nim"]
     check nimConfig.search.isSome == true
     echo "Nim search config present: ", nimConfig.search.isSome
 
   test "Nim config has recursive search configuration":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var nimConfig: TaskConfig
     for c in configs:
@@ -101,7 +44,7 @@ suite "Nim Config Scan Tests":
     echo "Skip hidden: ", search.recursiveSkipHidden
 
   test "Scan nimcache directories":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var nimConfig: TaskConfig
     for c in configs:
@@ -109,21 +52,23 @@ suite "Nim Config Scan Tests":
         nimConfig = c
         break
 
-    echo "\nScanning for nimcache directories..."
-    echo "Base: ", nimConfig.search.get().base
-    echo "Target: ", nimConfig.search.get().recursiveTargets
+    let scanRoot = createTempDir("devcleaner-nim-", "")
+    defer: removeDir(scanRoot)
+    let projectDir = scanRoot / "project"
+    let targetDir = projectDir / "nimcache"
+    createDir(targetDir)
+    writeFile(projectDir / "project.nimble", "version = \"1.0.0\"")
+    writeFile(targetDir / "cache.bin", "cache")
 
-    let results = scanAndCollect(nimConfig)
+    let results = scanAndCollect(nimConfig, @[projectDir])
 
-    echo "\nFound ", results.len, " nimcache directories:"
-    var totalSize: int64 = 0
-    for r in results:
-      echo "  - ", r.dir, ": ", r.size
-      totalSize += r.size
-    echo "\nTotal size: ", totalSize
+    check results.len == 1
+    check results[0].dir == targetDir
+    check results[0].size > 0
+    echo "Found ", results.len, " nimcache directory: ", results[0].dir
 
   test "Check shouldShowDirective for nim":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var nimConfig: TaskConfig
     for c in configs:
@@ -142,7 +87,7 @@ suite "Nim Config Scan Tests":
     check shouldShow == true
 
   test "Nimble config has static search configuration":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var nimbleConfig: TaskConfig
     for c in configs:
@@ -157,7 +102,7 @@ suite "Nim Config Scan Tests":
     echo "Nimble static dirs: ", search.staticDirs
 
   test "Scan nimble static directories":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var nimbleConfig: TaskConfig
     for c in configs:
@@ -165,20 +110,20 @@ suite "Nim Config Scan Tests":
         nimbleConfig = c
         break
 
-    echo "\nScanning nimble static directories..."
-    echo "Static dirs: ", nimbleConfig.search.get().staticDirs
+    let cacheDir = createTempDir("devcleaner-nimble-", "")
+    defer: removeDir(cacheDir)
+    writeFile(cacheDir / "cache.bin", "cache")
+    nimbleConfig.search.get().staticDirs = @[cacheDir]
 
     let results = scanAndCollect(nimbleConfig)
 
-    echo "\nFound ", results.len, " nimble directories:"
-    var totalSize: int64 = 0
-    for r in results:
-      echo "  - ", r.dir, ": ", r.size
-      totalSize += r.size
-    echo "\nTotal size: ", totalSize
+    check results.len == 1
+    check results[0].dir == cacheDir
+    check results[0].size > 0
+    echo "Found ", results.len, " nimble directory: ", results[0].dir
 
   test "Choosenim config has static search configuration":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var choosenimConfig: TaskConfig
     for c in configs:
@@ -193,7 +138,7 @@ suite "Nim Config Scan Tests":
     echo "Choosenim static dirs: ", search.staticDirs
 
   test "Scan choosenim static directories":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var choosenimConfig: TaskConfig
     for c in configs:
@@ -201,14 +146,14 @@ suite "Nim Config Scan Tests":
         choosenimConfig = c
         break
 
-    echo "\nScanning choosenim static directories..."
-    echo "Static dirs: ", choosenimConfig.search.get().staticDirs
+    let cacheDir = createTempDir("devcleaner-choosenim-", "")
+    defer: removeDir(cacheDir)
+    writeFile(cacheDir / "cache.bin", "cache")
+    choosenimConfig.search.get().staticDirs = @[cacheDir]
 
     let results = scanAndCollect(choosenimConfig)
 
-    echo "\nFound ", results.len, " choosenim directories:"
-    var totalSize: int64 = 0
-    for r in results:
-      echo "  - ", r.dir, ": ", r.size
-      totalSize += r.size
-    echo "\nTotal size: ", totalSize
+    check results.len == 1
+    check results[0].dir == cacheDir
+    check results[0].size > 0
+    echo "Found ", results.len, " choosenim directory: ", results[0].dir

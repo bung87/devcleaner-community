@@ -1,21 +1,27 @@
-import std/[os, times, strformat, strutils]
+import std/[os, times, strformat, strutils, tempfiles]
 import nregex
-import ../src/[types, config_loader, constants]
+import devcleaner/types
 
 ## Test Ruby scanning performance
 ## The Ruby config uses regex pattern: \.rvm/gems/ruby-(\d+\.\d+(?:\.\d+)?)/cache
-## to search in the home directory
+## to search in an isolated temporary directory
 
 proc testRubyScanPerformance() =
   echo "=== Ruby Scan Performance Test ==="
   echo ""
 
+  let scanRoot = createTempDir("devcleaner-ruby-", "")
+  defer: removeDir(scanRoot)
+  let cacheDir = scanRoot / ".rvm" / "gems" / "ruby-3.2.2" / "cache"
+  createDir(cacheDir)
+  writeFile(cacheDir / "cache.bin", "cache")
+
   # Create a SearchConfig for regex type (variant object needs proper initialization)
   # For variant objects, we need to initialize with the correct case branch
   var config = SearchConfig(
     searchType: stRegex,
-    kind: stRegex,  # This sets the discriminator
-    base: "~",
+    kind: stRegex, # This sets the discriminator
+    base: scanRoot,
     skipDirs: @[
       expandTilde("~/Applications"),
       expandTilde("~/Desktop"),
@@ -44,7 +50,7 @@ proc testRubyScanPerformance() =
   var matchCount = 0
 
   proc countDirs(dir: string, level: int = 0) =
-    if level > 10:  # Limit depth for safety
+    if level > 10: # Limit depth for safety
       return
 
     let baseName = extractFilename(dir)
@@ -141,7 +147,7 @@ proc testRubyScanPerformance() =
   echo "--- Test 3: Profiling walkDir performance ---"
 
   proc profileWalkDir(dir: string, level: int = 0): tuple[dirs: int, time: float] =
-    if level > 3:  # Only go 3 levels deep for profiling
+    if level > 3: # Only go 3 levels deep for profiling
       return (0, 0.0)
 
     var totalDirs = 0
@@ -177,7 +183,7 @@ proc testRubyScanPerformance() =
 
   # Test 4: Check if .rvm directory exists
   echo "--- Test 4: RVM directory check ---"
-  let rvmDir = expandTilde("~/.rvm")
+  let rvmDir = scanRoot / ".rvm"
   if dirExists(rvmDir):
     echo "  .rvm directory exists: ", rvmDir
 

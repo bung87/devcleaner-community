@@ -1,10 +1,10 @@
-import ../src/[config_loader, types, utils]
+import devcleaner/[config_parser, types, ui_utils, constants]
 
 proc main() =
   echo "=== Tasks that will be created ==="
   echo ""
 
-  let configs = loadConfigFile(ConfigPath)
+  let configs = parseConfig(BuiltinConfigContent)
 
   var taskCount = 0
 

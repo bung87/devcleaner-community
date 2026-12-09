@@ -163,7 +163,7 @@ project pnpm {
 }
 
 project python {
-    bin python python3
+    bins python python3
     search {
         type recursive
         base "~"

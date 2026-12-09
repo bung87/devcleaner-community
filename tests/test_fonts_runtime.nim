@@ -31,6 +31,7 @@ proc main() =
     return
 
   makeContextCurrent(window)
+  nanovg.nvgInit(cast[pointer](getProcAddress))
 
   let vg = nanovg.nvgCreateContext({nifAntialias, nifStencilStrokes})
   if vg == nil:

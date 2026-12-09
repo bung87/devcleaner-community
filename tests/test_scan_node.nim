@@ -1,9 +1,10 @@
-import std/[unittest, os, options, strutils]
-import ../src/[config_loader, types, scanner, utils, constants]
+import std/[unittest, os, options, tempfiles]
+import devcleaner/[config_parser, types, ui_utils, constants]
+import scan_helpers
 
 suite "Node Config Scan Tests":
   test "Load node config from builtin":
-    let configs = loadConfigFile(ConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
     var nodeConfig: TaskConfig
     var found = false
@@ -16,15 +17,18 @@ suite "Node Config Scan Tests":
     check found == true
     check nodeConfig.name == "node"
     check nodeConfig.configType == ctProject
+    check nodeConfig.bin == @["node"]
     check nodeConfig.search.isSome == true
-    echo "Node markers: ", nodeConfig.markers
-    check nodeConfig.targets.len > 0
-    echo "Node targets: ", nodeConfig.targets
+    let search = nodeConfig.search.get()
+    check search.recursiveMarkers.len > 0
+    check search.recursiveTargets.len > 0
+    echo "Node markers: ", search.recursiveMarkers
+    echo "Node targets: ", search.recursiveTargets
 
   test "Node config has search configuration":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
-    var nodeConfig: ProjectConfig
+    var nodeConfig: TaskConfig
     for c in configs:
       if c.name == "node" and c.configType == ctProject:
         nodeConfig = c
@@ -34,52 +38,50 @@ suite "Node Config Scan Tests":
     let search = nodeConfig.search.get()
     check search.searchType == stRecursive
     check search.base == "~"
-    check search.maxDepth == 3
-    check search.recursiveTarget == "node_modules"
+    check search.recursiveTargets == @["node_modules"]
+    check search.recursiveMarkers == @["package.json"]
     echo "Search type: ", search.searchType
-    echo "Recursive target: ", search.recursiveTarget
-    echo "Min age: ", search.recursiveMinAge
-    echo "Skip: ", search.skip
+    echo "Recursive targets: ", search.recursiveTargets
+    echo "Skip directories: ", search.skipDirs
     echo "Skip hidden: ", search.recursiveSkipHidden
 
   test "Scan node_modules directories":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
-    var nodeConfig: ProjectConfig
+    var nodeConfig: TaskConfig
     for c in configs:
       if c.name == "node" and c.configType == ctProject:
         nodeConfig = c
         break
 
-    echo "\nScanning for node_modules directories..."
-    echo "Base: ", nodeConfig.search.get().base
-    echo "Max depth: ", nodeConfig.search.get().maxDepth
-    echo "Target: ", nodeConfig.search.get().recursiveTarget
+    let scanRoot = createTempDir("devcleaner-node-", "")
+    defer: removeDir(scanRoot)
+    let projectDir = scanRoot / "project"
+    let targetDir = projectDir / "node_modules"
+    createDir(targetDir)
+    writeFile(projectDir / "package.json", "{}")
+    writeFile(targetDir / "cache.bin", "cache")
 
-    let results = scanProject(nodeConfig)
+    let results = scanAndCollect(nodeConfig, @[projectDir])
 
-    echo "\nFound ", results.len, " node_modules directories:"
-    var totalSize: int64 = 0
-    for r in results:
-      echo "  - ", r.dir, ": ", r.size
-      totalSize += r.size
-    echo "\nTotal size: ", totalSize
+    check results.len == 1
+    check results[0].dir == targetDir
+    check results[0].size > 0
+    echo "Found ", results.len, " node_modules directory: ", results[0].dir
 
   test "Check shouldShowDirective for node":
-    let configs = loadConfigFile(builtinConfigPath)
+    let configs = parseConfig(BuiltinConfigContent)
 
-    var nodeConfig: ProjectConfig
+    var nodeConfig: TaskConfig
     for c in configs:
       if c.name == "node" and c.configType == ctProject:
         nodeConfig = c
         break
 
     echo "\nNode config:"
-    echo "  toolBin: '", nodeConfig.toolBin, "'"
+    echo "  bin: '", nodeConfig.bin, "'"
     echo "  has search: ", nodeConfig.search.isSome
 
     let shouldShow = shouldShowDirective(nodeConfig)
     echo "  shouldShowDirective: ", shouldShow
-
-    # Node has no tool_bin but has search config, should now show
     check shouldShow == true
