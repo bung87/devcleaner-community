@@ -1074,7 +1074,9 @@ proc handleInput*(ui: UI) =
 
   # 2. Handle main UI (no dialog open)
   let overList = ui.handleListItemInput(mx, my, s, w, h, margin)
-  let overBtn = ui.handleMainButtonInput(mx, my, s, w)
+  var overBtn = false
+  when not defined(macosx):
+    overBtn = ui.handleMainButtonInput(mx, my, s, w)
 
   if overList or overBtn:
     setHandCursor()
