@@ -1,4 +1,4 @@
-import std/[times, sets, os, osproc, strutils, options]
+import std/[times, sets, os, osproc, strutils, options, unicode]
 import ./[task, disk_info, macos_utils, constants, filesize, scanner, config_parser, types, ui_utils, theme,
     native_toolbar, fonts, readme_summarizer, ui_constants, app_state, ui_widgets, discord_rpc, user_prefs]
 import ./dialog_sm
@@ -688,6 +688,21 @@ proc drawAppList(ui: UI) =
                     ui.theme.textMuted.withAlpha(ScrollbarThumbAlpha))
 
 
+proc treePrefixBytes(text: string): int =
+  var sawTreeSymbol = false
+  while result < text.len:
+    let cp = text.runeAt(result).uint32
+    case cp
+    of 0x2500, 0x2502, 0x2514, 0x251C:
+      sawTreeSymbol = true
+    of 0x20:
+      discard
+    else:
+      break
+    result += runeLenAt(text, result)
+  if not sawTreeSymbol:
+    result = 0
+
 proc drawInfoDialog(ui: UI) =
   let s = ui.scale
   let w = ui.fbWidth.float32
@@ -711,20 +726,42 @@ proc drawInfoDialog(ui: UI) =
         ui.theme.textSecondary.withAlpha(alpha), pathFont)
 
     let maxDescWidth = w
+    let descFont = getDefaultFont()
+    let treeSymbolFont = getMonospaceFont()
+    let descFontSize = InfoDialogDescFontSize * scale
+
+    proc measureDescLine(line: string): float32 =
+      let prefixLen = treePrefixBytes(line)
+      if prefixLen == 0:
+        return measureTextWithEmoji(vg, line, descFontSize, descFont)
+      let symbols = line[0..<prefixLen]
+      result = measureText(vg, symbols, descFontSize, treeSymbolFont)
+      let content = line[prefixLen..^1]
+      if content.len > 0:
+        result += measureTextWithEmoji(vg, content, descFontSize, descFont)
+
     var lineY = y + 41.0 * scale
     var lineCount = 0
     for line in ui.infoDialog.description.split("\n"):
       if lineCount >= InfoDialogMaxLines:
         break
       var displayLine = line
-      let lineFont = getDefaultFont()
-      if measureTextWithEmoji(vg, displayLine, InfoDialogDescFontSize * scale, lineFont) > maxDescWidth:
-        while displayLine.len > 0 and measureTextWithEmoji(vg, displayLine & "...", InfoDialogDescFontSize * scale,
-            lineFont) > maxDescWidth:
+      if measureDescLine(displayLine) > maxDescWidth:
+        while displayLine.len > 0 and measureDescLine(displayLine & "...") > maxDescWidth:
           displayLine = displayLine[0..^2]
         displayLine.add("...")
-      drawTextWithEmoji(vg, x, lineY, displayLine, InfoDialogDescFontSize * scale, ui.theme.textPrimary.withAlpha(
-          alpha), lineFont)
+
+      let textColor = ui.theme.textPrimary.withAlpha(alpha)
+      let prefixLen = treePrefixBytes(displayLine)
+      if prefixLen > 0:
+        let symbols = displayLine[0..<prefixLen]
+        drawTextWithEmoji(vg, x, lineY, symbols, descFontSize, textColor, treeSymbolFont)
+        let symbolWidth = measureText(vg, symbols, descFontSize, treeSymbolFont)
+        let content = displayLine[prefixLen..^1]
+        if content.len > 0:
+          drawTextWithEmoji(vg, x + symbolWidth, lineY, content, descFontSize, textColor, descFont)
+      else:
+        drawTextWithEmoji(vg, x, lineY, displayLine, descFontSize, textColor, descFont)
       lineY += InfoDialogLineHeight * scale
       lineCount += 1
 

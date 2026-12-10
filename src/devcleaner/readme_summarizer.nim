@@ -54,11 +54,11 @@ proc extractFirstParagraph*(content: string): string =
     # Filter out markdown images: ![alt](url) - covers all badges and images
     if trimmed.startswith("![") and ("](" in trimmed or "]( " in trimmed):
       continue
-    
+
     # Filter out linked images: [![alt](image)](link) - common for badges
     if trimmed.startswith("[![") and ("](" in trimmed or "]( " in trimmed):
       continue
-    
+
     # Filter out HTML img tags
     if trimmed.startswith("<") and ("img" in trimmed.toLower() or "src=" in trimmed):
       continue
@@ -126,7 +126,7 @@ proc extractFromCargoToml*(projectDir: string): string =
 
       if inPackageSection:
         if trimmed.startswith("description") and "=" in trimmed:
-          let parts = trimmed.split("=", maxsplit=1)
+          let parts = trimmed.split("=", maxsplit = 1)
           if parts.len == 2:
             var desc = parts[1].strip()
             if desc.startswith("\"") and desc.endswith("\""):
@@ -135,7 +135,7 @@ proc extractFromCargoToml*(projectDir: string): string =
               return desc
 
         if trimmed.startswith("name") and "=" in trimmed:
-          let parts = trimmed.split("=", maxsplit=1)
+          let parts = trimmed.split("=", maxsplit = 1)
           if parts.len == 2:
             var name = parts[1].strip()
             if name.startswith("\"") and name.endswith("\""):
@@ -161,14 +161,14 @@ proc extractFromPubspecYaml*(projectDir: string): string =
       let trimmed = line.strip()
 
       if trimmed.startswith("description:"):
-        let parts = trimmed.split(":", maxsplit=1)
+        let parts = trimmed.split(":", maxsplit = 1)
         if parts.len == 2:
           var desc = parts[1].strip()
           if desc.len > 0:
             return desc
 
       if trimmed.startswith("name:"):
-        let parts = trimmed.split(":", maxsplit=1)
+        let parts = trimmed.split(":", maxsplit = 1)
         if parts.len == 2:
           foundName = parts[1].strip()
 
@@ -222,64 +222,68 @@ proc summarizeProject*(projectDir: string): string =
 
   return ""
 
-proc generateFileTree*(projectDir: string; maxDepth: int = 3; prefix: string = ""): string =
-  ## Generate a tree-like directory listing similar to Unix 'tree' command
-  ## Returns a string representation of the directory structure
-  
-  if not dirExists(projectDir):
-    return ""
-  
-  var lines: seq[string] = @[]
-  let dirName = extractFilename(projectDir)
-  if prefix.len == 0:
-    lines.add(dirName)
-  
+type
+  FileTreeNode = object
+    name: string
+    children: seq[FileTreeNode]
+    truncated: bool
+
+proc collectFileTree(dir: string; maxDepth, depth: int): FileTreeNode =
+  result = FileTreeNode(name: extractFilename(dir))
+
   try:
-    var entries: seq[tuple[name: string, isDir: bool]] = @[]
-    
-    for kind, path in walkDir(projectDir):
+    var entries: seq[tuple[name: string; isDir: bool]] = @[]
+
+    for kind, path in walkDir(dir):
       let name = extractFilename(path)
       # Skip hidden files and common non-essential directories
       if name.startswith("."):
         continue
-      if name in ["node_modules", "target", "build", "dist", "__pycache__", ".git", ".svn", ".hg", "nimcache", ".nimble", "zig-cache", "zig-out"]:
+      if name in ["node_modules", "target", "build", "dist", "__pycache__", "nimcache", "zig-cache", "zig-out"]:
         continue
       entries.add((name, kind == pcDir))
-    
+
     # Sort entries: directories first, then files
-    proc compareEntries(a, b: tuple[name: string, isDir: bool]): int =
+    proc compareEntries(a, b: tuple[name: string; isDir: bool]): int =
       if a.isDir and not b.isDir: return -1
       if not a.isDir and b.isDir: return 1
-      return cmp(a.name, b.name)
-    
+      return cmpIgnoreCase(a.name, b.name)
+
     entries.sort(compareEntries)
-    
-    let currentDepth = prefix.len div 4
-    if currentDepth >= maxDepth:
-      if entries.len > 0:
-        lines.add(prefix & "`-- ...")
-      return lines.join("\n")
-    
-    for i, entry in entries:
-      let isLast = i == entries.len - 1
-      let connector = if isLast: "`-- " else: "|-- "
-      let line = prefix & connector & entry.name
-      lines.add(line)
-      
+
+    if depth >= maxDepth:
+      result.truncated = entries.len > 0
+      return
+
+    for entry in entries:
       if entry.isDir:
-        let subPath = projectDir / entry.name
-        let newPrefix = prefix & (if isLast: "    " else: "|   ")
-        let subTree = generateFileTree(subPath, maxDepth, newPrefix)
-        if subTree.len > 0:
-          # Skip the directory name since we already added it
-          let subLines = subTree.splitLines()
-          if subLines.len > 1:
-            for j in 1..<subLines.len:
-              lines.add(subLines[j])
-    
+        result.children.add collectFileTree(dir / entry.name, maxDepth, depth + 1)
+      else:
+        result.children.add FileTreeNode(name: entry.name)
   except:
-    debug "Failed to generate file tree", dir = projectDir
-  
+    debug "Failed to generate file tree", dir = dir
+
+proc renderFileTreeChildren(node: FileTreeNode; prefix: string; lines: var seq[string]) =
+  if node.truncated:
+    lines.add(prefix & "└── ...")
+    return
+
+  for i, child in node.children:
+    let isLast = i == node.children.len - 1
+    let connector = if isLast: "└── " else: "├── "
+    lines.add(prefix & connector & child.name)
+    let childPrefix = prefix & (if isLast: "    " else: "│   ")
+    renderFileTreeChildren(child, childPrefix, lines)
+
+proc generateFileTree*(projectDir: string; maxDepth: int = 3): string =
+  ## Generate a tree-like directory listing similar to Unix 'tree' command
+  ## Returns a string representation of the directory structure
+  if not dirExists(projectDir):
+    return ""
+
+  let root = collectFileTree(projectDir, maxDepth, 0)
+  var lines = @[root.name]
+  renderFileTreeChildren(root, "", lines)
   return lines.join("\n")
 
 proc getProjectDescription*(projectDir: string): string =
