@@ -24,6 +24,11 @@ type
 
   ButtonState* = enum bsNormal, bsHover, bsPressed
 
+  InfoLineLayout = object
+    symbols: string
+    content: string
+    symbolWidth: float32
+
   UI* = ref object
     window*: Window
     apps: seq[AppEntry]
@@ -36,6 +41,10 @@ type
     hoverInfoPathIndex, hoverInfoAppIndex: int
     hoverTrashPathIndex, hoverTrashAppIndex: int
     infoDialog*, confirmDialog*: Dialog
+    infoLayoutDescription: string
+    infoLayoutWidth: float32
+    infoLayoutScale: float32
+    infoLayoutLines: seq[InfoLineLayout]
     appVersion: string
     fbWidth, fbHeight: int32
     scale: float32
@@ -703,10 +712,59 @@ proc treePrefixBytes(text: string): int =
   if not sawTreeSymbol:
     result = 0
 
+proc dropLastRune(text: var string) =
+  if text.len == 0:
+    return
+  var i = 0
+  var lastRuneStart = 0
+  while i < text.len:
+    lastRuneStart = i
+    i += runeLenAt(text, i)
+  text.setLen(lastRuneStart)
+
+proc layoutInfoDescription(ui: UI, vg: nanovg.NVGContext, maxWidth, scale: float32) =
+  if not textLayoutNeedsUpdate(ui.infoLayoutDescription, ui.infoDialog.description,
+      ui.infoLayoutWidth, maxWidth, ui.infoLayoutScale, scale):
+    return
+
+  ui.infoLayoutDescription = ui.infoDialog.description
+  ui.infoLayoutWidth = maxWidth
+  ui.infoLayoutScale = scale
+  ui.infoLayoutLines.setLen(0)
+
+  let descFont = getDefaultFont()
+  let treeSymbolFont = getMonospaceFont()
+  let descFontSize = InfoDialogDescFontSize * scale
+
+  proc measureDescLine(line: string): float32 =
+    let prefixLen = treePrefixBytes(line)
+    if prefixLen == 0:
+      return measureTextWithEmoji(vg, line, descFontSize, descFont)
+    let symbols = line[0..<prefixLen]
+    result = measureText(vg, symbols, descFontSize, treeSymbolFont)
+    let content = line[prefixLen..^1]
+    if content.len > 0:
+      result += measureTextWithEmoji(vg, content, descFontSize, descFont)
+
+  for line in ui.infoDialog.description.split("\n"):
+    if ui.infoLayoutLines.len >= InfoDialogMaxLines:
+      break
+    var displayLine = line
+    if measureDescLine(displayLine) > maxWidth:
+      while displayLine.len > 0 and measureDescLine(displayLine & "...") > maxWidth:
+        dropLastRune(displayLine)
+      displayLine.add("...")
+
+    let prefixLen = treePrefixBytes(displayLine)
+    let symbols = if prefixLen > 0: displayLine[0..<prefixLen] else: ""
+    let content = if prefixLen > 0: displayLine[prefixLen..^1] else: displayLine
+    let symbolWidth = if symbols.len > 0: measureText(vg, symbols, descFontSize, treeSymbolFont) else: 0.0
+    ui.infoLayoutLines.add InfoLineLayout(symbols: symbols, content: content, symbolWidth: symbolWidth)
+
 proc drawInfoDialog(ui: UI) =
   let s = ui.scale
   let w = ui.fbWidth.float32
-  let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
+  let dialogW = scaledDialogWidth(InfoDialogWidth, w, s)
 
   let (shouldDraw, anim) = ui.infoDialog.update(InfoDialogAnimSpeed)
   if not shouldDraw:
@@ -725,45 +783,19 @@ proc drawInfoDialog(ui: UI) =
     drawTextWithEmoji(vg, x, y + 16.0 * scale, displayPath, InfoDialogPathFontSize * scale,
         ui.theme.textSecondary.withAlpha(alpha), pathFont)
 
-    let maxDescWidth = w
+    layoutInfoDescription(ui, vg, w, scale)
     let descFont = getDefaultFont()
     let treeSymbolFont = getMonospaceFont()
     let descFontSize = InfoDialogDescFontSize * scale
-
-    proc measureDescLine(line: string): float32 =
-      let prefixLen = treePrefixBytes(line)
-      if prefixLen == 0:
-        return measureTextWithEmoji(vg, line, descFontSize, descFont)
-      let symbols = line[0..<prefixLen]
-      result = measureText(vg, symbols, descFontSize, treeSymbolFont)
-      let content = line[prefixLen..^1]
-      if content.len > 0:
-        result += measureTextWithEmoji(vg, content, descFontSize, descFont)
+    let textColor = ui.theme.textPrimary.withAlpha(alpha)
 
     var lineY = y + 41.0 * scale
-    var lineCount = 0
-    for line in ui.infoDialog.description.split("\n"):
-      if lineCount >= InfoDialogMaxLines:
-        break
-      var displayLine = line
-      if measureDescLine(displayLine) > maxDescWidth:
-        while displayLine.len > 0 and measureDescLine(displayLine & "...") > maxDescWidth:
-          displayLine = displayLine[0..^2]
-        displayLine.add("...")
-
-      let textColor = ui.theme.textPrimary.withAlpha(alpha)
-      let prefixLen = treePrefixBytes(displayLine)
-      if prefixLen > 0:
-        let symbols = displayLine[0..<prefixLen]
-        drawTextWithEmoji(vg, x, lineY, symbols, descFontSize, textColor, treeSymbolFont)
-        let symbolWidth = measureText(vg, symbols, descFontSize, treeSymbolFont)
-        let content = displayLine[prefixLen..^1]
-        if content.len > 0:
-          drawTextWithEmoji(vg, x + symbolWidth, lineY, content, descFontSize, textColor, descFont)
-      else:
-        drawTextWithEmoji(vg, x, lineY, displayLine, descFontSize, textColor, descFont)
+    for line in ui.infoLayoutLines:
+      if line.symbols.len > 0:
+        drawTextWithEmoji(vg, x, lineY, line.symbols, descFontSize, textColor, treeSymbolFont)
+      if line.content.len > 0:
+        drawTextWithEmoji(vg, x + line.symbolWidth, lineY, line.content, descFontSize, textColor, descFont)
       lineY += InfoDialogLineHeight * scale
-      lineCount += 1
 
   drawDialog(ui.window.vg, w, ui.fbHeight.float32, s, ui.theme,
     DialogConfig(
@@ -1058,7 +1090,7 @@ proc handleInput*(ui: UI) =
 
   # 1. Handle dialogs first (they're on top)
   if ui.infoDialog.isVisible():
-    let dialogW = min(InfoDialogWidth * s, w - InfoDialogMinMargin * s)
+    let dialogW = scaledDialogWidth(InfoDialogWidth, w, s)
     let dialogH = InfoDialogHeight * s
     let dialogX = (w - dialogW) / 2
     let dialogY = (h - dialogH) / 2
@@ -1078,7 +1110,7 @@ proc handleInput*(ui: UI) =
     return # Dialog is open, don't process main UI
 
   elif ui.confirmDialog.isVisible():
-    let dialogW = ConfirmDialogWidth * s
+    let dialogW = scaledDialogWidth(ConfirmDialogWidth, w, s)
     let dialogH = ConfirmDialogHeight * s
     let dialogX = (w - dialogW) / 2
     let dialogY = (h - dialogH) / 2

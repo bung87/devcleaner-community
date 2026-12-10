@@ -115,6 +115,24 @@ proc main() =
 
   echo ""
 
+  echo "=== Testing CJK and tree-symbol font fallback ==="
+  let defaultFont = getDefaultFont()
+  let cjkText = "基于 FastText 的中文/英文文本分类系统"
+  let cjkFont = getFontForString(vg, defaultFont, cjkText)
+  let cjkFontName = gFontHandleToName.getOrDefault(cjkFont, "unknown")
+  echo "CJK font -> " & cjkFontName
+  assert cjkFont != defaultFont, "CJK text should not fall back to the SFNS physical font"
+  assert cjkFontName.contains("PingFang") and not cjkFontName.contains("UIText"),
+    "CJK text should use a NanoVG-compatible PingFang font"
+  assert getFontForString(vg, defaultFont, cjkText) == cjkFont, "Repeated CJK lookup should reuse the resolved font"
+
+  let monoFont = getMonospaceFont()
+  let treeFont = getFontForString(vg, monoFont, "└── ")
+  assert treeFont == monoFont, "Menlo should render tree connectors directly"
+  echo "✓ CJK and tree-symbol fonts resolve correctly"
+
+  echo ""
+
   # Cleanup
   nanovg.nvgDeleteContext(vg)
   destroyWindow(window)

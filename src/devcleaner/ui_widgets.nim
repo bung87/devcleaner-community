@@ -16,9 +16,15 @@ type
     animSpeed*: float32
     title*: string
     primaryBtnText*: string
-    secondaryBtnText*: string  # Empty = single button dialog
-    
+    secondaryBtnText*: string # Empty = single button dialog
+
   ButtonState* = enum bsNormal, bsHover, bsPressed
+
+proc scaledDialogWidth*(width, screenW, scale: float32): float32 =
+  min(width * scale, max(0.0, screenW - InfoDialogMinMargin * scale))
+
+proc textLayoutNeedsUpdate*(cachedText, text: string, cachedWidth, width, cachedScale, scale: float32): bool =
+  cachedText != text or cachedWidth != width or cachedScale != scale
 
 proc drawStyledButton*(vg: NVGContext, x, y, w, h: float32, text: string, hovered: bool,
                        theme: ThemeColors, scale: float32, cornerRadius: float32 = 6.0,
@@ -74,7 +80,7 @@ proc drawDialogFrame*(vg: NVGContext, screenW, screenH, x, y, w, h, scale, bgAlp
                      theme: ThemeColors) =
   ## Draw common dialog frame: overlay, background, border, ribbon banner
   ## Content should be drawn by the caller after this
-  
+
   # Draw full-screen overlay (multiply overlay alpha with animation progress)
   let overlayColor = Color(
     r: theme.overlay.r,
@@ -83,19 +89,19 @@ proc drawDialogFrame*(vg: NVGContext, screenW, screenH, x, y, w, h, scale, bgAlp
     a: theme.overlay.a * bgAlpha
   )
   drawRect(vg, 0, 0, screenW, screenH, overlayColor)
-  
+
   # Draw dialog background
   drawRoundedRect(vg, x, y, w, h, DialogCornerRadius * scale, theme.dialogBackground.withAlpha(bgAlpha))
-  
+
   # Draw dialog border
-  drawRoundedRectStroke(vg, x, y, w, h, DialogCornerRadius * scale, DialogBorderWidth * scale, 
+  drawRoundedRectStroke(vg, x, y, w, h, DialogCornerRadius * scale, DialogBorderWidth * scale,
                         theme.separator.withAlpha(bgAlpha))
-  
+
   # Draw ribbon banner
   let bannerHeight = InfoDialogBannerHeight * scale
   let bannerY = y + InfoDialogBannerYOffset * scale
   let notchSize = InfoDialogNotchSize * scale
-  drawRibbonBanner(vg, x, bannerY, w, bannerHeight, notchSize, InfoDialogRibbonRightOffset * scale, 
+  drawRibbonBanner(vg, x, bannerY, w, bannerHeight, notchSize, InfoDialogRibbonRightOffset * scale,
                    scale, theme.accent, bgAlpha)
 
 proc drawDialogTitle*(vg: NVGContext, x, y, w, bannerHeight, scale, bgAlpha: float32,
@@ -118,31 +124,31 @@ proc drawDialog*(
     drawContent: proc(vg: NVGContext, x, y, w, h, alpha, scale: float32)
   ) =
   ## Unified dialog drawing - handles frame, title, buttons. Content drawn via callback.
-  
-  let dialogW = cfg.width * scale
+
+  let dialogW = scaledDialogWidth(cfg.width, screenW, scale)
   let dialogH = cfg.height * scale
   let dialogX = (screenW - dialogW) / 2
   let dialogY = (screenH - dialogH) / 2
   let bgAlpha = anim
-  
+
   # Draw frame and title
   drawDialogFrame(vg, screenW, screenH, dialogX, dialogY, dialogW, dialogH, scale, bgAlpha, theme)
-  
+
   let bannerHeight = InfoDialogBannerHeight * scale
   let bannerY = dialogY + InfoDialogBannerYOffset * scale
   drawDialogTitle(vg, dialogX, bannerY, dialogW, bannerHeight, scale, bgAlpha, theme, cfg.title, getDefaultFont(fwBold))
-  
+
   # Draw custom content
   let contentY = bannerY + bannerHeight
   let contentH = dialogH - bannerHeight - ConfirmDialogButtonYOffset * scale - ConfirmDialogButtonHeight * scale
-  drawContent(vg, dialogX + InfoDialogContentPadding * scale, contentY, 
+  drawContent(vg, dialogX + InfoDialogContentPadding * scale, contentY,
               dialogW - InfoDialogContentPadding * 2 * scale, contentH, bgAlpha, scale)
-  
+
   # Draw buttons
   let btnW = ConfirmDialogButtonWidth * scale
   let btnH = ConfirmDialogButtonHeight * scale
   let btnY = dialogY + dialogH - btnH - ConfirmDialogButtonYOffset * scale
-  
+
   if hasSecondary and cfg.secondaryBtnText.len > 0:
     # Two-button dialog
     let btnSpacing = ConfirmDialogButtonSpacing * scale
@@ -150,14 +156,14 @@ proc drawDialog*(
     let btnStartX = dialogX + (dialogW - totalBtnW) / 2
     let cancelBtnX = btnStartX
     let confirmBtnX = btnStartX + btnW + btnSpacing
-    
+
     secondaryBtn = (cancelBtnX, btnY, btnW, btnH)
     primaryBtn = (confirmBtnX, btnY, btnW, btnH)
-    
+
     let cancelBgColor = if hoverSecondary: theme.buttonSecondaryHover else: theme.buttonSecondary
     drawStyledButton(vg, cancelBtnX, btnY, btnW, btnH, cfg.secondaryBtnText,
                      hoverSecondary, theme, scale, 6.0, cancelBgColor)
-    
+
     let confirmBgColor = if hoverPrimary: theme.buttonDestructiveHover else: theme.buttonDestructive
     drawStyledButton(vg, confirmBtnX, btnY, btnW, btnH, cfg.primaryBtnText,
                      hoverPrimary, theme, scale, 6.0, confirmBgColor)
@@ -165,7 +171,7 @@ proc drawDialog*(
     # Single button dialog
     let btnX = dialogX + (dialogW - btnW) / 2
     primaryBtn = (btnX, btnY, btnW, btnH)
-    
+
     let btnBgColor = if hoverPrimary: theme.buttonSecondaryHover else: theme.buttonSecondary
     drawStyledButton(vg, btnX, btnY, btnW, btnH, cfg.primaryBtnText,
                      hoverPrimary, theme, scale, 6.0, btnBgColor)

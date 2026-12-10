@@ -18,7 +18,7 @@ lightTheme:
   buttonSecondary: "#6C6C70"      # Secondary/Cancel - darker silver for better contrast
   buttonSecondaryHover: "#8E8E93" # Lighter silver on hover
   buttonDestructive: "#8B4513"    # Destructive/Confirm - deep rust/saddle brown
-  buttonDestructiveHover: "#A0522D" # Lighter rust on hover
+  buttonDestructiveHover: "#C73E32" # Muted destructive red on hover
   buttonText: "#FFFFFF"            # Button text color - white for dark buttons
 
   # Text colors - clear hierarchy
@@ -61,7 +61,7 @@ darkTheme:
   buttonSecondary: "#8E8E93"      # Secondary/Cancel - silver
   buttonSecondaryHover: "#A1A1A6" # Lighter on hover
   buttonDestructive: "#A0522D"    # Destructive/Confirm - rust
-  buttonDestructiveHover: "#B8632D" # Lighter rust on hover
+  buttonDestructiveHover: "#E06555" # Muted destructive red on hover
   buttonText: "#FFFFFF"            # Button text color - white for dark buttons
 
   # Text colors - inverted for dark mode

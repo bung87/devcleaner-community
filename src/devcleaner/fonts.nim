@@ -1,7 +1,7 @@
 ## Font loading utilities for GLFW + NanoVG
 ## Refactored based on bookmarkey's font system
 
-import std/[os, strutils, unicode, tables]
+import std/[os, strutils, tables, unicode]
 import chronicles
 import nanovg
 import darwin/objc/runtime
@@ -11,7 +11,8 @@ import darwin/core_text
 import ./utils
 
 # Direct C function import to avoid Nim wrapper recursion bug
-proc nvgCreateFontAtIndexC(ctx: pointer, name: cstring, filename: cstring, fontIndex: cint): cint {.cdecl, importc: "nvgCreateFontAtIndex".}
+proc nvgCreateFontAtIndexC(ctx: pointer, name: cstring, filename: cstring, fontIndex: cint): cint {.cdecl,
+    importc: "nvgCreateFontAtIndex".}
 
 type
   FontCategory* = enum
@@ -40,24 +41,26 @@ type
 proc weightNumber*(w: FontWeight): int =
   ## Get OpenType weight class value (100-900)
   case w
-  of fwThin:       100
+  of fwThin: 100
   of fwExtraLight: 200
-  of fwLight:      300
-  of fwRegular:    400
-  of fwMedium:     500
-  of fwSemiBold:   600
-  of fwBold:       700
-  of fwExtraBold:  800
-  of fwBlack:      900
+  of fwLight: 300
+  of fwRegular: 400
+  of fwMedium: 500
+  of fwSemiBold: 600
+  of fwBold: 700
+  of fwExtraBold: 800
+  of fwBlack: 900
 
 var
   # Font tables: category -> (weight, style) -> Font
-  gFontTable*: TableRef[FontCategory, TableRef[(FontWeight, FontStyle), Font]] = newTable[FontCategory, TableRef[(FontWeight, FontStyle), Font]]()
+  gFontTable*: TableRef[FontCategory, TableRef[(FontWeight, FontStyle), Font]] = newTable[FontCategory, TableRef[(
+      FontWeight, FontStyle), Font]]()
 
   # Dynamic font loading cache
-  gFontNameToHandle*: TableRef[string, Font] = newTable[string, Font]()  # PostScript name -> NVG Font
-  gFontHandleToName*: TableRef[Font, string] = newTable[Font, string]()  # NVG Font -> PostScript name
-  gDynamicFontsLoaded*: TableRef[string, bool] = newTable[string, bool]()  # Already dynamically loaded fonts
+  gFontNameToHandle*: TableRef[string, Font] = newTable[string, Font]()               # PostScript name -> NVG Font
+  gFontHandleToName*: TableRef[Font, string] = newTable[Font, string]()               # NVG Font -> PostScript name
+  gDynamicFontsLoaded*: TableRef[string, bool] = newTable[string, bool]()             # Already dynamically loaded fonts
+  gFontLookupCache*: TableRef[(string, string), Font] = newTable[(string, string), Font]()
 
 proc getFont*(category: FontCategory, weight: FontWeight = fwRegular, style: FontStyle = fsNormal): Font =
   ## Get font for category with specific weight and style
@@ -127,28 +130,28 @@ proc loadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string): Font =
   let path = getFontPathFromCTFont(ctFont)
   info "Loading font", font = fontName
   debug "Font file path", path = path
-  
+
   # Check if it's a TrueType Collection (.ttc) file
   if path.endsWith(".ttc"):
     let cacheKey = (path, fontName)
     var startIndex = 0
-    
+
     # Check if we have a cached index for this font
     if cacheKey in gTTCFontIndexCache:
       startIndex = gTTCFontIndexCache[cacheKey]
       debug "TTC cache hit", startIndex = startIndex
     else:
       debug "TTC cache miss, searching indices"
-    
+
     # Try to load font starting from startIndex
     var handle: cint = 0
     var usedIndex = -1
-    
+
     # Try startIndex first
     handle = nvgCreateFontAtIndexC(cast[pointer](vg), fontName.cstring, path.cstring, startIndex.cint)
     if handle > 0:
       usedIndex = startIndex
-    
+
     # If that fails, try other indices 0-50
     if handle <= 0:
       for index in 0..50:
@@ -160,7 +163,7 @@ proc loadFontFromFile(vg: NVGContext, ctFont: CTFont, fontName: string): Font =
           # Cache the successful index for future use
           gTTCFontIndexCache[cacheKey] = index
           break
-    
+
     if handle <= 0:
       error "Font loading failed", font = fontName
       raise newException(FontError, "Failed to create font from TTC: " & fontName)
@@ -191,13 +194,13 @@ proc loadUIFontForLanguage(vg: NVGContext, uiType: CTFontUIFontType, language: C
   defer: psName.release()
 
   let fontName = $psName
-  
+
   # Check if already loaded
   if fontName in gFontNameToHandle:
     return gFontNameToHandle[fontName]
-  
+
   result = loadFontFromFile(vg, ctFont, fontName)
-  
+
   # Fill font mapping table for dynamic font loading
   gFontNameToHandle[fontName] = result
   gFontHandleToName[result] = fontName
@@ -228,7 +231,7 @@ proc loadSystemFonts(vg: NVGContext, categories: set[FontCategory] = {fcSansSeri
     var hasSansFonts = false
     if fcSansSerif in gFontTable:
       hasSansFonts = gFontTable[fcSansSerif].len > 0
-    
+
     if not hasSansFonts:
       initFontTableForCategory(fcSansSerif)
       var sansFontLoaded = false
@@ -288,7 +291,8 @@ proc loadFonts*(vg: NVGContext) =
     info "Fonts ready", regular = regularName
   else:
     warn "Fonts ready but Regular not loaded!"
-  debug "Font loading details", sans = sansLoaded, mono = monoLoaded, variants = (if fcSansSerif in gFontTable: gFontTable[fcSansSerif].len else: 0), regularLoaded = regularLoaded
+  debug "Font loading details", sans = sansLoaded, mono = monoLoaded, variants = (if fcSansSerif in
+      gFontTable: gFontTable[fcSansSerif].len else: 0), regularLoaded = regularLoaded
 
 # Dynamic font loading
 proc CTFontCreateForString*(currentFont: CTFont, str: CFString, range: CFRange): CTFont {.importc.}
@@ -299,21 +303,21 @@ proc loadDynamicFont*(vg: NVGContext, ctFont: CTFont): Font =
   if psName.isNil:
     raise newException(FontError, "Failed to get PostScript name for dynamic font")
   defer: psName.release()
-  
+
   let fontName = $psName
-  
+
   # Check if already loaded
   if fontName in gFontNameToHandle:
     return gFontNameToHandle[fontName]
-  
+
   # Load font
   result = loadFontFromFile(vg, ctFont, fontName)
-  
+
   # Cache
   gFontNameToHandle[fontName] = result
   gFontHandleToName[result] = fontName
   gDynamicFontsLoaded[fontName] = true
-  
+
   debug "Dynamic font loaded", font = fontName
 
 proc CTFontCreateWithName*(name: CFString, size: cdouble, matrix: pointer): CTFont {.importc.}
@@ -325,7 +329,7 @@ proc getBaseCTFont(fontName: string): CTFont =
   ## Get cached CTFont for a base font, creating and caching if necessary
   if fontName in gBaseCTFontCache:
     return gBaseCTFontCache[fontName]
-  
+
   # Create CTFont
   if fontName.startsWith("."):
     result = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12.0, nil)
@@ -335,7 +339,7 @@ proc getBaseCTFont(fontName: string): CTFont =
       return nil
     defer: fontNameCF.release()
     result = CTFontCreateWithName(fontNameCF, 12.0, nil)
-  
+
   # Cache it (we retain it by not releasing - cache lives for app lifetime)
   if not result.isNil:
     gBaseCTFontCache[fontName] = result
@@ -347,52 +351,74 @@ proc hasNonAsciiFast(s: string): bool {.inline.} =
       return true
   return false
 
+proc hasEastAsianText(s: string): bool =
+  for r in s.runes:
+    let cp = r.uint32
+    if (cp >= 0x3000 and cp <= 0x303F) or
+       (cp >= 0x3040 and cp <= 0x30FF) or
+       (cp >= 0x3400 and cp <= 0x4DBF) or
+       (cp >= 0x4E00 and cp <= 0x9FFF) or
+       (cp >= 0xAC00 and cp <= 0xD7AF) or
+       (cp >= 0xF900 and cp <= 0xFAFF) or
+       (cp >= 0xFF00 and cp <= 0xFFEF) or
+       (cp >= 0x20000 and cp <= 0x2FA1F):
+      return true
+  return false
+
+proc loadResolvedFont(vg: NVGContext, sourceCTFont: CTFont, cfStr: CFString,
+    sourceFontName: string, sameFont: Font): Font =
+  let ctFont = CTFontCreateForString(sourceCTFont, cfStr, CFRangeMake(0, cfStr.len))
+  if ctFont.isNil:
+    raise newException(FontError, "CoreText could not resolve a font for the string")
+  defer: ctFont.release()
+
+  let foundPsName = ctFont.copyPostScriptName()
+  if foundPsName.isNil:
+    raise newException(FontError, "Resolved font has no PostScript name")
+  defer: foundPsName.release()
+
+  if $foundPsName == sourceFontName:
+    return sameFont
+  result = loadDynamicFont(vg, ctFont)
+
 proc getFontForString*(vg: NVGContext, baseFont: Font, str: string): Font =
   ## Get font that can render this string, dynamically loading if necessary
   ## Uses CTFontCreateForString to find the best font for the given string
-  
-  # Get baseFont's font name
   if baseFont notin gFontHandleToName:
     return baseFont
-  
+
   let baseFontName = gFontHandleToName[baseFont]
-  
-  # Fast path: if string is all ASCII, base font should work
   if not hasNonAsciiFast(str):
     return baseFont
-  
-  # Create CFString from input
+
+  let cacheKey = (baseFontName, str)
+  if cacheKey in gFontLookupCache:
+    return gFontLookupCache[cacheKey]
+
+  result = baseFont
   let cfStr = CFStringCreate(str)
   if cfStr.isNil:
-    return baseFont
+    gFontLookupCache[cacheKey] = result
+    return result
   defer: cfStr.release()
-  
-  # Get baseFont's CTFont from cache (no release needed - cached)
-  let baseCTFont = getBaseCTFont(baseFontName)
-  if baseCTFont.isNil:
-    return baseFont
-  
-  # Use CTFontCreateForString to find suitable font
-  let ctFont = CTFontCreateForString(baseCTFont, cfStr, CFRangeMake(0, str.runeLen.cint))
-  if ctFont.isNil:
-    return baseFont
-  defer: ctFont.release()
-  
-  # Get found font name
-  let foundPsName = ctFont.copyPostScriptName()
-  if foundPsName.isNil:
-    return baseFont
-  defer: foundPsName.release()
-  
-  let foundFontName = $foundPsName
-  
-  # If CTFontCreateForString returned the same font name, the base font should
-  # already have the correct glyphs for this string. Just return the base font.
-  if foundFontName == baseFontName:
-    return baseFont
-  
-  # Dynamically load and return the suggested font
+
+  let sourceFontName = if hasEastAsianText(str): "HelveticaNeue" else: baseFontName
+  let sourceCTFont = getBaseCTFont(sourceFontName)
+  if sourceCTFont.isNil:
+    gFontLookupCache[cacheKey] = result
+    return result
+
   try:
-    result = loadDynamicFont(vg, ctFont)
+    result = loadResolvedFont(vg, sourceCTFont, cfStr, sourceFontName, baseFont)
   except FontError:
-    result = baseFont
+    # Some private UI fonts cannot be loaded by NanoVG. Resolving through a
+    # regular font yields the downloadable physical fallback font instead.
+    if sourceFontName != "HelveticaNeue":
+      let fallbackBase = getBaseCTFont("HelveticaNeue")
+      if not fallbackBase.isNil:
+        try:
+          result = loadResolvedFont(vg, fallbackBase, cfStr, "HelveticaNeue", baseFont)
+        except FontError:
+          result = baseFont
+
+  gFontLookupCache[cacheKey] = result
